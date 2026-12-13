@@ -112,6 +112,54 @@ is never accepted as enforcement.
   private network does not replace application authorization
   ([02](02-architecture.md)).
 
+### Implemented local owner boundary (Stage 2)
+
+First-launch setup and sign-in use a single owner passphrase as the onboarding
+secret. The passphrase is never stored or logged: it is hashed with `scrypt`
+using a per-installation random salt, and only the derived hash and salt are
+persisted (`owner_credential`). Because the passphrase is required to reach any
+sensitive route, a fresh installation cannot be taken over by an unauthenticated
+local or remote caller.
+
+- **Sessions.** On setup/sign-in the server issues a random session token and a
+  session-bound CSRF token. Only their SHA-256 hashes are stored
+  (`owner_session`); the raw tokens travel once in the `HttpOnly;
+SameSite=Strict` cookie and the JSON response body respectively. Every
+  non-public request re-derives the hash and validates the session is present,
+  non-revoked, and non-expired. A caller-supplied header or principal is never
+  treated as proof of owner identity.
+- **First-launch bootstrap (origin/Host gate).** Public state-changing routes
+  (`POST /api/auth/setup` and `/api/auth/signin`) are not exempt from origin
+  checks. Each such request must (1) carry a loopback `Host` header on the
+  effective (bound) port — this blocks DNS rebinding and Host spoofing and never
+  trusts forwarded headers such as `X-Forwarded-Host`; (2) use a JSON content
+  type, so `text/plain` and `application/x-www-form-urlencoded` form posts are
+  rejected before body parsing; and (3) present a same-origin `Origin`
+  (`http`, loopback host, effective port). A missing or invalid `Origin` is
+  rejected outright, with one deliberate exception: the local CLI setup path
+  may send a one-time bootstrap secret — written to a `0600` file in the data
+  directory and printed to the console on first launch — in place of an
+  `Origin`. A cross-site browser request cannot read that file or set the
+  required header, so there is no silent insecure exception. The secret is
+  invalidated once setup succeeds.
+- **Setup atomicity.** Credential creation is a single
+  `INSERT … ON CONFLICT DO NOTHING`; racing setup requests cannot both succeed —
+  exactly one wins and the rest receive `CONFLICT`.
+- **CSRF and origin.** State-changing methods require the `X-CSRF-Token` header
+  to match the session's stored hash (constant-time comparison), and reject any
+  non-loopback `Origin` header. Combined with `SameSite=Strict` cookies this
+  blocks cross-site request forgery and cross-origin requests from other
+  processes on the machine.
+- **Loopback binding.** The API refuses to bind to a non-loopback host
+  (`127.0.0.1`, `::1`, `localhost`); a public/network bind is not part of this
+  deployment mode. Only `health` and the auth `setup`/`signin`/`status`
+  endpoints are public; every memory, document, search, grant, approval, and
+  audit route requires a validated session.
+
+Honest limits: this authenticates the human owner at the application boundary,
+not against a compromised owner machine or an OS-level attacker; it is not a
+substitute for the later remote-access mode with TLS.
+
 ## Secrets and encryption (proposals with honest limits)
 
 **Proposed**: provider credentials and keys are stored in the OS keychain or a

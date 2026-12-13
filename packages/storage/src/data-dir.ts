@@ -1,5 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
+import { chmodSync, mkdirSync } from 'node:fs';
 
 /**
  * Resolves the directory that holds persisted application state (SQLite
@@ -26,4 +27,15 @@ export function resolveDataDir(env: NodeJS.ProcessEnv = process.env): string {
 
   const xdg = env.XDG_DATA_HOME;
   return path.join(xdg ?? path.join(home, '.local', 'share'), 'alter-ego');
+}
+
+/**
+ * Creates the data directory (if absent) and enforces owner-only permissions
+ * (0700) so application state — the SQLite database, session hashes, and the
+ * vault — is never world-readable. This addresses the Stage 1 finding where
+ * the directory could be created with default (umask) permissions.
+ */
+export function ensureDataDirPermissions(dir: string): void {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
 }

@@ -61,11 +61,11 @@ function makePdf(text: string): Buffer {
 }
 
 describe('memory-core schema', () => {
-  it('applies both migrations', () => {
+  it('applies all migrations (including authority)', () => {
     const applied = db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as {
       n: number;
     };
-    expect(applied.n).toBe(2);
+    expect(applied.n).toBe(3);
   });
 
   it('creates exactly one owner identity', () => {

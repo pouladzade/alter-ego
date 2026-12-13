@@ -14,6 +14,25 @@ not an implemented product feature.
 - The service binds to loopback initially; remote access is a later
   authenticated deployment mode ([06](06-security-authority.md)).
 
+## First-launch bootstrap flow
+
+On a fresh installation there is no owner credential yet, so `POST
+/api/auth/setup` is reachable. To prevent a malicious external website from
+submitting a cross-site form to loopback and claiming the installation, the
+local web UI must send the same-origin `Origin` and JSON content type, and the
+request must arrive on the expected loopback `Host`/port. A local CLI can
+complete setup without a browser by supplying a one-time bootstrap secret:
+
+1. On first launch the server writes a random secret to
+   `bootstrap-secret` (mode `0600`) inside the state directory and prints it to
+   the console once.
+2. The CLI reads the secret from that file (or the console) and sends it in the
+   `X-Bootstrap-Token` header with a JSON body, in place of an `Origin`.
+3. The secret is single-use and is invalidated after setup succeeds; a second
+   setup attempt is rejected with `CONFLICT`.
+
+Setup is atomic: only one of several concurrent setup requests can succeed.
+
 ## Data locations
 
 | Location                  | Content                                          | Notes                                           |

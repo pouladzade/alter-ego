@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { HealthReport } from '@alter-ego/shared';
+import type { AuthStatus, HealthReport } from '@alter-ego/shared';
 import { fetchHealth } from './api/health';
+import { fetchAuthStatus } from './api/auth';
+import { AuthView, performSignOut } from './components/AuthView';
 import { MemoryView } from './components/MemoryView';
 import { DocumentsView } from './components/DocumentsView';
+import { GrantsView } from './components/GrantsView';
+import { ApprovalsView } from './components/ApprovalsView';
+import { ActivityView } from './components/ActivityView';
 
-type SectionId = 'chat' | 'memory' | 'documents' | 'cases' | 'approvals' | 'activity' | 'settings';
+type SectionId =
+  'chat' | 'memory' | 'documents' | 'cases' | 'approvals' | 'grants' | 'activity' | 'settings';
 
 interface Section {
   id: SectionId;
@@ -40,6 +46,11 @@ const SECTIONS: readonly Section[] = [
     description: 'Review exact payloads before any external effect is dispatched.',
   },
   {
+    id: 'grants',
+    label: 'Grants',
+    description: 'Scoped read/process/disclose/act authority for runs, agents, and cases.',
+  },
+  {
     id: 'activity',
     label: 'Activity',
     description: 'A timeline of runs, actions, disclosures, and usage accounting.',
@@ -47,7 +58,7 @@ const SECTIONS: readonly Section[] = [
   {
     id: 'settings',
     label: 'Settings',
-    description: 'Accounts, grants, provider authentication, backups, and diagnostics.',
+    description: 'Accounts, provider authentication, backups, and diagnostics.',
   },
 ];
 
@@ -56,9 +67,13 @@ type HealthState =
   | { kind: 'error'; message: string }
   | { kind: 'ready'; report: HealthReport };
 
+type AuthState =
+  { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; status: AuthStatus };
+
 export function App() {
   const [active, setActive] = useState<SectionId>('chat');
   const [health, setHealth] = useState<HealthState>({ kind: 'loading' });
+  const [auth, setAuth] = useState<AuthState>({ kind: 'loading' });
 
   const refreshHealth = useCallback(async () => {
     setHealth({ kind: 'loading' });
@@ -70,9 +85,56 @@ export function App() {
     }
   }, []);
 
+  const refreshAuth = useCallback(async () => {
+    try {
+      const status = await fetchAuthStatus();
+      setAuth({ kind: 'ready', status });
+    } catch (err) {
+      setAuth({ kind: 'error', message: err instanceof Error ? err.message : String(err) });
+    }
+  }, []);
+
   useEffect(() => {
     void refreshHealth();
-  }, [refreshHealth]);
+    void refreshAuth();
+  }, [refreshHealth, refreshAuth]);
+
+  if (auth.kind === 'loading') {
+    return (
+      <div className="app">
+        <main className="main">
+          <p className="muted">Checking authentication…</p>
+        </main>
+      </div>
+    );
+  }
+
+  if (auth.kind === 'error') {
+    return (
+      <div className="app">
+        <main className="main">
+          <p className="error">Authentication status unavailable: {auth.message}</p>
+          <button type="button" onClick={() => void refreshAuth()}>
+            Retry
+          </button>
+        </main>
+      </div>
+    );
+  }
+
+  if (!auth.status.authenticated) {
+    return (
+      <div className="app">
+        <header className="header">
+          <span className="brand">alter-ego</span>
+          <span className="subtitle">personal digital representative</span>
+        </header>
+        <main className="main">
+          <AuthView status={auth.status} onAuthenticated={() => void refreshAuth()} />
+        </main>
+      </div>
+    );
+  }
 
   const activeSection = SECTIONS.find((section) => section.id === active);
 
@@ -81,6 +143,13 @@ export function App() {
       <header className="header">
         <span className="brand">alter-ego</span>
         <span className="subtitle">personal digital representative</span>
+        <button
+          type="button"
+          className="signout"
+          onClick={() => void performSignOut(() => void refreshAuth())}
+        >
+          Sign out
+        </button>
       </header>
 
       <div className="layout">
@@ -106,11 +175,18 @@ export function App() {
 
           {active === 'memory' && <MemoryView />}
           {active === 'documents' && <DocumentsView />}
-          {active !== 'memory' && active !== 'documents' && (
-            <p className="muted">
-              This view is part of the V1 plan and is not yet implemented in this stage.
-            </p>
-          )}
+          {active === 'grants' && <GrantsView />}
+          {active === 'approvals' && <ApprovalsView />}
+          {active === 'activity' && <ActivityView />}
+          {active !== 'memory' &&
+            active !== 'documents' &&
+            active !== 'grants' &&
+            active !== 'approvals' &&
+            active !== 'activity' && (
+              <p className="muted">
+                This view is part of the V1 plan and is not yet implemented in this stage.
+              </p>
+            )}
 
           <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
         </main>

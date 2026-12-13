@@ -24,18 +24,29 @@ Last updated **2026-12-13**. Current focus and next steps. Canonical:
     Gate unresolved — reported unavailable, no fake vectors), owner-UI API
     endpoints, and React Memory/Documents views that use them. `pnpm check` is
     green (lint/typecheck/test/build/format/docs); 31 tests pass.
+- **Stage 2 — Authority** implemented on the same branch: local owner
+  authentication (scrypt passphrase setup/sign-in, hashed sessions, session-bound
+  CSRF token, loopback origin + binding enforcement), the `003-authority`
+  migration (owner credential/session, scoped grants, approvals + immutable
+  snapshots, append-only audit, actions/drafts with idempotency and lease
+  fencing), deny-by-default worker evaluation for read/process/disclose/act,
+  approval queue, and dispatch reported as an unavailable capability (no real
+  effect). React UI gains setup/sign-in/sign-out plus Grants, Approvals, and
+  Activity views. Stage 1 security findings addressed: data dir/db permissions,
+  upload temp file symlink check, loopback binding. `pnpm check` green; 52 tests
+  pass (auth/CSRF, four permission decisions, revocation, expiry, payload
+  mismatch, invalid transitions, audit, claim invalidation).
 
 ## Current task
 
-**Stage 1 — Memory core**: the memory/vault/retrieval half is implemented and
-tested. Remaining Stage 1 item is the **backup/restore script + exercise**
-(not in this change). Then Stage 2.
+**Stage 2 — Authority**: implemented and verified; the supervisor has not yet
+reviewed. No merge/push until review.
 
 ## Next tasks (in stage order)
 
 1. Finish Stage 1: backup/restore script and a passing restore exercise (release
    gate in [`../11-installation-operations.md`](../11-installation-operations.md)).
-2. Stage 2 — Authority (grants, approvals/snapshots, audit, isolation gates).
+2. Stage 2 — Authority: implemented on this branch, awaiting supervisor review.
 3. Stage 3 — Conversations and first domain (jobs/email on synthetic fixtures).
 4. Stage 4 — Provider and browser integration (blocked by provider adapter gate).
 5. Stage 5 — Installer and operations.
