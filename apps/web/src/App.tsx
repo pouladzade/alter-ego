@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { HealthReport } from '@alter-ego/shared';
 import { fetchHealth } from './api/health';
+import { MemoryView } from './components/MemoryView';
+import { DocumentsView } from './components/DocumentsView';
 
 type SectionId = 'chat' | 'memory' | 'documents' | 'cases' | 'approvals' | 'activity' | 'settings';
 
@@ -101,9 +103,14 @@ export function App() {
         <main className="main">
           <h2>{activeSection ? activeSection.label : 'Chat'}</h2>
           <p>{activeSection ? activeSection.description : ''}</p>
-          <p className="muted">
-            This view is part of the V1 plan and is not yet implemented in this stage.
-          </p>
+
+          {active === 'memory' && <MemoryView />}
+          {active === 'documents' && <DocumentsView />}
+          {active !== 'memory' && active !== 'documents' && (
+            <p className="muted">
+              This view is part of the V1 plan and is not yet implemented in this stage.
+            </p>
+          )}
 
           <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
         </main>
@@ -136,7 +143,8 @@ function HealthPanel({ health, onRefresh }: { health: HealthState; onRefresh: ()
   const capabilities: ReadonlyArray<readonly [string, boolean]> = [
     ['Database', report.capabilities.database.available],
     ['Full-text search', report.capabilities.fullTextSearch.available],
-    ['Vector search', report.capabilities.vectorSearch.available],
+    ['Vector storage', report.capabilities.vectorSearch.available],
+    ['Semantic embeddings', report.capabilities.embedding.available],
     ['Provider', report.capabilities.provider.available],
     ['Browser', report.capabilities.browser.available],
   ];

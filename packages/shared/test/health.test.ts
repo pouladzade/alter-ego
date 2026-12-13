@@ -11,6 +11,7 @@ describe('healthReportSchema', () => {
         database: { available: true },
         fullTextSearch: { available: true },
         vectorSearch: { available: true },
+        embedding: { available: false, reason: 'no local embedder' },
         provider: { available: false, reason: 'not implemented' },
         browser: { available: false, reason: 'not implemented' },
       },

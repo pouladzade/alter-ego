@@ -22,6 +22,13 @@ reviewer can inspect. Future stages are sized as Cline-sized tasks
 | 4 — Provider and browser integration | Provider adapter for the owner's existing subscription, browser automation, handover, outbox dispatch, reconciliation. | Adapter feasibility demonstrated; no silent paid fallback; serialization and handover tested.            |
 | 5 — Installer and operations         | Installer, one launch command, updates, diagnostics.                                                                   | Install, backup, and restore demonstrated on supported targets.                                          |
 
+Stage 1 progress (2026-12-13): the memory/vault/retrieval half is implemented
+and tested on branch `feat/v1-memory-core` — schema, claims with
+supersession/current-validity, evidence lineage, content-hash vault ingestion,
+FTS5 retrieval with citations, and a truthful vector boundary. The
+backup/restore script + exercise is still pending, so Stage 1 is not marked
+complete.
+
 ## Validation gates (evidence before dependent work)
 
 | Gate                               | Evidence required                                                                                                                                                | Blocks                              |

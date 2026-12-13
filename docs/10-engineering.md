@@ -1,8 +1,12 @@
 # Engineering
 
 Specification established 2026-12-12; reviewed 2026-12-13. Foundations (Stage 0)
-implemented 2026-12-13; the exact dependency versions below are pinned in
-`package.json` and `pnpm-lock.yaml`.
+and the Stage 1 memory core implemented 2026-12-13; the exact dependency
+versions below are pinned in `package.json` and `pnpm-lock.yaml`. Stage 1 added
+the `002-memory-core` migration, typed repositories (entity, claim,
+relationship, evidence, vault, search) over better-sqlite3, a content-addressed
+vault store, a plain-text/PDF extractor (`unpdf`), and a truthful vector-adapter
+boundary.
 
 ## Workspace
 

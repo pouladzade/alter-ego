@@ -1,5 +1,16 @@
 export * from './database';
 export * from './data-dir';
 export * from './migrate';
+export * from './id';
 export * from './repositories/app-meta.repository';
+export * from './repositories/entity.repository';
+export * from './repositories/claim.repository';
+export * from './repositories/relationship.repository';
+export * from './repositories/evidence.repository';
+export * from './repositories/vault.repository';
+export * from './repositories/search.repository';
+export * from './vault/limits';
+export * from './vault/vault-store';
+export * from './extraction/text-extractor';
+export * from './vector/vector-search-adapter';
 export { allMigrations } from './migrations';

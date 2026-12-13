@@ -9,33 +9,36 @@ Last updated **2026-12-13**. Current focus and next steps. Canonical:
 - Specification drafted and reviewed (2026-12-12 established, 2026-12-13 reviewed).
 - Architecture corrections applied across canonical docs (see [`../review-handoff.md`](../review-handoff.md)).
 - Legacy Python prototype, code/data, and nested worktrees removed.
-- Local Git bootstrapped: commit `e3e73dc` (`docs: bootstrap reviewed project
-specification`); `main` baseline; working branch `chore/v1-foundations`. No
-  remote configured.
+- **Stage 0 — Foundations** implemented and verified: pnpm workspace, strict
+  TypeScript, ESLint/Prettier/Husky, migration harness, SQLite compatibility
+  spike (better-sqlite3 + FTS5 + sqlite-vec), NestJS/React shell, health
+  endpoint. Commit `ee4de75`.
+- **Stage 1 — Memory core** implemented and verified on branch
+  `feat/v1-memory-core` (this change): migrations `002-memory-core` (owner
+  identity, typed temporal entities, claims with provenance/review/supersession,
+  evidence, relationships, document vault with content-hash versioning, passages
+  - FTS5), typed repositories over better-sqlite3 (parameterized SQL,
+    transactions, FK/check/uniqueness), vault store with path-traversal protection
+    and restrictive permissions, streaming upload with type/size limits, plain
+    text + PDF extraction (`unpdf`), truthful vector-adapter boundary (embedder
+    Gate unresolved — reported unavailable, no fake vectors), owner-UI API
+    endpoints, and React Memory/Documents views that use them. `pnpm check` is
+    green (lint/typecheck/test/build/format/docs); 31 tests pass.
 
 ## Current task
 
-**Stage 0 — Foundations**, handled by the active Foundations Cline worker:
-selecting/installing workspace tooling (pnpm workspace, strict TypeScript,
-ESLint/Prettier, CI, migration harness, test setup, docs checks) and
-implementing the application shell. In progress — **not** complete.
-
-## Active parallel work
-
-- **Provider spike** (separate, in `/tmp`): timed out and aborted; restart with
-  the probe fixes recorded in [session-handoff.md](session-handoff.md). Supervisor confirmed Codex 0.163.0
-  authenticated via ChatGPT; safe no-tools transport/isolation still requires
-  proof. No validated result yet.
+**Stage 1 — Memory core**: the memory/vault/retrieval half is implemented and
+tested. Remaining Stage 1 item is the **backup/restore script + exercise**
+(not in this change). Then Stage 2.
 
 ## Next tasks (in stage order)
 
-1. Finish Stage 0; gate = green lint/typecheck/test/build on a fixture database.
-2. Stage 1 — Memory core (schema, claims/controlled learning, vault ingestion,
-   FTS retrieval, backup/restore).
-3. Stage 2 — Authority (grants, approvals/snapshots, audit, isolation gates).
-4. Stage 3 — Conversations and first domain (jobs/email on synthetic fixtures).
-5. Stage 4 — Provider and browser integration (blocked by provider adapter gate).
-6. Stage 5 — Installer and operations.
+1. Finish Stage 1: backup/restore script and a passing restore exercise (release
+   gate in [`../11-installation-operations.md`](../11-installation-operations.md)).
+2. Stage 2 — Authority (grants, approvals/snapshots, audit, isolation gates).
+3. Stage 3 — Conversations and first domain (jobs/email on synthetic fixtures).
+4. Stage 4 — Provider and browser integration (blocked by provider adapter gate).
+5. Stage 5 — Installer and operations.
 
 Full stage/gate detail: [`../12-roadmap-validation.md`](../12-roadmap-validation.md).
 
@@ -43,7 +46,8 @@ Full stage/gate detail: [`../12-roadmap-validation.md`](../12-roadmap-validation
 
 - Provider adapter route: which subscription supports required capabilities —
   unresolved; prior spike aborted without proof.
-- ORM choice: Prisma is prior candidate only; compatibility spike pending.
+- **Embedder choice** (local embedding model) remains an open Gate; Stage 1
+  ships a truthful `unavailable` vector adapter, not fake vectors.
 - Backup/restore encryption UX: needs owner review.
 - PR publication: owner authorized a **new PRIVATE** GitHub repository
   `pouladzade/alter-ego` for PR, but it has **not** been created yet; the old
@@ -59,5 +63,5 @@ Full stage/gate detail: [`../12-roadmap-validation.md`](../12-roadmap-validation
 ## Supervisor model switch
 
 Owner requested a cheaper supervising model. Read [session-handoff.md](session-handoff.md)
-for running task identifiers, logs, saved task briefs and next actions. The
-foundations worker continues; V1 is still the active objective.
+for running task identifiers, logs, saved task briefs and next actions. V1 is
+still the active objective.

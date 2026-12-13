@@ -6,7 +6,7 @@
     "noEmit": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
-    "types": ["node"],
+    "types": ["node", "express", "multer"],
     "paths": {
       "@alter-ego/shared": ["../../packages/shared/src/index.ts"],
       "@alter-ego/storage": ["../../packages/storage/src/index.ts"]

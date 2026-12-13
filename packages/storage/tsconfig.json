@@ -4,7 +4,10 @@
     "module": "CommonJS",
     "moduleResolution": "Node",
     "noEmit": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@alter-ego/shared": ["../../packages/shared/src/index.ts"]
+    }
   },
   "include": ["src", "test"]
 }

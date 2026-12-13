@@ -113,7 +113,7 @@ describe('SQLite storage compatibility (synthetic temporary database)', () => {
     try {
       const db = openDatabase(path);
       const applied = runMigrations(db, allMigrations);
-      expect(applied).toBe(1);
+      expect(applied).toBe(allMigrations.length);
 
       // A second run is a no-op.
       expect(runMigrations(db, allMigrations)).toBe(0);
