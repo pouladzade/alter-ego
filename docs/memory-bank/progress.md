@@ -30,26 +30,26 @@ not a working feature.
 
 ## Implementation stages
 
-| Stage                                | Status          | Evidence / note                                                                                                                |
-| ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 0 — Foundations                      | Done (verified) | Commit `ee4de75`; green lint/typecheck/test/build on a fixture database.                                                       |
+| Stage                                | Status          | Evidence / note                                                                                                                 |
+| ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 0 — Foundations                      | Done (verified) | Commit `ee4de75`; green lint/typecheck/test/build on a fixture database.                                                        |
 | 1 — Memory core                      | In progress     | Memory/vault/retrieval done on `feat/v1-memory-core` (31 tests pass). Backup/restore now implemented and exercised (synthetic). |
-| 2 — Authority                        | In progress     | Implemented on `feat/v1-memory-core`; 52 tests pass (`pnpm check` green). Awaiting supervisor review.                          |
-| 3 — Conversations and first domain   | In progress     | Implemented on `feat/v1-conversations-domains`; 68 tests pass (`pnpm check` green). Awaiting supervisor review.                |
-| 4 — Provider and browser integration | Blocked         | Provider adapter feasibility gate unresolved (prior spike timed out)                                                           |
+| 2 — Authority                        | In progress     | Implemented on `feat/v1-memory-core`; 52 tests pass (`pnpm check` green). Awaiting supervisor review.                           |
+| 3 — Conversations and first domain   | In progress     | Implemented on `feat/v1-conversations-domains`; 68 tests pass (`pnpm check` green). Awaiting supervisor review.                 |
+| 4 — Provider and browser integration | Blocked         | Provider adapter feasibility gate unresolved (prior spike timed out)                                                            |
 | 5 — Installer and operations         | In progress     | Implemented on `feat/v1-operations`; backup/restore/retention + installer/launcher + CLI; 86 tests pass. Awaiting review.       |
 
 ## Validation gates
 
-| Gate                               | Status      | Note                                                                                                                                    |
-| ---------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Provider adapter feasibility       | Blocked     | Spike aborted at timeout; see supervisor handoff. Codex 0.163.0 authenticated via ChatGPT, but no-tools transport/isolation needs proof |
-| Storage layer compatibility        | Done        | better-sqlite3 + FTS5 + sqlite-vec + migration workflow verified on linux-x64 (Stage 0 spike + Stage 1 tests).                          |
-| Vector extension portability       | Partially   | sqlite-vec round-trip verified on linux-x64; other targets still unmeasured.                                                            |
-| Embedder choice                    | Open        | No local embedder adopted; Stage 1 ships a truthful `unavailable` vector adapter, not fake vectors.                                     |
-| Browser feasibility per site       | Not started | —                                                                                                                                       |
+| Gate                               | Status      | Note                                                                                                                                       |
+| ---------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Provider adapter feasibility       | Blocked     | Spike aborted at timeout; see supervisor handoff. Codex 0.163.0 authenticated via ChatGPT, but no-tools transport/isolation needs proof    |
+| Storage layer compatibility        | Done        | better-sqlite3 + FTS5 + sqlite-vec + migration workflow verified on linux-x64 (Stage 0 spike + Stage 1 tests).                             |
+| Vector extension portability       | Partially   | sqlite-vec round-trip verified on linux-x64; other targets still unmeasured.                                                               |
+| Embedder choice                    | Open        | No local embedder adopted; Stage 1 ships a truthful `unavailable` vector adapter, not fake vectors.                                        |
+| Browser feasibility per site       | Not started | —                                                                                                                                          |
 | Backup/restore                     | Done        | Implemented + synthetic restore exercise passes (`packages/storage/test/backup-restore.test.ts`); clean-target install validation remains. |
-| Privacy review of context assembly | Not started | —                                                                                                                                       |
+| Privacy review of context assembly | Not started | —                                                                                                                                          |
 
 ## Publication
 

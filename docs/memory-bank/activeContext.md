@@ -90,10 +90,13 @@ Full stage/gate detail: [`../12-roadmap-validation.md`](../12-roadmap-validation
   unresolved; prior spike aborted without proof.
 - **Embedder choice** (local embedding model) remains an open Gate; Stage 1
   ships a truthful `unavailable` vector adapter, not fake vectors.
-- Backup/restore encryption UX: needs owner review.
-- PR publication: owner authorized a **new PRIVATE** GitHub repository
-  `pouladzade/alter-ego` for PR, but it has **not** been created yet; the old
-  remote remains untouched. No publish/push without owner authorization.
+- Backup/restore encryption UX: optional passphrase is implemented and tested;
+  owner acceptance of the UX still pending.
+- PR publication: the **new PRIVATE** GitHub repository `pouladzade/alter-ego`
+  now exists as `origin`; `main`, `chore/v1-foundations`, `feat/v1-memory-core`,
+  `feat/v1-authority`, and `feat/v1-conversations-domains` are pushed there.
+  `feat/v1-operations` (Stage 5) is **local only**. No further push/publish
+  without owner authorization.
 
 ## Standing constraints
 
@@ -102,8 +105,8 @@ Full stage/gate detail: [`../12-roadmap-validation.md`](../12-roadmap-validation
   tests only.
 - Repository docs and owner decisions take precedence over these notes.
 
-## Supervisor model switch
+## New-agent orientation
 
-Owner requested a cheaper supervising model. Read [session-handoff.md](session-handoff.md)
-for running task identifiers, logs, saved task briefs and next actions. V1 is
-still the active objective.
+A complete, zero-prior-knowledge orientation for a new supervisor or agent
+lives in [session-handoff.md](session-handoff.md). Read it first; it supersedes
+this file's historical details about past worker sessions.
