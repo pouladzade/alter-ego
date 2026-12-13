@@ -1,6 +1,7 @@
-import { chmodSync, cpSync, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { resolveDataDir } from '@alter-ego/storage';
 
 /**
  * The only top-level entries copied from the Codex standalone install into a
@@ -79,6 +80,26 @@ export function prepareContextDir(parentDir: string): string {
   const contextDir = mkdtempSync(path.join(parentDir, 'alter-ego-context-'));
   chmodSync(contextDir, 0o700);
   return contextDir;
+}
+
+/**
+ * Resolves the persistent, isolated Codex home used by every provider run. It
+ * lives under the application data directory (`<dataDir>/codex-home`) — a
+ * location separate from the owner's normal `~/.codex` — so the child cannot
+ * inherit the owner's `config.toml`, permission profiles, MCP servers, or
+ * `auth.json`. Codex login for the provider is owner-initiated against this
+ * home (e.g. `CODEX_HOME=<path> codex login`); no auth tokens are ever copied or
+ * scraped.
+ */
+export function isolatedCodexHome(env: NodeJS.ProcessEnv = process.env): string {
+  return path.join(resolveDataDir(env), 'codex-home');
+}
+
+/** Creates the isolated Codex home (if absent) and enforces owner-only 0700. */
+export function ensureIsolatedCodexHome(dir: string): string {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
+  return dir;
 }
 
 /** Recursively removes a run-scoped directory; used to wipe context/runtime. */

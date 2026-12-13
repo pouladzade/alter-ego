@@ -5,6 +5,8 @@ import path from 'node:path';
 import {
   discoverCodexSource,
   dirExists,
+  ensureIsolatedCodexHome,
+  isolatedCodexHome,
   prepareContextDir,
   prepareRuntime,
   wipeDir,
@@ -67,5 +69,20 @@ describe('runtime preparation', () => {
     expect(dirExists(runtime.runtimeDir)).toBe(true);
     wipeDir(runtime.runtimeDir);
     expect(dirExists(runtime.runtimeDir)).toBe(false);
+  });
+
+  it('resolves a persistent isolated home under the data dir', () => {
+    expect(isolatedCodexHome({ ALTER_EGO_DATA_DIR: '/tmp/alter-ego-data' })).toBe(
+      '/tmp/alter-ego-data/codex-home',
+    );
+  });
+
+  it('creates the isolated home owner-only and keeps it persistent', () => {
+    const dir = path.join(root, 'codex-home');
+    expect(ensureIsolatedCodexHome(dir)).toBe(dir);
+    expect(dirExists(dir)).toBe(true);
+    // It is persistent: a second call does not recreate or wipe it.
+    expect(ensureIsolatedCodexHome(dir)).toBe(dir);
+    expect(dirExists(dir)).toBe(true);
   });
 });

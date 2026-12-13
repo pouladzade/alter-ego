@@ -10,6 +10,8 @@ import {
 import { buildNarrowIsolation, homeDir, isolationMatches, type IsolationSpec } from './isolation';
 import {
   discoverCodexSource,
+  ensureIsolatedCodexHome,
+  isolatedCodexHome,
   prepareContextDir,
   prepareRuntime,
   scratchRoot,
@@ -152,7 +154,10 @@ export class CodexProviderAdapter implements ProviderAdapter {
     try {
       runtime = prepareRuntime(this.sourceDir, this.scratch);
       contextDir = prepareContextDir(this.scratch);
-      const { args, env } = buildNarrowIsolation(this.buildSpec(runtime.runtimeDir, contextDir));
+      const isolatedHome = ensureIsolatedCodexHome(isolatedCodexHome());
+      const { args, env } = buildNarrowIsolation(
+        this.buildSpec(runtime.runtimeDir, contextDir, isolatedHome),
+      );
       client = new CodexAppServerClient(
         this.transportFactory(runtime.binaryPath, args, { cwd: contextDir, env }),
       );
@@ -206,8 +211,9 @@ export class CodexProviderAdapter implements ProviderAdapter {
     try {
       runtime = prepareRuntime(this.sourceDir, this.scratch);
       contextDir = prepareContextDir(this.scratch);
-      const spec = this.buildSpec(runtime.runtimeDir, contextDir);
-      const { args, env } = buildNarrowIsolation(spec);
+      const isolatedHome = ensureIsolatedCodexHome(isolatedCodexHome());
+      const spec = this.buildSpec(runtime.runtimeDir, contextDir, isolatedHome);
+      const { args, env, profileId } = buildNarrowIsolation(spec);
       client = new CodexAppServerClient(
         this.transportFactory(runtime.binaryPath, args, { cwd: contextDir, env }),
       );
@@ -227,7 +233,7 @@ export class CodexProviderAdapter implements ProviderAdapter {
       const thread = await client.threadStart({
         cwd: contextDir,
         ephemeral: true,
-        permissions: 'alter-ego-narrow',
+        permissions: profileId,
         approvalPolicy: 'on-request',
         baseInstructions:
           'You are a scoped assistant. Do not read files outside the authorized context directory.',
@@ -243,7 +249,8 @@ export class CodexProviderAdapter implements ProviderAdapter {
           reason: 'thread/start failed',
         };
       }
-      const reproduced = thread.cwd === contextDir && isolationMatches(thread, runtime.runtimeDir);
+      const reproduced =
+        thread.cwd === contextDir && isolationMatches(thread, runtime.runtimeDir, profileId);
       return {
         authMode: mode,
         authenticated: true,
@@ -286,8 +293,9 @@ export class CodexProviderAdapter implements ProviderAdapter {
     try {
       runtime = prepareRuntime(this.sourceDir, this.scratch);
       contextDir = prepareContextDir(this.scratch);
-      const spec = this.buildSpec(runtime.runtimeDir, contextDir);
-      const { args, env } = buildNarrowIsolation(spec);
+      const isolatedHome = ensureIsolatedCodexHome(isolatedCodexHome());
+      const spec = this.buildSpec(runtime.runtimeDir, contextDir, isolatedHome);
+      const { args, env, profileId } = buildNarrowIsolation(spec);
       client = new CodexAppServerClient(
         this.transportFactory(runtime.binaryPath, args, { cwd: contextDir, env }),
       );
@@ -303,7 +311,7 @@ export class CodexProviderAdapter implements ProviderAdapter {
       const thread = await client.threadStart({
         cwd: contextDir,
         ephemeral: true,
-        permissions: 'alter-ego-narrow',
+        permissions: profileId,
         approvalPolicy: 'on-request',
         baseInstructions:
           'You are a scoped assistant. Use your tools to read the provided context file. ' +
@@ -314,7 +322,7 @@ export class CodexProviderAdapter implements ProviderAdapter {
       if (!thread) {
         throw new Error('provider blocked: thread/start failed');
       }
-      this.verifyIsolation(thread, runtime.runtimeDir, contextDir);
+      this.verifyIsolation(thread, runtime.runtimeDir, contextDir, profileId);
 
       const contextText = request.context ?? '';
       writeFileSync(path.join(contextDir, 'context.md'), contextText, { mode: 0o600 });
@@ -330,18 +338,20 @@ export class CodexProviderAdapter implements ProviderAdapter {
       if (turn.cancelled) {
         throw new ProviderCancelledError('provider run cancelled');
       }
+      if (turn.timedOut) {
+        throw new Error('provider error: turn timed out');
+      }
       if (turn.error) {
         throw new Error(`provider error: ${turn.error}`);
       }
 
-      const usage: ModelUsage | null =
-        turn.model || turn.inputTokens !== null || turn.outputTokens !== null
-          ? {
-              model: turn.model ?? 'unknown',
-              inputTokens: turn.inputTokens ?? 0,
-              outputTokens: turn.outputTokens ?? 0,
-            }
-          : null;
+      const usage: ModelUsage | null = turn.usageObserved
+        ? {
+            model: turn.model ?? 'unknown',
+            inputTokens: turn.inputTokens ?? 0,
+            outputTokens: turn.outputTokens ?? 0,
+          }
+        : null;
 
       return { text: turn.agentText.trim(), usage, candidateClaims: [] };
     } finally {
@@ -357,20 +367,26 @@ export class CodexProviderAdapter implements ProviderAdapter {
     }
   }
 
-  private buildSpec(runtimeDir: string, contextDir: string): IsolationSpec {
+  private buildSpec(runtimeDir: string, contextDir: string, isolatedHome: string): IsolationSpec {
     return {
       contextDir,
       runtimeDir,
       homeDir: homeDir(),
+      isolatedHome,
       dataDir: process.env.ALTER_EGO_DATA_DIR ?? null,
     };
   }
 
-  private verifyIsolation(thread: ThreadStartResult, runtimeDir: string, contextDir: string): void {
+  private verifyIsolation(
+    thread: ThreadStartResult,
+    runtimeDir: string,
+    contextDir: string,
+    profileId: string,
+  ): void {
     if (thread.cwd !== contextDir) {
       throw new Error(`provider blocked: thread cwd ${thread.cwd ?? 'unknown'} != context dir`);
     }
-    if (!isolationMatches(thread, runtimeDir)) {
+    if (!isolationMatches(thread, runtimeDir, profileId)) {
       throw new Error(
         `provider blocked: isolation did not reproduce (profile=${thread.activePermissionProfileId ?? 'none'}, ` +
           `sandbox=${thread.sandboxType ?? 'none'}, networkAccess=${String(thread.networkAccess)}, ` +

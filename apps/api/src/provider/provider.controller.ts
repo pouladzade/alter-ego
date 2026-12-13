@@ -2,11 +2,16 @@ import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 import type {
   CandidateClaim,
   Draft,
+  Grant,
   ProviderRun,
   ProviderStatus,
   ProviderUsage,
 } from '@alter-ego/shared';
-import { decideCandidateClaimInputSchema, runDraftInputSchema } from '@alter-ego/shared';
+import {
+  decideCandidateClaimInputSchema,
+  grantCaseAccessInputSchema,
+  runDraftInputSchema,
+} from '@alter-ego/shared';
 import type { AuthenticatedRequest } from '../authorization/authorization-context';
 import { ownerContextFor } from '../authorization/authorization-context';
 import { AppException } from '../errors';
@@ -83,6 +88,16 @@ export class ProviderController {
     return this.provider.runDraft(
       ownerContextFor(req, 'owner-ui provider draft run'),
       input.caseId,
+    );
+  }
+
+  @Post('grant-case-access')
+  grantCaseAccess(@Req() req: AuthenticatedRequest, @Body() body: unknown): Grant[] {
+    const input = parse(grantCaseAccessInputSchema, body);
+    return this.provider.grantCaseAccess(
+      ownerContextFor(req, 'owner-ui provider grant case access'),
+      input.caseId,
+      { subjectEntityIds: input.subjectEntityIds ?? [] },
     );
   }
 }

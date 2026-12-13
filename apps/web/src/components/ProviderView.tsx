@@ -4,6 +4,7 @@ import {
   cancelProviderRun,
   decideCandidateClaim,
   fetchProviderStatus,
+  grantCaseAccess,
   listCandidateClaims,
   listProviderRuns,
   listProviderUsage,
@@ -11,6 +12,7 @@ import {
   runDraft,
 } from '../api/provider';
 import { listCases } from '../api/domains';
+import { getOwner } from '../api/knowledge';
 
 /**
  * Honest provider status: availability (available / blocked / unavailable),
@@ -63,6 +65,17 @@ export function ProviderView() {
     if (!caseId) return;
     try {
       await runDraft(caseId);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function onGrant() {
+    if (!caseId) return;
+    try {
+      const owner = await getOwner();
+      await grantCaseAccess(caseId, [owner.id]);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -127,6 +140,9 @@ export function ProviderView() {
           <button type="button" disabled={!caseId} onClick={() => void onDraft()}>
             Run bounded draft
           </button>
+          <button type="button" disabled={!caseId} onClick={() => void onGrant()}>
+            Grant case processing + owner memory
+          </button>
         </div>
       </section>
 
@@ -188,7 +204,11 @@ export function ProviderView() {
           ))}
         </ul>
         {claims.length === 0 && (
-          <p className="muted">No candidate claims. Provider output never grants authority.</p>
+          <p className="muted">
+            No candidate claims. Automatic memory extraction is not implemented, so the provider
+            does not propose memory; any claim here would require owner acceptance before it becomes
+            memory.
+          </p>
         )}
       </section>
     </div>

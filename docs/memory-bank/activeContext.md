@@ -39,11 +39,16 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Immediate work
 
-1. Provider execution (Stage 4A) is implemented on `feat/v1-provider`: the
-   Codex app-server adapter, the proven `alter-ego-narrow` isolation profile,
-   bounded chat + job/email draft runs, persisted run status/usage, and
-   candidate memory claims with owner acceptance. Browser/email dispatch remain
-   disabled.
+1. Provider execution (Stage 4A) is implemented on `feat/v1-provider` and was
+   hardened after supervisor review: the Codex app-server adapter now uses a
+   fresh random permission-profile id and an isolated per-run `CODEX_HOME`
+   (no inherited config/MCP/auth) and requires a stable case-scoped
+   `read` + `process` grant before any case data or memory enters the provider
+   context (blocked run + zero case data otherwise, with an owner API/UI grant
+   path). The JSON-RPC client rejects initialize errors, never fabricates
+   completion on exit/timeout, and records usage only when observed. Automatic
+   memory extraction is not implemented and is reported truthfully.
+   Browser/email dispatch remain disabled.
 2. Publish the operations branch after supervisor review and green CI. The
    installer has now been exercised on a clean linux-x64 target; remaining
    targets are unmeasured.

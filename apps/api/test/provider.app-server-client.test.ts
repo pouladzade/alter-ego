@@ -16,6 +16,9 @@ class FakeServer implements JsonRpcTransport {
   private readonly exitHandlers: Array<() => void> = [];
   accountType = 'chatgpt';
   respondToRequests = true;
+  failInitialize = false;
+  completeTurn = true;
+  reportUsage = false;
 
   send(message: unknown): void {
     this.sent.push(message as JsonRecord);
@@ -29,7 +32,11 @@ class FakeServer implements JsonRpcTransport {
     const method = typeof msg['method'] === 'string' ? msg['method'] : '';
     const id = msg['id'];
     if (method === 'initialize') {
-      this.emit({ jsonrpc: '2.0', id, result: {} });
+      if (this.failInitialize) {
+        this.emit({ jsonrpc: '2.0', id, error: { code: -32000, message: 'init rejected' } });
+      } else {
+        this.emit({ jsonrpc: '2.0', id, result: {} });
+      }
     } else if (method === 'account/read') {
       this.emit({ jsonrpc: '2.0', id, result: { account: { type: this.accountType } } });
     } else if (method === 'thread/start') {
@@ -41,17 +48,26 @@ class FakeServer implements JsonRpcTransport {
           model: 'gpt-test',
           cwd: '/ctx',
           sandbox: { type: 'workspaceWrite', writableRoots: ['/rt'], networkAccess: false },
-          activePermissionProfile: { id: 'alter-ego-narrow' },
+          activePermissionProfile: { id: 'alter-ego-test' },
         },
       });
     } else if (method === 'turn/start') {
       this.emit({ jsonrpc: '2.0', id, result: {} });
+      if (!this.completeTurn) {
+        return;
+      }
       this.emit({
         jsonrpc: '2.0',
         method: 'item/completed',
         params: { item: { type: 'agentMessage', text: 'hello from fake' } },
       });
-      this.emit({ jsonrpc: '2.0', method: 'turn/completed', params: { model: 'gpt-test' } });
+      this.emit({
+        jsonrpc: '2.0',
+        method: 'turn/completed',
+        params: this.reportUsage
+          ? { model: 'gpt-test', usage: { inputTokens: 7, outputTokens: 3 } }
+          : { model: 'gpt-test' },
+      });
     }
   }
 
@@ -65,6 +81,13 @@ class FakeServer implements JsonRpcTransport {
 
   onExit(handler: () => void): void {
     this.exitHandlers.push(handler);
+  }
+
+  offExit(handler: () => void): void {
+    const index = this.exitHandlers.indexOf(handler);
+    if (index >= 0) {
+      this.exitHandlers.splice(index, 1);
+    }
   }
 
   emit(message: unknown): void {
@@ -171,6 +194,65 @@ describe('CodexAppServerClient', () => {
     const client = new CodexAppServerClient(server);
     const turn = await client.turn('thread-1', 'hi', { timeoutMs: 40 });
     expect(turn.timedOut).toBe(true);
+    expect(turn.completed).toBe(false);
     client.dispose();
+  });
+
+  it('rejects initialize when the server returns a JSON-RPC error', async () => {
+    const server = new FakeServer();
+    server.failInitialize = true;
+    const client = new CodexAppServerClient(server);
+    await expect(client.initialize()).rejects.toMatchObject({ kind: 'server-error' });
+    client.dispose();
+  });
+
+  it('honors an already-aborted signal without starting a turn', async () => {
+    const server = new FakeServer();
+    const client = new CodexAppServerClient(server);
+    await client.initialize();
+    const controller = new AbortController();
+    controller.abort();
+    const turn = await client.turn('thread-1', 'hi', { signal: controller.signal });
+    expect(turn.cancelled).toBe(true);
+    expect(turn.completed).toBe(false);
+    // No turn/start was ever sent.
+    expect(server.sent.some((m) => m['method'] === 'turn/start')).toBe(false);
+    client.dispose();
+  });
+
+  it('never fabricates completion when the process exits mid-turn', async () => {
+    const server = new FakeServer();
+    server.completeTurn = false;
+    const client = new CodexAppServerClient(server);
+    await client.initialize();
+    const turnPromise = client.turn('thread-1', 'hi');
+    // Let turn/start resolve, leaving the turn waiting for turn/completed.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    server.close();
+    const turn = await turnPromise;
+    expect(turn.completed).toBe(false);
+    expect(turn.error).toContain('exited');
+    client.dispose();
+  });
+
+  it('parses usage only when observed, otherwise leaves it null', async () => {
+    const noUsage = new FakeServer();
+    const clientNoUsage = new CodexAppServerClient(noUsage);
+    await clientNoUsage.initialize();
+    const turnNoUsage = await clientNoUsage.turn('thread-1', 'hi');
+    expect(turnNoUsage.usageObserved).toBe(false);
+    expect(turnNoUsage.inputTokens).toBeNull();
+    expect(turnNoUsage.outputTokens).toBeNull();
+    clientNoUsage.dispose();
+
+    const withUsage = new FakeServer();
+    withUsage.reportUsage = true;
+    const clientWithUsage = new CodexAppServerClient(withUsage);
+    await clientWithUsage.initialize();
+    const turnWithUsage = await clientWithUsage.turn('thread-1', 'hi');
+    expect(turnWithUsage.usageObserved).toBe(true);
+    expect(turnWithUsage.inputTokens).toBe(7);
+    expect(turnWithUsage.outputTokens).toBe(3);
+    clientWithUsage.dispose();
   });
 });

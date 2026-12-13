@@ -1,6 +1,7 @@
 import type {
   CandidateClaim,
   Draft,
+  Grant,
   ProviderRun,
   ProviderStatus,
   ProviderUsage,
@@ -40,4 +41,8 @@ export function decideCandidateClaim(
 
 export function runDraft(caseId: string): Promise<{ run: ProviderRun; draft: Draft | null }> {
   return postJson<{ run: ProviderRun; draft: Draft | null }>('/api/provider/draft', { caseId });
+}
+
+export function grantCaseAccess(caseId: string, subjectEntityIds: string[] = []): Promise<Grant[]> {
+  return postJson<Grant[]>('/api/provider/grant-case-access', { caseId, subjectEntityIds });
 }

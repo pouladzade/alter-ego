@@ -3,6 +3,7 @@ import type {
   CandidateClaim,
   Case,
   Draft,
+  Grant,
   ProviderRun,
   ProviderStatus,
   ProviderUsage,
@@ -34,7 +35,16 @@ export const PROVIDER_ADAPTER = 'PROVIDER_ADAPTER';
 interface AssembledContext {
   text: string;
   claimIds: string[];
+  blocked: boolean;
+  blockedReason: string | null;
 }
+
+const NO_CASE_DATA: AssembledContext = {
+  text: '',
+  claimIds: [],
+  blocked: false,
+  blockedReason: null,
+};
 
 /**
  * Orchestrates provider availability, bounded runs, usage accounting, and
@@ -148,12 +158,22 @@ export class ProviderService {
       return { run: this.requireRun(run.id), reply: this.unavailableReply(status) };
     }
 
-    const context = conversation.caseId
-      ? this.assembleContext(
-          { kind: 'case', id: conversation.caseId },
-          this.cases.getById(conversation.caseId),
-        )
-      : { text: '', claimIds: [] };
+    const caseRecord = conversation.caseId ? this.cases.getById(conversation.caseId) : null;
+    const context = caseRecord ? this.assembleContext(caseRecord) : NO_CASE_DATA;
+    if (context.blocked) {
+      const reason = context.blockedReason ?? 'no case read+process grant';
+      this.runs.finish(run.id, 'failed', { blockedReason: reason });
+      this.audit.record({
+        actor: 'owner',
+        action: 'provider.chat.blocked',
+        decision: 'deny',
+        targetType: 'case',
+        targetId: conversation.caseId ?? '',
+        reason,
+      });
+      return { run: this.requireRun(run.id), reply: this.blockedReply(reason) };
+    }
+
     const controller = new AbortController();
     this.activeRuns.set(run.id, controller);
     try {
@@ -216,7 +236,21 @@ export class ProviderService {
       return { run: this.requireRun(run.id), draft: null };
     }
 
-    const context = this.assembleContext({ kind: 'case', id: caseId }, caseRecord);
+    const context = this.assembleContext(caseRecord);
+    if (context.blocked) {
+      const reason = context.blockedReason ?? 'no case read+process grant';
+      this.runs.finish(run.id, 'failed', { blockedReason: reason });
+      this.audit.record({
+        actor: 'owner',
+        action: 'provider.draft.blocked',
+        decision: 'deny',
+        targetType: 'case',
+        targetId: caseId,
+        reason,
+      });
+      return { run: this.requireRun(run.id), draft: null };
+    }
+
     const controller = new AbortController();
     this.activeRuns.set(run.id, controller);
     try {
@@ -363,24 +397,50 @@ export class ProviderService {
   }
 
   /**
-   * Assembles the scoped context for a run using real read + process grant
-   * checks against a worker grantee. Deny-by-default: with no active grants the
-   * context is empty, so the provider receives no implicit global memory.
+   * Assembles the scoped context for a run against the stable case-scoped
+   * principal (`case:<caseId>`). Before ANY case data or memory enters the
+   * prompt/context, the principal must hold current `read` + `process` grants on
+   * the case itself; otherwise the run is reported blocked and zero case data is
+   * produced. Only claims granted (read + process on their subject) to that
+   * principal are included — there is no implicit global memory.
    */
-  private assembleContext(grantee: Grantee, caseRecord: Case | null): AssembledContext {
+  private assembleContext(caseRecord: Case): AssembledContext {
     const owner = this.entities.ensureOwner();
+    const principal: Grantee = this.casePrincipal(caseRecord.id);
+
+    const caseRead = this.authority.evaluateRead(
+      principal,
+      'case',
+      caseRecord.id,
+      'provider case context',
+    );
+    const caseProcess = this.authority.evaluateProcess(
+      principal,
+      'case',
+      caseRecord.id,
+      'provider case context',
+    );
+    if (!caseRead.allowed || !caseProcess.allowed) {
+      return {
+        text: '',
+        claimIds: [],
+        blocked: true,
+        blockedReason: caseRead.reason ?? caseProcess.reason ?? 'no case read+process grant',
+      };
+    }
+
     const lines: string[] = [];
     const claimIds: string[] = [];
 
     for (const claim of this.claims.listCurrent(owner.id)) {
       const read = this.authority.evaluateRead(
-        grantee,
+        principal,
         'subject',
         claim.subjectEntityId,
         'provider context',
       );
       const process = this.authority.evaluateProcess(
-        grantee,
+        principal,
         'subject',
         claim.subjectEntityId,
         'provider context',
@@ -391,15 +451,64 @@ export class ProviderService {
       }
     }
 
-    if (caseRecord) {
-      const payload = caseRecord.payload;
-      const summary = Object.entries(payload)
-        .map(([key, value]) => `${key}: ${String(value)}`)
-        .join(', ');
-      lines.push(`case.${caseRecord.domain}: ${summary}`);
-    }
+    const payload = caseRecord.payload;
+    const summary = Object.entries(payload)
+      .map(([key, value]) => `${key}: ${String(value)}`)
+      .join(', ');
+    lines.push(`case.${caseRecord.domain}: ${summary}`);
 
-    return { text: lines.join('\n'), claimIds };
+    return { text: lines.join('\n'), claimIds, blocked: false, blockedReason: null };
+  }
+
+  private casePrincipal(caseId: string): Grantee {
+    return { kind: 'case', id: caseId };
+  }
+
+  /**
+   * Owner-only: grants the stable case-scoped principal `read` + `process` on
+   * the case (case processing) and, for each selected subject entity, on that
+   * subject (selected memory). Without these grants a run is blocked and zero
+   * case data reaches the provider.
+   */
+  grantCaseAccess(
+    ctx: AuthorizationContext,
+    caseId: string,
+    options: { subjectEntityIds: string[] },
+  ): Grant[] {
+    requireOwner(ctx);
+    if (!this.cases.getById(caseId)) {
+      throw notFound('case', caseId);
+    }
+    const grants: Grant[] = [];
+    for (const perm of ['read', 'process'] as const) {
+      grants.push(
+        this.authority.createGrant(ctx, {
+          granteeKind: 'case',
+          granteeId: caseId,
+          perm,
+          resourceKind: 'case',
+          resourceId: caseId,
+          purpose: 'provider case processing',
+          caseId,
+        }),
+      );
+    }
+    for (const subjectEntityId of options.subjectEntityIds) {
+      for (const perm of ['read', 'process'] as const) {
+        grants.push(
+          this.authority.createGrant(ctx, {
+            granteeKind: 'case',
+            granteeId: caseId,
+            perm,
+            resourceKind: 'subject',
+            resourceId: subjectEntityId,
+            purpose: 'provider selected memory',
+            caseId,
+          }),
+        );
+      }
+    }
+    return grants;
   }
 
   private draftPrompt(caseRecord: Case): string {
@@ -469,6 +578,10 @@ export class ProviderService {
       return `Provider blocked: ${status.reason ?? 'isolation did not reproduce'}. No agent reply was produced.`;
     }
     return `Provider unavailable: ${status.reason ?? 'no supported adapter runtime'}. No agent reply was produced.`;
+  }
+
+  private blockedReply(reason: string): string {
+    return `Provider blocked: ${reason}. No case data or memory was sent.`;
   }
 
   private errorReply(error: unknown): string {

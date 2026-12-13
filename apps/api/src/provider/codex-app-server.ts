@@ -12,6 +12,7 @@ export interface JsonRpcTransport {
   onMessage(handler: (message: unknown) => void): void;
   onStderr(handler: (chunk: string) => void): void;
   onExit(handler: () => void): void;
+  offExit(handler: () => void): void;
   close(): void;
 }
 
@@ -78,6 +79,12 @@ export function spawnCodexTransport(
     },
     onExit(handler: () => void): void {
       exitHandlers.push(handler);
+    },
+    offExit(handler: () => void): void {
+      const index = exitHandlers.indexOf(handler);
+      if (index >= 0) {
+        exitHandlers.splice(index, 1);
+      }
     },
     close(): void {
       try {
@@ -171,6 +178,8 @@ export interface TurnResult {
   inputTokens: number | null;
   outputTokens: number | null;
   model: string | null;
+  /** True only when a `usage` object with both token counts was observed. */
+  usageObserved: boolean;
 }
 
 /** A typed client error; `kind` distinguishes timeout, cancellation, etc. */
@@ -301,7 +310,7 @@ export class CodexAppServerClient {
   }
 
   async initialize(timeoutMs = 20000): Promise<void> {
-    await this.request(
+    const response = await this.request(
       'initialize',
       {
         clientInfo: { name: 'alter-ego-provider', version: '0.1.0' },
@@ -309,6 +318,9 @@ export class CodexAppServerClient {
       },
       timeoutMs,
     );
+    if (response.hasError) {
+      throw new ClientError('server-error', response.errorMessage ?? 'initialize failed');
+    }
     this.sendNotification('initialized', {});
   }
 
@@ -367,7 +379,10 @@ export class CodexAppServerClient {
   /**
    * Runs one turn and collects item/completed notifications until
    * turn/completed, a timeout, or cancellation. `serverRequests` captures any
-   * server-initiated request that was denied (fail closed).
+   * server-initiated request that was denied (fail closed). Completion is never
+   * fabricated: a turn that times out, is cancelled, or loses the process is
+   * reported as such (never `completed`) and usage is only populated when a
+   * `usage` object with both token counts was actually observed.
    */
   async turn(
     threadId: string,
@@ -388,79 +403,100 @@ export class CodexAppServerClient {
       inputTokens: null,
       outputTokens: null,
       model: null,
+      usageObserved: false,
     };
 
-    let onAbort: (() => void) | null = null;
+    // Honor an already-aborted signal without starting a turn at all.
+    if (signal?.aborted) {
+      result.cancelled = true;
+      return result;
+    }
+
     let timer: NodeJS.Timeout | null = null;
-
+    let onAbort: (() => void) | null = null;
+    let onExit: (() => void) | null = null;
+    let finished = false;
+    let resolveDone: (() => void) | null = null;
     const done = new Promise<void>((resolve) => {
-      let settled = false;
-      const finish = (): void => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        if (timer) {
-          clearTimeout(timer);
-        }
-        if (signal && onAbort) {
-          signal.removeEventListener('abort', onAbort);
-        }
-        resolve();
-      };
-      const handler = (message: RpcMessage): void => {
-        if (message.method === 'item/completed' && message.params) {
-          const item = isRecord(message.params['item']) ? message.params['item'] : null;
-          if (item && typeof item['type'] === 'string') {
-            result.itemTypes.push(item['type']);
-          }
-          if (item && item['type'] === 'agentMessage' && typeof item['text'] === 'string') {
-            result.agentText += item['text'];
-          }
-          if (item && item['type'] === 'commandExecution' && typeof item['command'] === 'string') {
-            result.toolNames.push(item['command']);
-          }
-        }
-        if (message.method === 'turn/completed' && message.params) {
-          if (typeof message.params['model'] === 'string') {
-            result.model = message.params['model'];
-          }
-          const usage = isRecord(message.params['usage']) ? message.params['usage'] : null;
-          if (usage && isRecord(usage)) {
-            if (typeof usage['inputTokens'] === 'number') {
-              result.inputTokens = usage['inputTokens'];
-            }
-            if (typeof usage['outputTokens'] === 'number') {
-              result.outputTokens = usage['outputTokens'];
-            }
-          }
-          result.completed = true;
-          finish();
-        }
-      };
-      this.notificationHandlers.push(handler);
-      this.activeTurnHandler = handler;
+      resolveDone = resolve;
+    });
 
-      timer = setTimeout(() => {
-        result.timedOut = true;
-        finish();
-      }, timeoutMs);
+    // Cleans up the timer, the abort listener, and the exit listener exactly once.
+    const finish = (): void => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (signal && onAbort) {
+        signal.removeEventListener('abort', onAbort);
+        onAbort = null;
+      }
+      if (onExit) {
+        this.transport.offExit(onExit);
+        onExit = null;
+      }
+      resolveDone?.();
+    };
 
-      if (signal) {
-        onAbort = (): void => {
-          result.cancelled = true;
-          this.interrupt(threadId);
-          finish();
-        };
-        if (signal.aborted) {
-          result.cancelled = true;
-          this.interrupt(threadId);
-          finish();
-        } else {
-          signal.addEventListener('abort', onAbort);
+    const handler = (message: RpcMessage): void => {
+      if (message.method === 'item/completed' && message.params) {
+        const item = isRecord(message.params['item']) ? message.params['item'] : null;
+        if (item && typeof item['type'] === 'string') {
+          result.itemTypes.push(item['type']);
+        }
+        if (item && item['type'] === 'agentMessage' && typeof item['text'] === 'string') {
+          result.agentText += item['text'];
+        }
+        if (item && item['type'] === 'commandExecution' && typeof item['command'] === 'string') {
+          result.toolNames.push(item['command']);
         }
       }
-    });
+      if (message.method === 'turn/completed' && message.params) {
+        if (typeof message.params['model'] === 'string') {
+          result.model = message.params['model'];
+        }
+        const usage = isRecord(message.params['usage']) ? message.params['usage'] : null;
+        if (usage) {
+          const inputTokens =
+            typeof usage['inputTokens'] === 'number' ? usage['inputTokens'] : null;
+          const outputTokens =
+            typeof usage['outputTokens'] === 'number' ? usage['outputTokens'] : null;
+          if (inputTokens !== null && outputTokens !== null) {
+            result.inputTokens = inputTokens;
+            result.outputTokens = outputTokens;
+            result.usageObserved = true;
+          }
+        }
+        result.completed = true;
+        finish();
+      }
+    };
+    this.notificationHandlers.push(handler);
+    this.activeTurnHandler = handler;
+
+    timer = setTimeout(() => {
+      result.timedOut = true;
+      finish();
+    }, timeoutMs);
+
+    if (signal) {
+      onAbort = (): void => {
+        result.cancelled = true;
+        this.interrupt(threadId);
+        finish();
+      };
+      signal.addEventListener('abort', onAbort);
+    }
+
+    onExit = (): void => {
+      result.error = 'app-server process exited during turn';
+      finish();
+    };
+    this.transport.onExit(onExit);
 
     try {
       const start = await this.request(
@@ -471,9 +507,10 @@ export class CodexAppServerClient {
       );
       if (start.hasError) {
         result.error = start.errorMessage ?? 'turn/start failed';
-        return result;
+        finish();
+      } else {
+        await done;
       }
-      await done;
     } catch (error) {
       if (error instanceof ClientError) {
         if (error.kind === 'cancelled') {
@@ -488,6 +525,7 @@ export class CodexAppServerClient {
       } else {
         result.error = String(error);
       }
+      finish();
     } finally {
       this.removeActiveTurnHandler();
     }

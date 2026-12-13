@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { Grant } from '@alter-ego/shared';
 import {
   openDatabase,
   runMigrations,
@@ -73,7 +74,25 @@ function makeAcceptedClaim(fixture: Fixture, field: string, value: string): stri
   return claim.id;
 }
 
-function grantCaseAccess(fixture: Fixture, caseId: string, subjectId: string): void {
+function grantCaseProcessing(fixture: Fixture, caseId: string): Grant[] {
+  const grants: Grant[] = [];
+  for (const perm of ['read', 'process'] as const) {
+    grants.push(
+      fixture.grants.create({
+        granteeKind: 'case',
+        granteeId: caseId,
+        perm,
+        resourceKind: 'case',
+        resourceId: caseId,
+        purpose: 'test',
+        caseId,
+      }),
+    );
+  }
+  return grants;
+}
+
+function grantSubjectMemory(fixture: Fixture, caseId: string, subjectId: string): void {
   for (const perm of ['read', 'process'] as const) {
     fixture.grants.create({
       granteeKind: 'case',
@@ -88,8 +107,9 @@ function grantCaseAccess(fixture: Fixture, caseId: string, subjectId: string): v
 }
 
 describe('ProviderService', () => {
-  it('creates a draft and case activity from a bounded draft run', async () => {
+  it('creates a draft and case activity from a bounded draft run with granted case + memory', async () => {
     const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
+    const owner = fixture.entities.ensureOwner();
     makeAcceptedClaim(fixture, 'name', 'Ada');
     const caseRecord = fixture.cases.create({
       goalId: null,
@@ -97,7 +117,8 @@ describe('ProviderService', () => {
       schemaVersion: 1,
       payload: { role: 'engineer', location: 'remote' },
     });
-    grantCaseAccess(fixture, caseRecord.id, fixture.entities.ensureOwner().id);
+    grantCaseProcessing(fixture, caseRecord.id);
+    grantSubjectMemory(fixture, caseRecord.id, owner.id);
 
     const { run, draft } = await fixture.service.runDraft(OWNER_CTX, caseRecord.id);
 
@@ -114,7 +135,7 @@ describe('ProviderService', () => {
     expect(fixture.cases.getById(caseRecord.id)?.state).toBe('drafting');
   });
 
-  it('does not include memory without a grant (no implicit global memory)', async () => {
+  it('does not include memory without a subject grant (no implicit global memory)', async () => {
     const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
     makeAcceptedClaim(fixture, 'secret', 'should-not-leak');
     const caseRecord = fixture.cases.create({
@@ -123,12 +144,109 @@ describe('ProviderService', () => {
       schemaVersion: 1,
       payload: { role: 'engineer', location: 'remote' },
     });
+    grantCaseProcessing(fixture, caseRecord.id);
 
     const { draft } = await fixture.service.runDraft(OWNER_CTX, caseRecord.id);
 
     expect(draft).not.toBeNull();
     expect(draft?.body).not.toContain('should-not-leak');
     expect(draft?.body).toContain('case.jobs');
+  });
+
+  it('blocks a run with zero case data when the case processing grant is absent', async () => {
+    const adapter = new FakeProviderAdapter({ availability: 'available' });
+    const fixture = makeFixture(adapter);
+    makeAcceptedClaim(fixture, 'name', 'Ada');
+    const caseRecord = fixture.cases.create({
+      goalId: null,
+      domain: 'jobs',
+      schemaVersion: 1,
+      payload: { role: 'engineer', location: 'remote' },
+    });
+
+    const { run, draft } = await fixture.service.runDraft(OWNER_CTX, caseRecord.id);
+
+    expect(run.state).toBe('failed');
+    expect(run.blockedReason).toContain('no active grant');
+    expect(draft).toBeNull();
+    // No provider call means no case data or memory was ever sent.
+    expect(adapter.calls.length).toBe(0);
+  });
+
+  it('blocks a run when the case processing grant is revoked', async () => {
+    const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
+    const owner = fixture.entities.ensureOwner();
+    const caseRecord = fixture.cases.create({
+      goalId: null,
+      domain: 'jobs',
+      schemaVersion: 1,
+      payload: { role: 'engineer', location: 'remote' },
+    });
+    const grants = grantCaseProcessing(fixture, caseRecord.id);
+    grantSubjectMemory(fixture, caseRecord.id, owner.id);
+    for (const grant of grants) {
+      fixture.grants.revoke(grant.id, 'test revoke');
+    }
+
+    const { run, draft } = await fixture.service.runDraft(OWNER_CTX, caseRecord.id);
+
+    expect(run.state).toBe('failed');
+    expect(run.blockedReason).toContain('no active grant');
+    expect(draft).toBeNull();
+  });
+
+  it('blocks a run when the case processing grant is expired', async () => {
+    const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
+    const caseRecord = fixture.cases.create({
+      goalId: null,
+      domain: 'jobs',
+      schemaVersion: 1,
+      payload: { role: 'engineer', location: 'remote' },
+    });
+    const past = new Date(Date.now() - 60_000).toISOString();
+    for (const perm of ['read', 'process'] as const) {
+      fixture.grants.create({
+        granteeKind: 'case',
+        granteeId: caseRecord.id,
+        perm,
+        resourceKind: 'case',
+        resourceId: caseRecord.id,
+        purpose: 'test',
+        caseId: caseRecord.id,
+        validUntil: past,
+      });
+    }
+
+    const { run, draft } = await fixture.service.runDraft(OWNER_CTX, caseRecord.id);
+
+    expect(run.state).toBe('failed');
+    expect(run.blockedReason).toContain('no active grant');
+    expect(draft).toBeNull();
+  });
+
+  it('grants case processing and selected memory through the owner API path', () => {
+    const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
+    const owner = fixture.entities.ensureOwner();
+    const caseRecord = fixture.cases.create({
+      goalId: null,
+      domain: 'jobs',
+      schemaVersion: 1,
+      payload: { role: 'engineer', location: 'remote' },
+    });
+
+    const created = fixture.service.grantCaseAccess(OWNER_CTX, caseRecord.id, {
+      subjectEntityIds: [owner.id],
+    });
+
+    expect(created.length).toBe(4);
+    const caseGrants = created.filter(
+      (g) => g.resourceKind === 'case' && g.resourceId === caseRecord.id,
+    );
+    const subjectGrants = created.filter(
+      (g) => g.resourceKind === 'subject' && g.resourceId === owner.id,
+    );
+    expect(caseGrants.map((g) => g.perm).sort()).toEqual(['process', 'read']);
+    expect(subjectGrants.map((g) => g.perm).sort()).toEqual(['process', 'read']);
   });
 
   it('requires owner acceptance before a candidate claim becomes memory', async () => {
@@ -147,12 +265,14 @@ describe('ProviderService', () => {
         ],
       }),
     );
+    const owner = fixture.entities.ensureOwner();
     const caseRecord = fixture.cases.create({
       goalId: null,
       domain: 'jobs',
       schemaVersion: 1,
       payload: { role: 'engineer', location: 'remote' },
     });
+    grantCaseProcessing(fixture, caseRecord.id);
     const { run } = await fixture.service.runDraft(OWNER_CTX, caseRecord.id);
     expect(run.state).toBe('completed');
 
@@ -167,7 +287,7 @@ describe('ProviderService', () => {
       'accepted',
     );
     expect(accepted.state).toBe('accepted');
-    expect(fixture.claims.listCurrent(fixture.entities.ensureOwner().id, 'skills').length).toBe(1);
+    expect(fixture.claims.listCurrent(owner.id, 'skills').length).toBe(1);
   });
 
   it('records a failed run on provider failure', async () => {
@@ -180,6 +300,7 @@ describe('ProviderService', () => {
       schemaVersion: 1,
       payload: { role: 'engineer', location: 'remote' },
     });
+    grantCaseProcessing(fixture, caseRecord.id);
     const { run, draft } = await fixture.service.runDraft(OWNER_CTX, caseRecord.id);
     expect(run.state).toBe('failed');
     expect(run.error).toBe('boom');
@@ -210,6 +331,7 @@ describe('ProviderService', () => {
       schemaVersion: 1,
       payload: { role: 'engineer', location: 'remote' },
     });
+    grantCaseProcessing(fixture, caseRecord.id);
     const pending = fixture.service.runDraft(OWNER_CTX, caseRecord.id);
     // Give the run a tick to reach the running state before cancelling.
     await new Promise((resolve) => setTimeout(resolve, 10));
