@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Runtime state, databases, and private vault (lives outside the repository)
+.alter-ego/
+vault/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
+*.db-*
+
+# Logs and caches
+*.log
+logs/
+.turbo/
+.eslintcache
+
+# Test and browser artifacts
+playwright-report/
+blob-report/
+test-results/
+
+# Local agent config and git worktrees
+.claude/
+.worktrees/
+
+# OS and editor noise
+.DS_Store

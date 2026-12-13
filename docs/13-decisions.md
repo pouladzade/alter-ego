@@ -1,0 +1,62 @@
+# Decisions
+
+Specification established 2026-12-12; reviewed 2026-12-13. Settled decisions
+are owner requirements; proposals are implementation choices to verify before
+adoption. Do not present proposals as working features
+([12](12-roadmap-validation.md)).
+
+## Settled (Required)
+
+| Decision | Status | Notes |
+| --- | --- | --- |
+| TypeScript for the entire application | Settled | Supported Node.js LTS; NestJS backend; React + Vite static UI ([02](02-architecture.md)). |
+| Modular monolith, one owner/local installation | Settled | One codebase, one application-owned database; polished installer and one launch command ([02](02-architecture.md)). |
+| SQLite as canonical database | Settled | Structured memory, workflow state, approvals; FKs on, WAL ([04](04-data-model.md)). |
+| Private file vault outside source control | Settled | Original files; search is over rebuildable projections ([05](05-documents-retrieval.md)). |
+| FTS plus embedded vector search as rebuildable projections | Settled | Specific engines are proposals; rebuildability is the requirement. |
+| Typed temporal knowledge graph in relational tables | Settled | No separate graph server ([03](03-memory-knowledge-graph.md)). |
+| One authoritative owner identity, shared through scoped views | Settled | No duplication per agent ([03](03-memory-knowledge-graph.md)). |
+| Claims with provenance and explicit status | Settled | owner-stated / extracted / inferred; validity and recorded times; contradictions and supersession ([03](03-memory-knowledge-graph.md)). |
+| Controlled learning with dependent invalidation | Settled | Summaries and drafts invalidated or revalidated on change ([03](03-memory-knowledge-graph.md)). |
+| Four separate checks: read, process, disclose, act | Settled | Evaluated at the moment of use; applied before results reach a model and again before dispatch ([06](06-security-authority.md)). |
+| Coordinator has no implicit unlimited access | Settled | Scoped results like any agent ([02](02-architecture.md)). |
+| Tool enforcement and isolation are implementation gates | Settled | Not prompt-only claims ([06](06-security-authority.md)). |
+| Durable workflows with leases, checkpoints, idempotency | Settled | Exact payload/version approvals; unknown outcomes reconciled before retry ([07](07-agents-workflows.md)). |
+| Browser serialization per account/profile; human handover | Settled | CAPTCHA/login/consent handover in the same profile ([07](07-agents-workflows.md)). |
+| No Redis, microservices, or graph database | Settled | Not required for the stated scale ([02](02-architecture.md)). |
+| Existing AI subscriptions are required | Settled | Adapter feasibility is a validation gate; no silent paid API fallback or token scraping ([02](02-architecture.md), [12](12-roadmap-validation.md)). |
+| Domains are extensible code plus validated task definitions | Settled | No promise that a novel capability never changes core ([02](02-architecture.md), [09](09-domains.md)). |
+
+## Proposals to verify (Proposed)
+
+| Proposal | Decided by |
+| --- | --- |
+| pnpm workspace layout | Foundations spike: dependency tooling on the supported Node LTS. |
+| Prisma as ORM | Compatibility spike (FTS5, vector extension, migrations); alternatives evaluated. Prisma is the prior candidate only. |
+| `sqlite-vec` for vector search | Portability and rebuild-cost measurement on supported targets. |
+| Local embedder for vectors | Quality/cost measurement; alternative requires explicit owner approval. |
+| Playwright for browser automation | Feasibility per target site, including handover. |
+| Vault/database at-rest encryption with a passphrase-derived key | Owner review of UX and honest limits ([06](06-security-authority.md)). |
+| Vitest + Playwright test split | Adoption during foundations ([10](10-engineering.md)). |
+| `verbatimModuleSyntax` and flat ESLint config details | Foundations review. |
+
+## Open questions and gates
+
+1. Which provider subscription route supports the required capabilities
+   (structured output, tool calls, cancellation, usage)? — the adapter
+   feasibility spike.
+2. Does the chosen ORM coexist with FTS5 and the vector extension? — the ORM
+   spike.
+3. What are the measured latency, recall, and resource budgets? — measured
+   during validation, not assumed.
+4. What is the backup encryption UX the owner accepts? — owner review.
+5. Which deployment mode serves later phone access? — later stage
+   ([02](02-architecture.md)).
+
+## Change policy
+
+- Settled decisions change only through an explicit owner decision, recorded
+  here with the review date.
+- Proposals become settled when their gate evidence exists and is reviewed.
+- Spec changes update the affected documents in the same change; the review
+  date is stamped. Unresolved gates stay visible until resolved.

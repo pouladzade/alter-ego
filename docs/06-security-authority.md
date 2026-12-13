@@ -1,0 +1,135 @@
+# Security and authority
+
+Specification established 2026-12-12; reviewed 2026-12-13. Intended behavior,
+not an implemented product feature.
+
+## Threat model and honest limits
+
+What the application protects: confidentiality of personal data, integrity of
+decisions and approvals, and authorization of every external effect.
+
+In scope: application-level checks enforced in code, scoped helper processes,
+local origin security, and durable audit.
+
+Honest limits:
+
+- The design cannot defend against a compromised owner machine or an operating
+  system level attacker.
+- Working-directory and environment restrictions are configuration scoping,
+  not filesystem isolation. The design distinguishes an enforced no-tool
+  provider mode (the provider runtime has no filesystem tools to invoke) from
+  an OS sandbox; V1 does not claim an OS sandbox is implemented.
+- A model that violates instructions is mitigated by code-enforced checks, not
+  by prompts. Every policy below has an implementation gate and a test
+  ([12](12-roadmap-validation.md)).
+- Disclosed data leaves the system's control; external sites may retain or
+  mishandle it. Disclosure decisions are the owner's to approve.
+
+## Four separate checks
+
+Authorization is four independent decisions, evaluated at the moment of use:
+
+| Check | Question | Enforced before |
+| --- | --- | --- |
+| read | May this run read this data? | Retrieval and context assembly |
+| process | May this content enter a model call? | Sending a provider request |
+| disclose | May this content be shown to this recipient? | Sending content to any external party |
+| act | May this external effect be performed? | Any dispatch or site interaction |
+
+Cached "was allowed earlier" values are not authority. Every check result is
+written to `audit_log` ([04](04-data-model.md)).
+
+```mermaid
+sequenceDiagram
+    participant W as Worker run
+    participant A as Authority
+    participant M as Memory/Retrieval
+    participant P as Provider adapter
+    participant O as Outbox/Dispatch
+    W->>A: evaluate(read) for context
+    A->>M: fetch scoped data
+    M-->>W: results with source refs
+    W->>A: evaluate(process)
+    A-->>W: allowed
+    W->>P: provider call
+    P-->>W: response
+    W->>A: evaluate(disclose) for recipient
+    A-->>W: allowed
+    W->>A: evaluate(act) at dispatch time
+    A->>A: re-check grants + approval hash
+    A-->>O: authorized dispatch
+    O-->>W: recorded
+```
+
+## Grants and revocation
+
+A `grant` is scoped: grantee (run, agent, or case), permission, resource kind
+and id, purpose, and validity interval ([04](04-data-model.md)).
+
+- Revocation (`revoked_at`) takes effect immediately, including for queued but
+  not yet dispatched actions.
+- The revocation cutoff is the moment of send: a revoked or expired grant
+  blocks an effect that has not yet been sent, but cannot undo a request that
+  has already left the system — those are reconciled, not recalled.
+- Dispatch performs a fresh grant evaluation; a revoked or expired grant
+  produces a typed `StaleGrant` error and the action is blocked — there is no
+  fallback escalation path for the model to take.
+- The coordinator receives scoped results like any other agent; it has no
+  implicit unlimited access ([02](02-architecture.md)).
+
+## Approvals and payload integrity
+
+An approval binds an exact payload via `approval_snapshot` (SHA-256 hash plus
+fingerprint of recipients, target, and content) ([04](04-data-model.md)).
+
+- Dispatch re-computes the hash and compares it against the approved snapshot.
+  Any mismatch — a modified payload, recipient, or target — blocks the action
+  and notifies the owner. Modified approved content never dispatches.
+- Approvals can carry `valid_until`; an expired approval is rejected at
+  dispatch the same way as a revoked grant.
+
+## Isolation gates (implementation, not prompts)
+
+| Gate | Requirement |
+| --- | --- |
+| Process isolation | Worker and helper processes get their own working directory, a restricted environment, and no default vault access. This scopes configuration and reduces accidental leakage; it is not filesystem isolation. |
+| Filesystem isolation | Not an OS sandbox in V1. Two honest mechanisms apply: (a) an enforced no-tool provider mode where the provider runtime has no filesystem tools to invoke, and (b) application-level write routing — writes are limited to designated per-run temp directories and vault writes go through the documents service only. These are process/application boundaries, not OS-level containment; a compromised process that can issue arbitrary syscalls is outside their protection. |
+| Network isolation | Egress is restricted to an allowlist per domain/run (provider endpoints, target sites the task requires). |
+| Tool allowlists | A run can only invoke tools declared by its workflow definition and permitted by its grants. |
+| Browser isolation | Each account uses its own browser profile; cookies and storage never cross accounts ([07](07-agents-workflows.md)). |
+
+Each gate ships with a test that demonstrates the restriction holds, and is a
+review checkpoint in [12](12-roadmap-validation.md). Prompt-level "do not" text
+is never accepted as enforcement.
+
+## Local session and origin security
+
+- The service binds to loopback initially. The UI is served with an
+  authenticated session; session tokens are stored hashed in `owner_session`.
+- Cookies use `SameSite` restrictions; state-changing endpoints require
+  CSRF protection and origin checks.
+- Remote phone access is a later authenticated deployment mode with TLS; a
+  private network does not replace application authorization
+  ([02](02-architecture.md)).
+
+## Secrets and encryption (proposals with honest limits)
+
+**Proposed**: provider credentials and keys are stored in the OS keychain or a
+passphrase-encrypted configuration created by the installer, never in the
+repository.
+
+**Proposed at-rest encryption**: the vault (and optionally the database) is
+encrypted with a key derived from an owner passphrase (Argon2) and unlocked at
+launch. Honest limits: this protects against casual disk access and lost-media
+disclosure, not against a process running with the key loaded; backup
+encryption uses a separate backup key whose loss makes the backup unreadable;
+key rotation is a deliberate migration, not a silent operation. These choices
+are proposals to review with the owner, not settled decisions
+([13](13-decisions.md)).
+
+## Audit
+
+`audit_log` records every authority decision and external effect; actual
+disclosures additionally create `disclosure_record` rows with recipient,
+purpose, and items. Audit rows are append-only by convention and included in
+backups ([11](11-installation-operations.md)).

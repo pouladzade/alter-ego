@@ -1,0 +1,53 @@
+# Roadmap and validation
+
+Specification established 2026-12-12; reviewed 2026-12-13. Stages below are
+plans with evidence gates; no completion dates are claimed, and no gate passes
+on intentions.
+
+## Staging principle
+
+Every stage lists precise tasks, completion criteria, and a review boundary.
+Gates produce evidence (a demo, a test suite result, a measurement) that the
+reviewer can inspect. Future stages are sized as Cline-sized tasks
+([10](10-engineering.md)).
+
+## Stages
+
+| Stage | Scope | Gate to the next stage |
+| --- | --- | --- |
+| 0 — Foundations | pnpm workspace, strict TypeScript, ESLint/Prettier, CI, migration harness, test setup, docs checks. | Green lint/typecheck/test/build on a fixture database. |
+| 1 — Memory core | Schema, claims and controlled learning, vault ingestion, FTS retrieval, backup/restore script. | Tests for supersession, invalidation, and provenance-carrying retrieval; backup/restore exercise passes. |
+| 2 — Authority | Grants, approvals and snapshots, audit, isolation gates. | Tests prove stale grants, payload mismatch, and revocation all block dispatch. |
+| 3 — Conversations and first domain | Chat UI, goals/cases, drafts, approval UX, jobs/email draft workflow on fixtures. | End-to-end jobs/email flow completes on synthetic data with no live accounts. |
+| 4 — Provider and browser integration | Provider adapter for the owner's existing subscription, browser automation, handover, outbox dispatch, reconciliation. | Adapter feasibility demonstrated; no silent paid fallback; serialization and handover tested. |
+| 5 — Installer and operations | Installer, one launch command, updates, diagnostics. | Install, backup, and restore demonstrated on supported targets. |
+
+## Validation gates (evidence before dependent work)
+
+| Gate | Evidence required | Blocks |
+| --- | --- | --- |
+| Provider adapter feasibility | Supported personal local-runtime integration works with the existing subscription: authentication, structured output, tool calls, cancellation, usage reporting. | All agent work (stage 4). |
+| ORM compatibility | ORM handles FTS5 external-content tables, the vector extension, and migration workflow. | Schema adoption (stage 1). |
+| Vector extension portability | `sqlite-vec` builds and runs on supported targets with acceptable rebuild cost. | Vector search adoption (stage 1/5). |
+| Embedder choice | Local embedder quality/cost measured; or an explicit owner-approved alternative. | Vector search adoption. |
+| Browser feasibility per site | Read and submit flows verified per target site; CAPTCHA handover demonstrated. | Portal submissions (stage 4). |
+| Backup/restore | Automated restore exercise passes. | Release. |
+| Privacy review of context assembly | Demonstrated that coordinator and workers receive only granted data. | Release. |
+
+Adapter feasibility with existing subscriptions is a **Required** gate, not a
+proposal ([02](02-architecture.md)): no silent paid API fallback and no token
+scraping.
+
+## Release criteria
+
+Release requires the success measures from [01](01-product.md) with measured
+evidence: correct current answers with provenance, no unauthorized context or
+actions in tests, no duplicate submissions, accurate attempted/confirmed
+distinction, demonstrated backup restore, and clear usage accounting. Latency,
+retrieval recall, package size, and resource budgets are measured during
+validation — no numbers are invented here.
+
+## Review boundary
+
+This document's gates are the review checklist for each stage. A stage is not
+"done" until its gate evidence exists and is reviewed.

@@ -1,0 +1,6 @@
+# alter-ego development
+
+Read AGENTS.md and docs/README.md first.
+Follow docs/10-engineering.md for coding, Git, validation, and review conventions.
+Use docs/13-decisions.md to distinguish settled decisions from proposals.
+Project requirements live in docs/; private historical records are import data.
