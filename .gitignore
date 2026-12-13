@@ -14,7 +14,7 @@ coverage/
 
 # Runtime state, databases, and private vault (lives outside the repository)
 .alter-ego/
-vault/
+/vault/
 *.sqlite
 *.sqlite-*
 *.sqlite3
