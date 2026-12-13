@@ -62,11 +62,13 @@ Because the isolated home is persistent and owner-writable, it could later
 acquire a `config.toml` (MCP servers, apps, or extra permissions). Before any
 app-server starts — even for the preflight probe — the adapter fails closed if
 the isolated home contains an unexpected config file (`config.toml`,
-`config.json`, `mcp.json`, `settings.json`, or any `*.toml`, or any `mcp`
-directory) or any symlink (a symlinked `auth.json` or config file could point
+`config.json`, `mcp.json`, `settings.json`, `AGENTS.md`, `SKILL.md`, or any
+`*.toml`, `*.yaml`, or `*.yml`), a tool configuration directory (`mcp`,
+`plugins`, `marketplaces`, `skills`, `hooks`, or `agents`), an unreadable
+directory, or any symlink (a symlinked `auth.json` or config file could point
 outside the isolated home at the owner's real auth/config, so it is rejected,
-never followed). `auth.json` (owner-initiated login) is the only expected file,
-and only as a regular file.
+never followed). `auth.json` from owner-initiated login is allowed only as a
+regular file; Codex-generated state files may also be present.
 
 Once started, the adapter reads the effective config via `config/read` and
 verifies it reflects the narrow isolation **before any personal context is
@@ -80,8 +82,10 @@ active; its `permissions.<profile>.network.enabled` false; and its
 (`:minimal` read, `:root`/`:tmpdir`/`:slash_tmp` denied, the per-run context
 dir read, and the per-run runtime dir write). Any required field the config
 does not expose — or any unexpected read/write grant beyond the expected set —
-is reported as **isolation unproven** and the run is blocked; the adapter never
-assumes a capability is disabled just because the field is absent, and never
+is reported as **isolation unproven** and the run is blocked.
+`glob_scan_max_depth: null` is recognized as Codex scanner metadata rather
+than a path grant; any other unexpected non-deny filesystem entry blocks. The
+adapter never assumes a capability is disabled just because the field is absent, and never
 treats a missing field as a passed check. Reasons never include config values,
 file contents, or credentials. The effective OS sandbox (`sandboxType` and the
 single writable root) is additionally verified from `thread/start`.

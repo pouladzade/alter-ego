@@ -143,4 +143,14 @@ describe('unexpectedIsolatedHomeConfigFiles', () => {
     symlinkSync(realDir, path.join(dir2, 'mcp'));
     expect(unexpectedIsolatedHomeConfigFiles(dir2)).toEqual(['mcp']);
   });
+
+  it('rejects plugin and instruction directories before an app-server can start', () => {
+    const dir = path.join(root, 'home-plugin');
+    mkdirSync(path.join(dir, 'plugins'), { recursive: true });
+    expect(unexpectedIsolatedHomeConfigFiles(dir)).toEqual(['plugins']);
+  });
+
+  it('fails closed when the isolated home cannot be scanned', () => {
+    expect(unexpectedIsolatedHomeConfigFiles(path.join(root, 'missing-home'))).toEqual(['.']);
+  });
 });

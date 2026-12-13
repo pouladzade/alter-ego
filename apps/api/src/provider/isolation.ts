@@ -362,6 +362,12 @@ export function verifyEffectiveConfig(
     if (expected[key] !== undefined) {
       continue;
     }
+    // Codex 0.177.4 reports this scanner setting alongside permission paths.
+    // It is metadata, not a filesystem grant; every other unexpected entry
+    // must still be a deny.
+    if (key === 'glob_scan_max_depth' && value === null) {
+      continue;
+    }
     if (value !== 'deny') {
       return {
         ok: false,

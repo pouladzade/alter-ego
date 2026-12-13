@@ -195,6 +195,7 @@ describe('verifyEffectiveConfig', () => {
 
   function filesystem(overrides: Record<string, string> = {}): Record<string, unknown> {
     return {
+      glob_scan_max_depth: null,
       ':minimal': 'read',
       ':root': 'deny',
       ':tmpdir': 'deny',
@@ -234,6 +235,15 @@ describe('verifyEffectiveConfig', () => {
 
   it('accepts the observed Codex 0.177.4 config shape with the expected grants/denies', () => {
     expect(check(cleanConfig())).toEqual({ ok: true, reason: null });
+  });
+
+  it('rejects scanner metadata if it changes from the observed null value', () => {
+    const config = cleanConfig();
+    const permissions = config['permissions'] as Record<string, unknown>;
+    const profile = permissions[profileId] as Record<string, unknown>;
+    const filesystemConfig = profile['filesystem'] as Record<string, unknown>;
+    filesystemConfig['glob_scan_max_depth'] = 1;
+    expect(check(config).ok).toBe(false);
   });
 
   it('blocks when an inherited MCP server is enabled', () => {

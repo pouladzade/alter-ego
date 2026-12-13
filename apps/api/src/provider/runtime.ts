@@ -116,11 +116,17 @@ export function ensureIsolatedCodexHome(dir: string): string {
 function isConfigFileName(name: string): boolean {
   return (
     name.endsWith('.toml') ||
+    name.endsWith('.yaml') ||
+    name.endsWith('.yml') ||
     name === 'config.json' ||
     name === 'mcp.json' ||
-    name === 'settings.json'
+    name === 'settings.json' ||
+    name === 'AGENTS.md' ||
+    name === 'SKILL.md'
   );
 }
+
+const CONFIG_DIR_NAMES = new Set(['mcp', 'plugins', 'marketplaces', 'skills', 'hooks', 'agents']);
 
 /**
  * Recursively finds unexpected config files inside the isolated Codex home.
@@ -140,6 +146,8 @@ export function unexpectedIsolatedHomeConfigFiles(dir: string): string[] {
     try {
       entries = readdirSync(current, { withFileTypes: true });
     } catch {
+      // An unreadable subtree cannot be proven free of inherited config.
+      unexpected.push(rel || '.');
       return;
     }
     for (const entry of entries) {
@@ -152,7 +160,7 @@ export function unexpectedIsolatedHomeConfigFiles(dir: string): string[] {
         continue;
       }
       if (entry.isDirectory()) {
-        if (entry.name === 'mcp') {
+        if (CONFIG_DIR_NAMES.has(entry.name)) {
           unexpected.push(childRel);
           continue;
         }
