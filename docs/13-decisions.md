@@ -98,13 +98,23 @@ pending owner review ([16](16-operations.md)).
 - LinkedIn is a job _source_ only (user-pasted HTTPS links or imported job-alert
   email with validated provenance); submission is handed off to the owner. No
   scraping, login, or automated UI submission is implemented, per the LinkedIn
-  User Agreement and Apply Connect policy ([17](17-gmail-linkedin.md)).
+  User Agreement and Apply Connect policy ([18](18-gmail-linkedin.md)).
+
+**Resolved during the provider (Stage 4A, 2026-12-13):** the V1 provider route
+is the local Codex app-server (`codex app-server --stdio`, measured at Codex
+CLI 0.177.4) authenticated against the owner's existing ChatGPT subscription —
+no API key is copied or scraped. Every run uses a fail-closed per-run isolation
+profile (fresh random permission-profile id + isolated `CODEX_HOME`, no
+inherited config/MCP/auth) and requires a case-scoped `read` + `process` grant
+before any case data reaches the provider; memory access is claim-granular.
+This is synthetic-verified only: dedicated-home login and a live smoke run
+remain unexercised, and browser dispatch is still disabled
+([17](17-provider-execution.md)).
 
 ## Open questions and gates
 
-1. Which provider subscription route supports the required capabilities
-   (structured output, tool calls, cancellation, usage)? — the adapter
-   feasibility spike.
+1. Provider dedicated-home login and live smoke run — unexercised; the adapter
+   and isolation are synthetic-verified only.
 2. `sqlite-vec` portability on supported targets beyond linux-x64 — measured
    during validation, not assumed.
 3. What are the measured latency, recall, and resource budgets? — measured
