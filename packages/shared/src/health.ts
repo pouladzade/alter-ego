@@ -18,6 +18,8 @@ export const healthReportSchema = z.object({
     embedding: capabilityStatusSchema,
     provider: capabilityStatusSchema,
     browser: capabilityStatusSchema,
+    backup: capabilityStatusSchema,
+    retention: capabilityStatusSchema,
   }),
   setup: z.object({
     databaseInitialized: z.boolean(),

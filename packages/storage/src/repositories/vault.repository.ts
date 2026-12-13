@@ -323,6 +323,16 @@ export class VaultRepository {
            WHERE vault_file_version_id IN (SELECT id FROM vault_file_version WHERE vault_file_id = ?)`,
         )
         .run(vaultFileId);
+      this.db
+        .prepare(
+          `UPDATE passage_embedding SET invalidated_at = ?
+           WHERE passage_id IN (
+             SELECT id FROM passage
+             WHERE vault_file_version_id IN (SELECT id FROM vault_file_version WHERE vault_file_id = ?)
+           )
+             AND invalidated_at IS NULL`,
+        )
+        .run(now, vaultFileId);
     });
     run();
     return this.getVaultFileById(vaultFileId);

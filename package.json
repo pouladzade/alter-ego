@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "pnpm --filter @alter-ego/web build && pnpm --filter @alter-ego/api start:dev",
     "start": "pnpm --filter @alter-ego/api start",
+    "ops": "pnpm --filter @alter-ego/storage build && node packages/storage/dist/cli.js",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "lint": "eslint .",
