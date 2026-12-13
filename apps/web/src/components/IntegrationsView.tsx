@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { JobSource, MailConnectionStatusView, MailImport } from '@alter-ego/shared';
 import {
-  completeMailOAuth,
   configureMail,
   createJobSource,
   confirmJobSource,
@@ -60,25 +59,11 @@ function MailPanel({
   onChanged: () => void;
 }) {
   const [clientId, setClientId] = useState('');
-  const [code, setCode] = useState('');
-  const [state, setState] = useState('');
 
   async function onConfigure(e: React.FormEvent) {
     e.preventDefault();
     try {
       await configureMail(clientId);
-      onChanged();
-    } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
-    }
-  }
-
-  async function onComplete(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await completeMailOAuth(code, state);
-      setCode('');
-      setState('');
       onChanged();
     } catch (err) {
       alert(err instanceof Error ? err.message : String(err));
@@ -117,25 +102,24 @@ function MailPanel({
       {status?.authorizationUrl && (
         <div className="muted">
           <p>
-            Open this URL in a browser, authorize, then paste the <code>code</code> and{' '}
-            <code>state</code> from the redirect below:
+            Open Google's authorization page and approve the requested scopes. The connection
+            completes automatically on the loopback callback and no code needs to be copied.
           </p>
-          <pre className="muted">{status.authorizationUrl}</pre>
-          <form className="claim-form" onSubmit={(e) => void onComplete(e)}>
-            <input
-              placeholder="authorization code"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              required
-            />
-            <input
-              placeholder="state"
-              value={state}
-              onChange={(e) => setState(e.target.value)}
-              required
-            />
-            <button type="submit">Complete connection</button>
-          </form>
+          <a
+            className="button-link"
+            href={status.authorizationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open Google authorization
+          </a>
+          <p>
+            After authorizing, return here and{' '}
+            <button type="button" onClick={() => void onChanged()}>
+              refresh status
+            </button>{' '}
+            to see the connected account.
+          </p>
         </div>
       )}
 

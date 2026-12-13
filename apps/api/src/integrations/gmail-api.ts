@@ -110,16 +110,30 @@ export class HttpGmailApiClient implements GmailApiClient {
   }
 
   async searchSent(rfc822MessageId: string): Promise<{ id: string } | null> {
-    const url = `${GMAIL_BASE}/messages?q=${encodeURIComponent(`rfc822msgid:${rfc822MessageId}`)}`;
+    // Restrict the search to Sent (`in:sent`) so an *incoming* message that
+    // happens to carry the same rfc822msgid (e.g. a bounce, a forward, or a
+    // copy the owner received) cannot be mistaken for the sent copy and falsely
+    // confirm a send.
+    const url = `${GMAIL_BASE}/messages?q=${encodeURIComponent(
+      `in:sent rfc822msgid:${rfc822MessageId}`,
+    )}`;
     const data = await this.getJsonRead<{
       resultSizeEstimate?: number;
       messages?: Array<{ id?: string }>;
     }>(url);
     const first = data.messages?.[0];
-    if ((data.resultSizeEstimate ?? 0) > 0 && first?.id) {
-      return { id: first.id };
+    if (!((data.resultSizeEstimate ?? 0) > 0 && first?.id)) {
+      return null;
     }
-    return null;
+    // Defense in depth: verify the matched message actually carries the SENT
+    // label before treating it as confirmation of a successful send.
+    const labels = await this.getJsonRead<{ labelIds?: string[] }>(
+      `${GMAIL_BASE}/messages/${encodeURIComponent(first.id)}?format=minimal`,
+    );
+    if (!labels.labelIds?.includes('SENT')) {
+      return null;
+    }
+    return { id: first.id };
   }
 
   /**

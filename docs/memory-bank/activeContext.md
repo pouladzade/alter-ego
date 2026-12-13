@@ -56,14 +56,18 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 The Gmail connector + LinkedIn-assisted job source are implemented on
 `feat/v1-gmail` (see [17-gmail-linkedin.md](../17-gmail-linkedin.md)). A
-supervisor review of that branch produced focused hardening fixes, now applied
-and under test: OAuth PKCE (S256) with a short-lived one-time state and optional
-desktop client secret; a passphrase-derived at-rest key with an explicit
-setup/unlock/lock lifecycle (never a raw key beside ciphertext); header-injection
-and UTF-8 Subject hardening with thread + in-reply-to pinned in the approved
-snapshot; `rfc822msgid` reconciliation that keeps absence-of-Sent pending instead
-of treating it as failure; and HTTPS-only LinkedIn links with validated
-job-alert provenance. This is synthetic-only; the connector remains
+follow-up supervisor review produced further hardening, now applied and under
+test: OAuth PKCE (S256) with a short-lived one-time state and optional desktop
+client secret, completed through an actual loopback callback at
+`http://127.0.0.1:3000/oauth2callback` (public page clears the ephemeral code
+from history, then makes a same-origin authenticated CSRF-protected POST); a
+passphrase-derived at-rest key whose salt + verifier live in the SQLite
+`app_meta` table (portable with backup/restore) with a zeroize-on-`lock()`
+lifecycle; single-mailbox From/To enforcement and bracket-balanced Message-ID
+validation plus RFC 2047 long-subject folding; `in:sent` + SENT-label
+`rfc822msgid` reconciliation that keeps absence-of-Sent pending and never lets
+an incoming-only match confirm a send; and HTTPS-only LinkedIn links with
+validated job-alert provenance. This is synthetic-only; the connector remains
 configured-but-disconnected until the owner supplies a client id and completes
 OAuth.
 

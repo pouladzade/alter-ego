@@ -41,7 +41,7 @@ import type { HttpTransport } from './transport';
 import { Redactor } from './redact';
 import { sanitizeHtmlBody } from './sanitize';
 import {
-  assertSafeHeaderValue,
+  assertSafeMailbox,
   buildTextMime,
   isWellFormedMessageId,
   makeMessageId,
@@ -327,8 +327,11 @@ export class MailService {
         `fetched message thread ${message.threadId} does not match supplied thread ${input.gmailThreadId}`,
       );
     }
-    // The sender address becomes the reply recipient; reject header injection.
-    assertSafeHeaderValue(message.from, 'From');
+    // The sender address becomes the reply recipient; require exactly one valid
+    // mailbox (display names allowed) and reject header injection. A `From`
+    // carrying multiple or malformed addresses would otherwise dispatch to an
+    // unintended recipient.
+    assertSafeMailbox(message.from, 'From');
     if (message.rfc822MessageId && !isWellFormedMessageId(message.rfc822MessageId)) {
       throw validation('fetched message has a malformed RFC Message-ID');
     }
@@ -451,7 +454,7 @@ export class MailService {
       typeof caseRecord?.payload.threadRef === 'string' ? caseRecord.payload.threadRef : null;
     const inReplyTo =
       typeof caseRecord?.payload.messageId === 'string' ? caseRecord.payload.messageId : null;
-    assertSafeHeaderValue(draft.recipient, 'To');
+    assertSafeMailbox(draft.recipient, 'To');
     if (inReplyTo && !isWellFormedMessageId(inReplyTo)) {
       throw approvalMismatch('reply references a malformed RFC Message-ID');
     }

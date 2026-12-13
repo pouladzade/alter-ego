@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { resolveDataDir, SecretRepository } from '@alter-ego/storage';
+import { AppMetaRepository, SecretRepository } from '@alter-ego/storage';
 import { AuthorityModule } from '../authority/authority.module';
 import { DomainsModule } from '../domains/domains.module';
 import { KEY_PROVIDER, LocalFileKeyProvider } from './key-provider';
@@ -8,6 +8,7 @@ import { FetchHttpTransport } from './transport';
 import { MAIL_TRANSPORT, MailService, MAIL_TOKEN_CLIENT, MAIL_API_CLIENT } from './mail.service';
 import { JobSourceService } from './jobs.service';
 import { IntegrationsController } from './integrations.controller';
+import { OAuthCallbackController } from './oauth-callback.controller';
 
 /**
  * Gmail connector + LinkedIn-assisted job source. The HTTP transport, OAuth
@@ -17,13 +18,14 @@ import { IntegrationsController } from './integrations.controller';
  */
 @Module({
   imports: [AuthorityModule, DomainsModule],
-  controllers: [IntegrationsController],
+  controllers: [IntegrationsController, OAuthCallbackController],
   providers: [
     MailService,
     JobSourceService,
     {
       provide: KEY_PROVIDER,
-      useFactory: (): LocalFileKeyProvider => new LocalFileKeyProvider(resolveDataDir()),
+      useFactory: (meta: AppMetaRepository): LocalFileKeyProvider => new LocalFileKeyProvider(meta),
+      inject: [AppMetaRepository],
     },
     {
       provide: SecretStore,

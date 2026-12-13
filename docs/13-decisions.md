@@ -74,18 +74,27 @@ pending owner review ([16](16-operations.md)).
   a high-entropy `state` bound to a short-lived, one-time server session; an
   optional desktop client secret is accepted only if issued. The requested
   scopes are the minimal, separate `gmail.readonly` and `gmail.send`; the full
-  `mail.google.com` scope and `gmail.modify` are never requested.
+  `mail.google.com` scope and `gmail.modify` are never requested. The redirect
+  is an actual loopback callback at `http://127.0.0.1:3000/oauth2callback`: a
+  public, non-sensitive page that clears the ephemeral `code`/`state` from the
+  address bar before making a same-origin, authenticated, CSRF-protected POST
+  to complete the exchange (the `SameSite=Strict` session is absent on
+  Google's cross-site redirect, so no state change happens on the
+  unauthenticated GET).
 - Refresh tokens are encrypted at rest with AES-256-GCM behind a key derived
   from an owner passphrase (scrypt) with an explicit setup/unlock/lock
   lifecycle. The key provider stores only a salt + keyed verifier (never the
-  raw key or passphrase), refuses to overwrite an existing key, and validates a
-  wrong passphrase before accepting an unlock. OS keyring remains the
+  raw key or passphrase) in the SQLite `app_meta` table, so the key metadata is
+  portable with the database snapshot and survives backup/restore; it refuses
+  to overwrite an existing key, validates a wrong passphrase before accepting
+  an unlock, and zeroizes the in-memory key on `lock()`. OS keyring remains the
   production upgrade path.
 - Gmail `send` has no idempotency key, so dispatch records a stable RFC
   Message-ID before the call and reconciles unknown outcomes by searching Sent
-  via `rfc822msgid`. A found message confirms success; the _absence_ of the
-  Message-ID in Sent is not proof of failure, so the action stays
-  `OutcomeUnknown` and is never auto-retried on that basis.
+  (`in:sent`, plus a `SENT`-label check) via `rfc822msgid`. A found message
+  confirms success; an incoming-only match is not treated as confirmation, and
+  the _absence_ of the Message-ID in Sent is not proof of failure, so the
+  action stays `OutcomeUnknown` and is never auto-retried on that basis.
 - LinkedIn is a job _source_ only (user-pasted HTTPS links or imported job-alert
   email with validated provenance); submission is handed off to the owner. No
   scraping, login, or automated UI submission is implemented, per the LinkedIn

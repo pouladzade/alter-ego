@@ -1,35 +1,52 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LocalFileKeyProvider } from '../src/integrations/key-provider';
+import {
+  AppMetaRepository,
+  SecretRepository,
+  createBackup,
+  openDatabase,
+  restoreBackup,
+  runMigrations,
+  allMigrations,
+} from '@alter-ego/storage';
+import type { DatabaseConnection } from '@alter-ego/storage';
+import { LocalFileKeyProvider, type KeyMetadataStore } from '../src/integrations/key-provider';
 import { SecretStore } from '../src/integrations/secret-store';
-import type { SecretRepository } from '@alter-ego/storage';
 
-let dir: string;
+/** An in-memory metadata store so the lifecycle is testable without a database. */
+class InMemoryMeta implements KeyMetadataStore {
+  private readonly rows = new Map<string, string>();
 
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'alter-ego-key-'));
-});
+  get(key: string): string | null {
+    return this.rows.get(key) ?? null;
+  }
 
-afterEach(() => {
-  rmSync(dir, { recursive: true, force: true });
-});
+  set(key: string, value: string): void {
+    this.rows.set(key, value);
+  }
+
+  raw(): string | null {
+    return this.rows.get('secret_key_meta') ?? null;
+  }
+}
 
 describe('LocalFileKeyProvider', () => {
   it('stores only salt + verifier, never the raw key or passphrase', () => {
-    const keys = new LocalFileKeyProvider(dir);
+    const meta = new InMemoryMeta();
+    const keys = new LocalFileKeyProvider(meta);
     keys.setup('correct horse battery staple');
-    const raw = readFileSync(join(dir, 'secret-key.json'), 'utf8');
+    const raw = meta.raw();
     expect(raw).not.toContain('correct horse battery staple');
-    expect(raw).not.toContain('secret-key'); // old raw-key filename never used
-    const meta = JSON.parse(raw) as { verifier: string; kdf: { salt: string } };
-    expect(meta.kdf.salt).toBeTruthy();
-    expect(meta.verifier).toMatch(/^[0-9a-f]{64}$/);
+    const parsed = JSON.parse(raw as string) as { verifier: string; kdf: { salt: string } };
+    expect(parsed.kdf.salt).toBeTruthy();
+    expect(parsed.verifier).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('rejects a wrong passphrase before accepting an unlock', () => {
-    const keys = new LocalFileKeyProvider(dir);
+    const meta = new InMemoryMeta();
+    const keys = new LocalFileKeyProvider(meta);
     keys.setup('correct horse battery staple');
     keys.lock();
     expect(keys.isUnlocked()).toBe(false);
@@ -38,15 +55,16 @@ describe('LocalFileKeyProvider', () => {
   });
 
   it('survives a locked restart and restores with the correct passphrase', () => {
-    const keys = new LocalFileKeyProvider(dir);
+    const meta = new InMemoryMeta();
+    const keys = new LocalFileKeyProvider(meta);
     keys.setup('correct horse battery staple');
     const store = new SecretStore(keys, new InMemorySecrets() as unknown as SecretRepository);
     const sealed = store.seal('k', 'l', 'plaintext');
     keys.lock();
     expect(() => keys.getKey()).toThrow(/locked/);
 
-    // Simulate a restart: a fresh provider instance reads the same file.
-    const restarted = new LocalFileKeyProvider(dir);
+    // Simulate a restart: a fresh provider instance reads the same metadata.
+    const restarted = new LocalFileKeyProvider(meta);
     expect(restarted.isConfigured()).toBe(true);
     expect(restarted.isUnlocked()).toBe(false);
     restarted.unlock('correct horse battery staple');
@@ -55,10 +73,31 @@ describe('LocalFileKeyProvider', () => {
   });
 
   it('never silently mints a replacement key over existing ciphertext', () => {
-    const keys = new LocalFileKeyProvider(dir);
+    const meta = new InMemoryMeta();
+    const keys = new LocalFileKeyProvider(meta);
     keys.setup('original passphrase');
     // A second setup over an already-configured key must fail, not replace it.
     expect(() => keys.setup('a new passphrase')).toThrow(/already configured/);
+  });
+
+  it('zeroizes the in-memory key buffer on lock()', () => {
+    const meta = new InMemoryMeta();
+    const keys = new LocalFileKeyProvider(meta);
+    keys.setup('correct horse battery staple');
+    const key = keys.getKey();
+    expect(key.some((b) => b !== 0)).toBe(true);
+    keys.lock();
+    expect(keys.isUnlocked()).toBe(false);
+    // The previously returned buffer is zeroed, not merely dropped.
+    expect(key.every((b) => b === 0)).toBe(true);
+  });
+
+  it('fails closed when no key metadata exists', () => {
+    const meta = new InMemoryMeta();
+    const keys = new LocalFileKeyProvider(meta);
+    expect(keys.isConfigured()).toBe(false);
+    expect(() => keys.getKey()).toThrow(/not configured/);
+    expect(() => keys.unlock('anything')).toThrow(/set it up first/);
   });
 });
 
@@ -101,3 +140,80 @@ class InMemorySecrets {
     this.rows.delete(id);
   }
 }
+
+describe('secret key portability across backup/restore', () => {
+  let base: string;
+
+  beforeEach(() => {
+    base = mkdtempSync(join(tmpdir(), 'alter-ego-key-backup-'));
+  });
+
+  afterEach(() => {
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  function openMigrated(dataDir: string): DatabaseConnection {
+    mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    const db = openDatabase(join(dataDir, 'alter-ego.sqlite'));
+    runMigrations(db, allMigrations);
+    return db;
+  }
+
+  it('backup -> restore -> unlock -> open a secret in a separate data dir', async () => {
+    const sourceDir = join(base, 'source');
+    const backupDir = join(base, 'backup');
+    const targetDir = join(base, 'target');
+
+    const sourceDb = openMigrated(sourceDir);
+    const meta = new AppMetaRepository(sourceDb);
+    const secrets = new SecretRepository(sourceDb);
+
+    const keys = new LocalFileKeyProvider(meta);
+    keys.setup('correct horse battery staple');
+    const store = new SecretStore(keys, secrets);
+    const sealedId = store.seal('gmail_refresh_token', 'gmail:conn', '1//refresh-token-secret');
+    keys.lock();
+    sourceDb.close();
+
+    await createBackup({ dataDir: sourceDir, outputDir: backupDir });
+    restoreBackup({ backupDir, dataDir: targetDir });
+
+    const targetDb = openMigrated(targetDir);
+    try {
+      const targetMeta = new AppMetaRepository(targetDb);
+      const targetSecrets = new SecretRepository(targetDb);
+      const restoredKeys = new LocalFileKeyProvider(targetMeta);
+      expect(restoredKeys.isConfigured()).toBe(true);
+      expect(restoredKeys.isUnlocked()).toBe(false);
+
+      restoredKeys.unlock('correct horse battery staple');
+      const restoredStore = new SecretStore(restoredKeys, targetSecrets);
+      expect(restoredStore.open(sealedId)).toBe('1//refresh-token-secret');
+    } finally {
+      targetDb.close();
+    }
+  });
+
+  it('a restored database with no key metadata fails closed on unlock', async () => {
+    const sourceDir = join(base, 'source');
+    const backupDir = join(base, 'backup');
+    const targetDir = join(base, 'target');
+
+    const sourceDb = openMigrated(sourceDir);
+    sourceDb.close();
+
+    await createBackup({ dataDir: sourceDir, outputDir: backupDir });
+    restoreBackup({ backupDir, dataDir: targetDir });
+
+    const targetDb = openMigrated(targetDir);
+    try {
+      const targetMeta = new AppMetaRepository(targetDb);
+      const restoredKeys = new LocalFileKeyProvider(targetMeta);
+      expect(restoredKeys.isConfigured()).toBe(false);
+      expect(() => restoredKeys.unlock('correct horse battery staple')).toThrow(/set it up first/);
+      expect(() => restoredKeys.getKey()).toThrow(/not configured/);
+    } finally {
+      targetDb.close();
+    }
+  });
+});

@@ -53,3 +53,62 @@ describe('HttpGmailApiClient (mocked HTTP transport)', () => {
     expect(requests[0]?.auth).toBe('Bearer ya29.token');
   });
 });
+
+describe('HttpGmailApiClient.searchSent (reconciliation scoping)', () => {
+  it('scopes the search to Sent (in:sent) and confirms only SENT-labeled messages', async () => {
+    const requests: string[] = [];
+    const transport: HttpTransport = {
+      request(input): Promise<HttpResponse> {
+        requests.push(input.url);
+        if (input.url.includes('/messages?q=')) {
+          return Promise.resolve({
+            status: 200,
+            body: JSON.stringify({ resultSizeEstimate: 1, messages: [{ id: 'm-1' }] }),
+          });
+        }
+        // The follow-up label lookup.
+        return Promise.resolve({
+          status: 200,
+          body: JSON.stringify({ labelIds: ['SENT', 'IMPORTANT'] }),
+        });
+      },
+    };
+    const client = new HttpGmailApiClient(transport, () => Promise.resolve('ya29.token'));
+    const found = await client.searchSent('<x@mail.example>');
+    expect(found).toEqual({ id: 'm-1' });
+    const listUrl = requests.find((u) => u.includes('/messages?q='));
+    expect(listUrl).toBeDefined();
+    expect(decodeURIComponent(listUrl as string)).toContain('in:sent rfc822msgid:<x@mail.example>');
+  });
+
+  it('does not confirm a matched message that lacks the SENT label', async () => {
+    const transport: HttpTransport = {
+      request(input): Promise<HttpResponse> {
+        if (input.url.includes('/messages?q=')) {
+          return Promise.resolve({
+            status: 200,
+            body: JSON.stringify({ resultSizeEstimate: 1, messages: [{ id: 'incoming-1' }] }),
+          });
+        }
+        // An incoming copy that is NOT in Sent: labelIds has no SENT.
+        return Promise.resolve({
+          status: 200,
+          body: JSON.stringify({ labelIds: ['INBOX'] }),
+        });
+      },
+    };
+    const client = new HttpGmailApiClient(transport, () => Promise.resolve('ya29.token'));
+    await expect(client.searchSent('<x@mail.example>')).resolves.toBeNull();
+  });
+
+  it('returns null when Sent has no match', async () => {
+    const transport: HttpTransport = {
+      request(input): Promise<HttpResponse> {
+        void input;
+        return Promise.resolve({ status: 200, body: JSON.stringify({ resultSizeEstimate: 0 }) });
+      },
+    };
+    const client = new HttpGmailApiClient(transport, () => Promise.resolve('ya29.token'));
+    await expect(client.searchSent('<x@mail.example>')).resolves.toBeNull();
+  });
+});

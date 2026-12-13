@@ -24,8 +24,9 @@ The owner supplies their own Google Cloud desktop OAuth **client id** at
 runtime (`POST /api/integrations/gmail/configure`); an optional desktop
 **client secret** is accepted only for older web client ids that issue one
 (Google issues none for PKCE-only desktop clients). No client secret or
-credentials are bundled in the repository. The flow is the manual copy/paste
-desktop flow and follows the native-app PKCE guidance:
+credentials are bundled in the repository. The flow follows the native-app
+PKCE guidance over a **loopback callback** at the pinned redirect URI
+`http://127.0.0.1:3000/oauth2callback`:
 
 1. The app generates an RFC 7636 **S256 code challenge/verifier** and a
    high-entropy `state` bound to a short-lived, one-time server session (10
@@ -35,11 +36,20 @@ desktop flow and follows the native-app PKCE guidance:
 2. The authorization URL (`access_type=offline`, `prompt=consent`,
    `code_challenge_method=S256`) renders the scopes explicitly, so consent
    shows exactly what is requested.
-3. The owner authorizes in a browser and pastes the `code` and `state` from the
-   redirect back into the app (`POST /api/integrations/gmail/complete`).
-4. The app verifies the `state` (constant-time, unexpired, unconsumed), consumes
-   it, then exchanges the code with the `code_verifier` at the token endpoint.
-   A forged, expired, or replayed state — or a wrong verifier — is rejected.
+3. The owner authorizes in a browser; Google redirects back to the loopback
+   callback. That page is **public and non-sensitive** (the `SameSite=Strict`
+   session cookie is absent on Google's cross-site redirect): it reads the
+   ephemeral `code`/`state`/`error`, clears them from the address bar with
+   `history.replaceState` **before** any network activity so the code never
+   persists in browser history, then makes a same-origin authenticated POST to
+   `POST /api/integrations/gmail/complete` with a fresh session-bound CSRF
+   token. No state change happens on the unauthenticated GET.
+4. `complete` requires the already-authenticated owner session and a
+   session-bound CSRF token, verifies the `state` (constant-time, unexpired,
+   unconsumed), consumes it, then exchanges the code with the `code_verifier`
+   at the token endpoint. A forged, expired, or replayed state — or a wrong
+   verifier — is rejected. A Google `error` (e.g. `access_denied`) is shown by
+   the callback page without any state change.
 
 Requested scopes are the minimal, separate:
 
@@ -60,11 +70,13 @@ ciphertext only). The key is derived from an owner passphrase with scrypt by
   ciphertext.
 - `unlock(passphrase)` loads the key and validates the passphrase _before_
   accepting it (a wrong passphrase is rejected without decrypting anything).
-- `lock()` drops the in-memory key; a locked process cannot seal or open
-  secrets.
-- Only a random salt and a keyed verifier are written to disk (0600, inside the
-  0700 data directory) — never the raw key or the passphrase, so the key does
-  not sit beside the ciphertext.
+- `lock()` zeroizes the in-memory key buffer and drops the reference; a locked
+  process cannot seal or open secrets.
+- Only a random salt and a keyed verifier are stored — never the raw key or the
+  passphrase. They live in the SQLite `app_meta` table (not a separate file),
+  so the key metadata travels inside the database snapshot and a restored
+  backup can unlock its encrypted refresh tokens. A database restored without
+  key metadata fails closed (unlock is refused).
 
 **Threat model (honest limit).** This protects against casual disk access: an
 attacker who copies the data directory and the database cannot decrypt refresh
@@ -98,9 +110,11 @@ all pinned in the approved snapshot**; any mismatch blocks dispatch. Dispatch:
    `valid_until` + recipient/target/version fingerprint, where the payload hash
    covers thread + in-reply-to).
 2. Verifies recipient/thread/subject against the approved snapshot.
-3. Validates From/To/Message-ID/In-Reply-To/References against header injection
-   and RFC 2047-encodes a non-ASCII Subject; the untrusted `X-Thread-Id` header
-   is never emitted.
+3. Enforces exactly **one valid mailbox address** for From/To (display names
+   allowed; a multiple- or malformed-address `From` cannot become an unintended
+   reply recipient), validates a bracket-balanced Message-ID, and RFC
+   2047-encodes a non-ASCII Subject (folding long subjects into <= 75-character
+   encoded-words); the untrusted `X-Thread-Id` header is never emitted.
 4. Performs a fresh `disclose` grant check.
 5. Claims the action with a transactional compare-and-swap (duplicate
    prevention), records the stable RFC Message-ID **before** the API call.
@@ -109,10 +123,12 @@ all pinned in the approved snapshot**; any mismatch blocks dispatch. Dispatch:
 
 Gmail `send` has no idempotency key, so the stable Message-ID is the
 reconciliation key: unknown outcomes (timeout/network/5xx) mark the action
-`OutcomeUnknown` and are reconciled by searching Sent via `rfc822msgid`. A found
-message confirms success; the **absence of the Message-ID in Sent is not proof
-of failure** (Sent can lag or be filtered), so the action stays `OutcomeUnknown`
-and is never auto-retried on that basis. Definite API rejections are recorded
+`OutcomeUnknown` and are reconciled by searching Sent (`in:sent`, plus a
+`SENT`-label check) via `rfc822msgid`, so an incoming message carrying the same
+Message-ID cannot be mistaken for the sent copy. A found message confirms
+success; the **absence of the Message-ID in Sent is not proof of failure** (Sent
+can lag or be filtered), so the action stays `OutcomeUnknown` and is never
+auto-retried on that basis. Definite API rejections are recorded
 `ConfirmedFailure`.
 
 ### Health

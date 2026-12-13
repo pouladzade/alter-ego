@@ -1,6 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { join } from 'node:path';
 
 /** Injection token for the at-rest secret key provider. */
 export const KEY_PROVIDER = 'KEY_PROVIDER';
@@ -31,13 +29,24 @@ export interface KeyProvider {
   getKey(): Buffer;
 }
 
-const KEY_FILE = 'secret-key.json';
+/**
+ * The key/value store that persists the key metadata. The production
+ * implementation is the SQLite `app_meta` table (via `AppMetaRepository`), so
+ * the salt + verifier travel inside the database snapshot and survive
+ * backup/restore together with the encrypted `secret` rows they unlock.
+ */
+export interface KeyMetadataStore {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+}
+
+const KEY_META_KEY = 'secret_key_meta';
 const KDF_ITERATIONS = 2 ** 15;
 const KEY_BYTES = 32;
 const VERSION = 1;
 const VERIFIER_LABEL = 'alter-ego-secret-key-v1';
 
-interface KeyFile {
+interface KeyMeta {
   version: number;
   kdf: { name: 'scrypt'; salt: string; iterations: number; keyBytes: number };
   verifier: string;
@@ -58,20 +67,19 @@ function computeVerifier(key: Buffer): string {
 
 /**
  * A passphrase-derived at-rest key with an explicit setup/unlock/lock
- * lifecycle. The file holds only `{salt, verifier}` — no key material — and is
- * written 0600 inside the owner-only (0700) data directory.
+ * lifecycle. The metadata holds only `{salt, verifier}` — no key material —
+ * and is stored in the database's `app_meta` table so it is portable with the
+ * database snapshot (backup/restore carries it alongside the encrypted secret
+ * rows). `lock()` zeroizes the in-memory key buffer before dropping the
+ * reference so a locked process leaves no key bytes in memory.
  */
 export class LocalFileKeyProvider implements KeyProvider {
   private key: Buffer | null = null;
 
-  constructor(private readonly dataDir: string) {}
-
-  private keyPath(): string {
-    return join(this.dataDir, KEY_FILE);
-  }
+  constructor(private readonly meta: KeyMetadataStore) {}
 
   isConfigured(): boolean {
-    return existsSync(this.keyPath());
+    return this.meta.get(KEY_META_KEY) !== null;
   }
 
   isUnlocked(): boolean {
@@ -84,7 +92,7 @@ export class LocalFileKeyProvider implements KeyProvider {
     }
     const salt = randomBytes(16);
     const key = deriveKey(passphrase, salt);
-    const meta: KeyFile = {
+    const meta: KeyMeta = {
       version: VERSION,
       kdf: {
         name: 'scrypt',
@@ -94,9 +102,7 @@ export class LocalFileKeyProvider implements KeyProvider {
       },
       verifier: computeVerifier(key),
     };
-    mkdirSync(this.dataDir, { recursive: true, mode: 0o700 });
-    writeFileSync(this.keyPath(), JSON.stringify(meta), { mode: 0o600 });
-    chmodSync(this.keyPath(), 0o600);
+    this.meta.set(KEY_META_KEY, JSON.stringify(meta));
     this.key = key;
   }
 
@@ -104,7 +110,16 @@ export class LocalFileKeyProvider implements KeyProvider {
     if (!this.isConfigured()) {
       throw new Error('no secret key configured; set it up first');
     }
-    const meta = JSON.parse(readFileSync(this.keyPath(), 'utf8')) as KeyFile;
+    const raw = this.meta.get(KEY_META_KEY);
+    if (raw === null) {
+      throw new Error('no secret key configured; set it up first');
+    }
+    let meta: KeyMeta;
+    try {
+      meta = JSON.parse(raw) as KeyMeta;
+    } catch {
+      throw new Error('unsupported secret key format');
+    }
     if (meta.version !== VERSION || meta.kdf.name !== 'scrypt') {
       throw new Error('unsupported secret key format');
     }
@@ -113,12 +128,17 @@ export class LocalFileKeyProvider implements KeyProvider {
     const expected = Buffer.from(meta.verifier, 'hex');
     const actual = Buffer.from(computeVerifier(key), 'hex');
     if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+      // Do not keep the (wrong) derived key in memory.
+      key.fill(0);
       throw new Error('incorrect passphrase');
     }
     this.key = key;
   }
 
   lock(): void {
+    if (this.key) {
+      this.key.fill(0);
+    }
     this.key = null;
   }
 

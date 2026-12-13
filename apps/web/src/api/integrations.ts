@@ -15,10 +15,6 @@ export function configureMail(clientId: string): Promise<MailConnectionStatusVie
   return postJson<MailConnectionStatusView>('/api/integrations/gmail/configure', { clientId });
 }
 
-export function completeMailOAuth(code: string, state: string): Promise<MailConnection> {
-  return postJson<MailConnection>('/api/integrations/gmail/complete', { code, state });
-}
-
 export function revokeMail(): Promise<MailConnection> {
   return postJson<MailConnection>('/api/integrations/gmail/revoke', {});
 }
