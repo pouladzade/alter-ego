@@ -65,9 +65,24 @@ Last updated **2026-12-13**. Current focus and next steps. Canonical:
   embeddings (derived search-index propagation).
 - **Installer/launcher** (`tools/install.sh`, `tools/launch.sh`) bundle a pinned
   Node LTS locally and provide one-command supervised start; an **operations
-  CLI** (`pnpm ops backup|restore|verify|retention|doctor`) wraps the library.
+  CLI** (`pnpm ops backup|restore|verify|retention|release-pins|doctor`) wraps
+  the library.
 - Health/diagnostics extended with honest `backup`/`retention` capability
-  status. `pnpm check` is green; 86 tests pass (35 storage).
+  status. `pnpm check` is green; 99 tests pass (48 storage).
+
+### Reviewer fixes applied (this change, uncommitted)
+
+- `createBackup` now refuses a missing source DB, an existing output dir, and
+  output/data nesting in either direction; it builds in a staging dir beside the
+  destination and publishes only after verification.
+- Backup pins always release in `finally`; retention fails closed for any active
+  pin (no stale-pin timeout) and `pnpm ops release-pins` recovers abandoned pins.
+- Manifest fields/paths are validated as untrusted input (shape, hash format,
+  path confinement, duplicates, database file name); restore builds atomically
+  with rollback and rejects an actively used database.
+- CLI passphrase reads from file/env/stdin/prompt (echo hidden), never
+  recommended via argv; installer fails closed on checksum and launch.sh puts the
+  bundled runtime on PATH.
 
 **Honest limits:** no provider/browser helper in V1 (Stage 4 blocked); the
 installer has not been exercised end-to-end on a clean target in CI, so no

@@ -30,14 +30,14 @@ not a working feature.
 
 ## Implementation stages
 
-| Stage                                | Status          | Evidence / note                                                                                                                 |
-| ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 0 — Foundations                      | Done (verified) | Commit `ee4de75`; green lint/typecheck/test/build on a fixture database.                                                        |
-| 1 — Memory core                      | In progress     | Memory/vault/retrieval done on `feat/v1-memory-core` (31 tests pass). Backup/restore now implemented and exercised (synthetic). |
-| 2 — Authority                        | In progress     | Implemented on `feat/v1-memory-core`; 52 tests pass (`pnpm check` green). Awaiting supervisor review.                           |
-| 3 — Conversations and first domain   | In progress     | Implemented on `feat/v1-conversations-domains`; 68 tests pass (`pnpm check` green). Awaiting supervisor review.                 |
-| 4 — Provider and browser integration | Blocked         | Provider adapter feasibility gate unresolved (prior spike timed out)                                                            |
-| 5 — Installer and operations         | In progress     | Implemented on `feat/v1-operations`; backup/restore/retention + installer/launcher + CLI; 86 tests pass. Awaiting review.       |
+| Stage                                | Status          | Evidence / note                                                                                                                                                                                                                                |
+| ------------------------------------ | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 — Foundations                      | Done (verified) | Commit `ee4de75`; green lint/typecheck/test/build on a fixture database.                                                                                                                                                                       |
+| 1 — Memory core                      | In progress     | Memory/vault/retrieval done on `feat/v1-memory-core` (31 tests pass). Backup/restore now implemented and exercised (synthetic).                                                                                                                |
+| 2 — Authority                        | In progress     | Implemented on `feat/v1-memory-core`; 52 tests pass (`pnpm check` green). Awaiting supervisor review.                                                                                                                                          |
+| 3 — Conversations and first domain   | In progress     | Implemented on `feat/v1-conversations-domains`; 68 tests pass (`pnpm check` green). Awaiting supervisor review.                                                                                                                                |
+| 4 — Provider and browser integration | Blocked         | Provider adapter feasibility gate unresolved (prior spike timed out)                                                                                                                                                                           |
+| 5 — Installer and operations         | In progress     | Implemented on `feat/v1-operations`; backup/restore/retention + installer/launcher + CLI; 99 tests pass. Reviewer fixes applied (path safety, pin fail-closed, manifest validation, atomic restore, passphrase sources, checksum fail-closed). |
 
 ## Validation gates
 

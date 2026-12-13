@@ -9,6 +9,8 @@ import {
   VaultRepository,
   VaultStore,
   runRetention,
+  activeBackupPinIds,
+  releaseAbandonedBackupPins,
 } from '../src';
 import type { DatabaseConnection } from '../src';
 
@@ -141,6 +143,95 @@ describe('retention and deletion propagation', () => {
         .prepare('SELECT invalidated_at FROM passage_embedding WHERE id = ?')
         .get('emb-1') as { invalidated_at: string | null };
       expect(row.invalidated_at).not.toBeNull();
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('fails closed for an old (stale) active pin instead of timing it out', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'alter-ego-retention-'));
+    try {
+      const db = openDatabase(join(dir, 'alter-ego.sqlite'));
+      runMigrations(db, allMigrations);
+      const store = new VaultStore(join(dir, 'vault'));
+      const vaultRepo = new VaultRepository(db);
+
+      const file = vaultRepo.createVaultFile('doc.txt');
+      const buffer = Buffer.from('long-lived blob', 'utf8');
+      const { contentHash } = await store.storeBuffer(buffer);
+      vaultRepo.addVersion(file.id, {
+        contentHash,
+        mimeType: 'text/plain',
+        sizeBytes: buffer.length,
+        origin: 'uploaded',
+      });
+      vaultRepo.tombstoneFile(file.id);
+      db.prepare('UPDATE vault_file SET deleted_at = ? WHERE id = ?').run(
+        '2000-01-01T00:00:00.000Z',
+        file.id,
+      );
+
+      // A pin that is far older than any reasonable backup duration must still
+      // block deletion (fail closed), not be ignored as "stale".
+      db.prepare('INSERT INTO backup_pin (id, started_at) VALUES (?, ?)').run(
+        'pin-old',
+        '1999-01-01T00:00:00.000Z',
+      );
+
+      const result = runRetention(db, store, {
+        now: new Date('2000-01-02T00:00:00.000Z'),
+        gracePeriodMs: 24 * 60 * 60 * 1000,
+      });
+      expect(result.skippedPinned).toBe(true);
+      expect(result.deletedBlobs).toBe(0);
+      expect(existsSync(blobPath(dir, contentHash))).toBe(true);
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('recovers abandoned pins only via explicit release', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'alter-ego-retention-'));
+    try {
+      const db = openDatabase(join(dir, 'alter-ego.sqlite'));
+      runMigrations(db, allMigrations);
+      const store = new VaultStore(join(dir, 'vault'));
+      const vaultRepo = new VaultRepository(db);
+
+      const file = vaultRepo.createVaultFile('doc.txt');
+      const buffer = Buffer.from('reclaim after release', 'utf8');
+      const { contentHash } = await store.storeBuffer(buffer);
+      vaultRepo.addVersion(file.id, {
+        contentHash,
+        mimeType: 'text/plain',
+        sizeBytes: buffer.length,
+        origin: 'uploaded',
+      });
+      vaultRepo.tombstoneFile(file.id);
+      db.prepare('UPDATE vault_file SET deleted_at = ? WHERE id = ?').run(
+        '2000-01-01T00:00:00.000Z',
+        file.id,
+      );
+      db.prepare('INSERT INTO backup_pin (id, started_at) VALUES (?, ?)').run(
+        'pin-abandoned',
+        '2000-01-01T00:00:00.000Z',
+      );
+
+      expect(activeBackupPinIds(db)).toEqual(['pin-abandoned']);
+
+      const released = releaseAbandonedBackupPins(db);
+      expect(released).toBe(1);
+      expect(activeBackupPinIds(db)).toEqual([]);
+
+      const result = runRetention(db, store, {
+        now: new Date('2000-01-02T00:00:00.000Z'),
+        gracePeriodMs: 24 * 60 * 60 * 1000,
+      });
+      expect(result.skippedPinned).toBe(false);
+      expect(result.deletedBlobs).toBe(1);
+      expect(existsSync(blobPath(dir, contentHash))).toBe(false);
       db.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });

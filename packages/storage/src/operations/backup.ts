@@ -1,7 +1,15 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { appVersion } from '@alter-ego/shared';
 import type { DatabaseConnection } from '../database';
 import { openDatabase, openDatabaseReadonly } from '../database';
@@ -75,6 +83,19 @@ function vaultBlobPath(dataDir: string, hash: string): string {
   return join(vaultBlobRoot(dataDir), hash.slice(0, 2), hash);
 }
 
+/** A manifest path for a vault blob is always derived from its content hash. */
+function vaultManifestPath(hash: string): string {
+  return `vault/${hash.slice(0, 2)}/${hash}`;
+}
+
+/** True when `child` resolves inside `parent` (or is equal to it). */
+function isPathInside(child: string, parent: string): boolean {
+  const rel = relative(resolve(parent), resolve(child));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+
+const SHA256_RE = /^[0-9a-f]{64}$/;
+
 /** Live content hashes: blobs referenced by at least one non-tombstoned file. */
 function liveContentHashes(db: DatabaseConnection): string[] {
   const rows = db
@@ -124,13 +145,133 @@ function decryptBytes(data: Buffer, key: Buffer): Buffer {
   return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
 }
 
+function assertString(value: unknown, field: string): string {
+  if (typeof value !== 'string') {
+    throw new Error(`manifest field "${field}" must be a string`);
+  }
+  return value;
+}
+
+function assertNonNegativeInteger(value: unknown, field: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`manifest field "${field}" must be a non-negative integer`);
+  }
+  return value;
+}
+
+function parseEncryption(value: unknown): ManifestEncryption {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('manifest "encryption" must be an object');
+  }
+  const e = value as Record<string, unknown>;
+  if (e.algorithm === 'none') {
+    return { algorithm: 'none' };
+  }
+  if (e.algorithm === 'aes-256-gcm') {
+    if (e.kdf !== 'scrypt') {
+      throw new Error('unsupported key derivation function in backup manifest');
+    }
+    const salt = assertString(e.salt, 'encryption.salt');
+    if (!/^[0-9a-f]{32}$/.test(salt)) {
+      throw new Error('manifest "encryption.salt" is not a valid salt');
+    }
+    if (e.n !== SCRYPT_N || e.r !== SCRYPT_R || e.p !== SCRYPT_P) {
+      throw new Error('manifest encryption parameters are unsupported');
+    }
+    return { algorithm: 'aes-256-gcm', kdf: 'scrypt', salt, n: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P };
+  }
+  throw new Error('unsupported encryption algorithm in backup manifest');
+}
+
+/**
+ * Parses and fully validates a manifest. The manifest is untrusted input read
+ * from the backup directory, so every field's shape is checked and every path
+ * is confined before it is used to read or write files. Duplicate vault entries
+ * are rejected and the database file name is pinned to the expected constant.
+ */
+function parseManifest(raw: string): Manifest {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error('manifest is not valid JSON');
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('manifest must be a JSON object');
+  }
+  const m = parsed as Record<string, unknown>;
+
+  if (m.formatVersion !== FORMAT_VERSION) {
+    throw new Error(`unsupported backup format version: ${String(m.formatVersion)}`);
+  }
+  const appVersion = assertString(m.appVersion, 'appVersion');
+  const createdAt = assertString(m.createdAt, 'createdAt');
+  if (Number.isNaN(Date.parse(createdAt))) {
+    throw new Error('manifest "createdAt" is not a valid date');
+  }
+
+  if (typeof m.database !== 'object' || m.database === null || Array.isArray(m.database)) {
+    throw new Error('manifest "database" must be an object');
+  }
+  const db = m.database as Record<string, unknown>;
+  const dbFileName = assertString(db.fileName, 'database.fileName');
+  if (dbFileName !== DATABASE_FILE_NAME) {
+    throw new Error(`manifest "database.fileName" must be "${DATABASE_FILE_NAME}"`);
+  }
+  const dbSha256 = assertString(db.sha256, 'database.sha256');
+  if (!SHA256_RE.test(dbSha256)) {
+    throw new Error('manifest "database.sha256" is not a valid SHA-256 hash');
+  }
+  const dbSizeBytes = assertNonNegativeInteger(db.sizeBytes, 'database.sizeBytes');
+
+  const encryption = parseEncryption(m.encryption);
+
+  if (!Array.isArray(m.vault)) {
+    throw new Error('manifest "vault" must be an array');
+  }
+  const seenPaths = new Set<string>();
+  const seenHashes = new Set<string>();
+  const vault: ManifestVaultEntry[] = m.vault.map((entry, index) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw new Error(`manifest "vault[${index}]" must be an object`);
+    }
+    const e = entry as Record<string, unknown>;
+    const path = assertString(e.path, `vault[${index}].path`);
+    const sha256 = assertString(e.sha256, `vault[${index}].sha256`);
+    if (!SHA256_RE.test(sha256)) {
+      throw new Error(`manifest "vault[${index}].sha256" is not a valid SHA-256 hash`);
+    }
+    const sizeBytes = assertNonNegativeInteger(e.sizeBytes, `vault[${index}].sizeBytes`);
+    const expectedPath = vaultManifestPath(sha256);
+    if (path !== expectedPath) {
+      throw new Error(
+        `manifest "vault[${index}].path" must be the confined vault path for its hash (got "${path}")`,
+      );
+    }
+    if (seenPaths.has(path)) {
+      throw new Error(`manifest "vault" contains a duplicate path: "${path}"`);
+    }
+    if (seenHashes.has(sha256)) {
+      throw new Error(`manifest "vault" contains a duplicate hash: "${sha256}"`);
+    }
+    seenPaths.add(path);
+    seenHashes.add(sha256);
+    return { path, sha256, sizeBytes };
+  });
+
+  return {
+    formatVersion: FORMAT_VERSION,
+    appVersion,
+    createdAt,
+    database: { fileName: dbFileName, sha256: dbSha256, sizeBytes: dbSizeBytes },
+    encryption,
+    vault,
+  };
+}
+
 function readManifest(backupDir: string): Manifest {
   const raw = readFileSync(join(backupDir, MANIFEST_FILE_NAME), 'utf8');
-  const parsed = JSON.parse(raw) as Manifest;
-  if (parsed.formatVersion !== FORMAT_VERSION) {
-    throw new Error(`unsupported backup format version: ${parsed.formatVersion}`);
-  }
-  return parsed;
+  return parseManifest(raw);
 }
 
 function encryptionKeyFor(
@@ -155,17 +296,15 @@ function writeFileOwnerOnly(path: string, data: Buffer): void {
 }
 
 /**
- * Creates a consistent backup of the database and vault. A backup pin is
- * recorded in the live database before the SQLite snapshot so the retention
- * cleanup defers physical blob removal for the duration of the copy; the pin is
- * released when the manifest is complete. Each vault blob and the database file
- * are recorded in a manifest with their plaintext SHA-256 and byte size.
+ * Builds a consistent backup directly into `options.outputDir` (which must
+ * already exist and be empty). A backup pin is recorded in the live database
+ * before the SQLite snapshot so retention defers physical blob removal for the
+ * duration of the copy; the pin is always released in a `finally` so a failure
+ * can never leave a stale pin behind. Each vault blob and the database file are
+ * recorded in a manifest with their plaintext SHA-256 and byte size.
  */
-export async function createBackup(options: CreateBackupOptions): Promise<BackupSummary> {
+async function buildBackup(options: CreateBackupOptions): Promise<BackupSummary> {
   const dbPath = databasePath(options.dataDir);
-  rmSync(options.outputDir, { recursive: true, force: true });
-  mkdirSync(options.outputDir, { recursive: true, mode: 0o700 });
-
   const key = options.passphrase ? prepareEncryptionKey(options.passphrase) : null;
   const pinId = newId();
 
@@ -175,82 +314,138 @@ export async function createBackup(options: CreateBackupOptions): Promise<Backup
     .prepare('INSERT INTO backup_pin (id, started_at) VALUES (?, ?)')
     .run(pinId, new Date().toISOString());
 
-  let snapshotPath: string;
   try {
-    snapshotPath = join(options.outputDir, DATABASE_FILE_NAME);
+    const snapshotPath = join(options.outputDir, DATABASE_FILE_NAME);
     await liveDb.backup(snapshotPath);
-  } finally {
-    liveDb.close();
-  }
 
-  let hashes: string[];
-  const snapshotDb = openDatabaseReadonly(snapshotPath);
-  try {
-    hashes = liveContentHashes(snapshotDb);
-  } finally {
-    snapshotDb.close();
-  }
-
-  const vaultEntries: ManifestVaultEntry[] = [];
-  let vaultTotalBytes = 0;
-  for (const hash of hashes) {
-    const src = vaultBlobPath(options.dataDir, hash);
-    if (!existsSync(src)) {
-      throw new Error(
-        `vault blob missing for content hash ${hash}: the vault and database are inconsistent`,
-      );
+    let hashes: string[];
+    const snapshotDb = openDatabaseReadonly(snapshotPath);
+    try {
+      hashes = liveContentHashes(snapshotDb);
+    } finally {
+      snapshotDb.close();
     }
-    const plain = readFileSync(src);
-    const data = key ? encryptBytes(plain, key.key) : plain;
-    const relative = join('vault', hash.slice(0, 2), hash);
-    writeFileOwnerOnly(join(options.outputDir, relative), data);
-    vaultEntries.push({ path: relative, sha256: hash, sizeBytes: plain.length });
-    vaultTotalBytes += plain.length;
+
+    const vaultEntries: ManifestVaultEntry[] = [];
+    let vaultTotalBytes = 0;
+    for (const hash of hashes) {
+      const src = vaultBlobPath(options.dataDir, hash);
+      if (!existsSync(src)) {
+        throw new Error(
+          `vault blob missing for content hash ${hash}: the vault and database are inconsistent`,
+        );
+      }
+      const plain = readFileSync(src);
+      const data = key ? encryptBytes(plain, key.key) : plain;
+      const relative = vaultManifestPath(hash);
+      writeFileOwnerOnly(join(options.outputDir, relative), data);
+      vaultEntries.push({ path: relative, sha256: hash, sizeBytes: plain.length });
+      vaultTotalBytes += plain.length;
+    }
+
+    const plainDb = readFileSync(snapshotPath);
+    const dbHash = sha256Hex(plainDb);
+    const dbSize = plainDb.length;
+    if (key) {
+      writeFileOwnerOnly(snapshotPath, encryptBytes(plainDb, key.key));
+    }
+
+    const manifest: Manifest = {
+      formatVersion: FORMAT_VERSION,
+      appVersion,
+      createdAt: new Date().toISOString(),
+      database: { fileName: DATABASE_FILE_NAME, sha256: dbHash, sizeBytes: dbSize },
+      encryption: key
+        ? {
+            algorithm: 'aes-256-gcm',
+            kdf: 'scrypt',
+            salt: key.saltHex,
+            n: SCRYPT_N,
+            r: SCRYPT_R,
+            p: SCRYPT_P,
+          }
+        : { algorithm: 'none' },
+      vault: vaultEntries,
+    };
+    writeFileOwnerOnly(
+      join(options.outputDir, MANIFEST_FILE_NAME),
+      Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'),
+    );
+
+    return {
+      outputDir: options.outputDir,
+      createdAt: manifest.createdAt,
+      encrypted: key !== null,
+      databaseSizeBytes: dbSize,
+      vaultFileCount: vaultEntries.length,
+      vaultTotalBytes,
+    };
+  } finally {
+    // Always release the pin, even if the backup failed, so retention can never
+    // be blocked by an abandoned pin left behind by a crashed backup.
+    try {
+      liveDb
+        .prepare('UPDATE backup_pin SET released_at = ? WHERE id = ?')
+        .run(new Date().toISOString(), pinId);
+    } finally {
+      liveDb.close();
+    }
+  }
+}
+
+/**
+ * Creates a consistent backup of the database and vault. The backup is built in
+ * a staging directory beside the requested destination and is published (moved
+ * into place) only after it has been fully written and verified, so a failure
+ * never leaves a half-written backup and never deletes unrelated user files.
+ */
+export async function createBackup(options: CreateBackupOptions): Promise<BackupSummary> {
+  const dataDir = resolve(options.dataDir);
+  const outputDir = resolve(options.outputDir);
+  const dbPath = databasePath(dataDir);
+
+  // Reject a missing source database rather than silently creating an empty one.
+  if (!existsSync(dbPath)) {
+    throw new Error(`source database not found at ${dbPath}; nothing to back up`);
   }
 
-  const plainDb = readFileSync(snapshotPath);
-  const dbHash = sha256Hex(plainDb);
-  const dbSize = plainDb.length;
-  if (key) {
-    writeFileOwnerOnly(snapshotPath, encryptBytes(plainDb, key.key));
+  // Reject output nested within dataDir, and dataDir nested within outputDir.
+  if (isPathInside(outputDir, dataDir)) {
+    throw new Error('output directory must not be nested inside the data directory');
+  }
+  if (isPathInside(dataDir, outputDir)) {
+    throw new Error('data directory must not be nested inside the output directory');
   }
 
-  const manifest: Manifest = {
-    formatVersion: FORMAT_VERSION,
-    appVersion,
-    createdAt: new Date().toISOString(),
-    database: { fileName: DATABASE_FILE_NAME, sha256: dbHash, sizeBytes: dbSize },
-    encryption: key
-      ? {
-          algorithm: 'aes-256-gcm',
-          kdf: 'scrypt',
-          salt: key.saltHex,
-          n: SCRYPT_N,
-          r: SCRYPT_R,
-          p: SCRYPT_P,
-        }
-      : { algorithm: 'none' },
-    vault: vaultEntries,
-  };
-  writeFileOwnerOnly(
-    join(options.outputDir, MANIFEST_FILE_NAME),
-    Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8'),
-  );
+  // Refuse an existing destination; never delete a path the user already has.
+  if (existsSync(outputDir)) {
+    throw new Error(`output directory already exists at ${outputDir}; refusing to overwrite it`);
+  }
 
-  const releaseDb = openDatabase(dbPath);
-  releaseDb
-    .prepare('UPDATE backup_pin SET released_at = ? WHERE id = ?')
-    .run(new Date().toISOString(), pinId);
-  releaseDb.close();
-
-  return {
-    outputDir: options.outputDir,
-    createdAt: manifest.createdAt,
-    encrypted: key !== null,
-    databaseSizeBytes: dbSize,
-    vaultFileCount: vaultEntries.length,
-    vaultTotalBytes,
-  };
+  const parent = dirname(outputDir);
+  mkdirSync(parent, { recursive: true, mode: 0o700 });
+  const stagingDir = mkdtempSync(join(parent, '.alter-ego-backup-'));
+  let published = false;
+  try {
+    const summary = await buildBackup({
+      dataDir,
+      outputDir: stagingDir,
+      ...(options.passphrase !== undefined ? { passphrase: options.passphrase } : {}),
+    });
+    // Verify the staged backup before publishing it under the requested name.
+    verifyBackup({
+      backupDir: stagingDir,
+      dataDir,
+      ...(options.passphrase !== undefined ? { passphrase: options.passphrase } : {}),
+    });
+    renameSync(stagingDir, outputDir);
+    published = true;
+    return { ...summary, outputDir };
+  } finally {
+    if (!published) {
+      rmSync(stagingDir, { recursive: true, force: true });
+    }
+  }
 }
 
 /**
@@ -281,6 +476,9 @@ export function verifyBackup(options: RestoreOptions): { valid: boolean } {
   if (sha256Hex(plainDb) !== manifest.database.sha256) {
     throw new Error('database snapshot failed its hash check');
   }
+  if (plainDb.length !== manifest.database.sizeBytes) {
+    throw new Error('database snapshot size mismatch');
+  }
 
   // Inspect the (decrypted) database for a mismatched database/vault pair.
   const tmpDir = mkdtempSync(join(tmpdir(), 'alter-ego-verify-'));
@@ -308,9 +506,60 @@ export function verifyBackup(options: RestoreOptions): { valid: boolean } {
 }
 
 /**
- * Restores a verified backup into the target data directory. Verification runs
- * first and only reads the backup; the live directory is modified only after a
- * valid, internally consistent backup has been confirmed.
+ * Rejects a restore when the target database is actively held by another
+ * connection (a running app). It attempts an exclusive lock with a zero busy
+ * timeout; if the lock cannot be acquired the database is in use and the
+ * restore must not proceed.
+ */
+function assertNoActiveDatabase(dbPath: string): void {
+  if (!existsSync(dbPath)) {
+    return;
+  }
+  const db = openDatabase(dbPath);
+  db.pragma('busy_timeout = 0');
+  try {
+    db.prepare('BEGIN EXCLUSIVE').run();
+    db.prepare('ROLLBACK').run();
+  } catch {
+    throw new Error(
+      `cannot restore over an active database at ${dbPath}; stop the running application first`,
+    );
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Verifies that a staged restore directory (which holds the *decrypted* files)
+ * matches the manifest's plaintext hashes and sizes. This is the re-check that
+ * runs just before the atomic swap so a partial write can never be published.
+ */
+function verifyStagedRestore(stagingDir: string, manifest: Manifest): void {
+  const stagedDb = readFileSync(databasePath(stagingDir));
+  if (sha256Hex(stagedDb) !== manifest.database.sha256) {
+    throw new Error('staged database failed its hash check');
+  }
+  if (stagedDb.length !== manifest.database.sizeBytes) {
+    throw new Error('staged database size mismatch');
+  }
+  for (const entry of manifest.vault) {
+    const staged = readFileSync(vaultBlobPath(stagingDir, entry.sha256));
+    if (sha256Hex(staged) !== entry.sha256) {
+      throw new Error(`staged vault entry ${entry.path} failed its hash check`);
+    }
+    if (staged.length !== entry.sizeBytes) {
+      throw new Error(`staged vault entry ${entry.path} size mismatch`);
+    }
+  }
+}
+
+/**
+ * Restores a verified backup into the target data directory. The restore is
+ * built in a staging directory beside the target and swapped into place only
+ * after it has been written and re-verified, so a failure never leaves the live
+ * state partially overwritten. An existing target directory is renamed aside
+ * first and restored on rollback if the swap fails, and a restore over an
+ * actively used database is rejected up front.
  */
 export function restoreBackup(options: RestoreOptions): BackupSummary {
   verifyBackup(options);
@@ -318,29 +567,57 @@ export function restoreBackup(options: RestoreOptions): BackupSummary {
   const manifest = readManifest(options.backupDir);
   const key = encryptionKeyFor(manifest.encryption, options.passphrase);
 
-  mkdirSync(options.dataDir, { recursive: true, mode: 0o700 });
+  const dataDir = resolve(options.dataDir);
+  const dbPath = databasePath(dataDir);
+  assertNoActiveDatabase(dbPath);
 
-  const storedDb = readFileSync(join(options.backupDir, manifest.database.fileName));
-  const plainDb = key ? decryptBytes(storedDb, key) : storedDb;
-  writeFileOwnerOnly(databasePath(options.dataDir), plainDb);
-  // Drop stale WAL/SHM sidecars so the restored database starts clean.
-  rmSync(`${databasePath(options.dataDir)}-wal`, { force: true });
-  rmSync(`${databasePath(options.dataDir)}-shm`, { force: true });
+  const parent = dirname(dataDir);
+  mkdirSync(parent, { recursive: true, mode: 0o700 });
+  const stagingDir = mkdtempSync(join(parent, '.alter-ego-restore-'));
 
-  let vaultTotalBytes = 0;
-  for (const entry of manifest.vault) {
-    const stored = readFileSync(join(options.backupDir, entry.path));
-    const plain = key ? decryptBytes(stored, key) : stored;
-    writeFileOwnerOnly(vaultBlobPath(options.dataDir, entry.sha256), plain);
-    vaultTotalBytes += plain.length;
+  try {
+    const storedDb = readFileSync(join(options.backupDir, manifest.database.fileName));
+    const plainDb = key ? decryptBytes(storedDb, key) : storedDb;
+    writeFileOwnerOnly(databasePath(stagingDir), plainDb);
+
+    let vaultTotalBytes = 0;
+    for (const entry of manifest.vault) {
+      const stored = readFileSync(join(options.backupDir, entry.path));
+      const plain = key ? decryptBytes(stored, key) : stored;
+      writeFileOwnerOnly(vaultBlobPath(stagingDir, entry.sha256), plain);
+      vaultTotalBytes += plain.length;
+    }
+
+    // Verify the staged restore is complete and consistent before swapping.
+    verifyStagedRestore(stagingDir, manifest);
+
+    const backupOfExisting = `${dataDir}.pre-restore-${newId()}`;
+    const hadExisting = existsSync(dataDir);
+    if (hadExisting) {
+      renameSync(dataDir, backupOfExisting);
+    }
+    try {
+      renameSync(stagingDir, dataDir);
+    } catch (err) {
+      // Roll back: restore the original directory if the swap failed.
+      if (hadExisting) {
+        renameSync(backupOfExisting, dataDir);
+      }
+      throw err;
+    }
+    if (hadExisting) {
+      rmSync(backupOfExisting, { recursive: true, force: true });
+    }
+
+    return {
+      outputDir: dataDir,
+      createdAt: manifest.createdAt,
+      encrypted: manifest.encryption.algorithm !== 'none',
+      databaseSizeBytes: manifest.database.sizeBytes,
+      vaultFileCount: manifest.vault.length,
+      vaultTotalBytes,
+    };
+  } finally {
+    rmSync(stagingDir, { recursive: true, force: true });
   }
-
-  return {
-    outputDir: options.dataDir,
-    createdAt: manifest.createdAt,
-    encrypted: manifest.encryption.algorithm !== 'none',
-    databaseSizeBytes: manifest.database.sizeBytes,
-    vaultFileCount: manifest.vault.length,
-    vaultTotalBytes,
-  };
 }

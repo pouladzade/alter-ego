@@ -19,6 +19,9 @@ cd "$ROOT"
 
 if [[ -x "$RUNTIME_DIR/node/bin/node" ]]; then
   NODE_BIN="$RUNTIME_DIR/node/bin/node"
+  # Put the bundled runtime's bin directory on PATH so the pnpm shim that
+  # corepack installed there resolves to the same runtime.
+  export PATH="$RUNTIME_DIR/node/bin:$PATH"
 elif command -v node >/dev/null 2>&1; then
   NODE_BIN="node"
 else

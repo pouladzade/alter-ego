@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+  readdirSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -200,6 +208,232 @@ describe('backup and restore (synthetic exercise)', () => {
       expect(() => verifyBackup({ backupDir: dirs.outputDir, dataDir: dirs.restoreDir })).toThrow(
         /inconsistent/,
       );
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+});
+
+describe('backup path safety (reviewer fixes)', () => {
+  function seedEmptyDatabase(dataDir: string): void {
+    const db = openDatabase(join(dataDir, 'alter-ego.sqlite'));
+    runMigrations(db, allMigrations);
+    db.close();
+  }
+
+  it('rejects a missing source database instead of creating an empty one', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'alter-ego-nodb-'));
+    const dataDir = join(base, 'data');
+    const outputDir = join(base, 'backup');
+    try {
+      await expect(createBackup({ dataDir, outputDir })).rejects.toThrow(
+        /source database not found/,
+      );
+      expect(existsSync(join(dataDir, 'alter-ego.sqlite'))).toBe(false);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses an existing output directory and does not delete its contents', async () => {
+    const dirs = makeDirs();
+    try {
+      seedEmptyDatabase(dirs.dataDir);
+      mkdirSync(dirs.outputDir, { recursive: true });
+      const sentinel = join(dirs.outputDir, 'keep.txt');
+      writeFileSync(sentinel, 'do not delete');
+
+      await expect(
+        createBackup({ dataDir: dirs.dataDir, outputDir: dirs.outputDir }),
+      ).rejects.toThrow(/already exists/);
+      expect(existsSync(sentinel)).toBe(true);
+      expect(readFileSync(sentinel, 'utf8')).toBe('do not delete');
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+
+  it('rejects an output directory nested inside the data directory', async () => {
+    const dirs = makeDirs();
+    try {
+      seedEmptyDatabase(dirs.dataDir);
+      const nested = join(dirs.dataDir, 'backups', 'out');
+      await expect(createBackup({ dataDir: dirs.dataDir, outputDir: nested })).rejects.toThrow(
+        /nested inside the data directory/,
+      );
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+
+  it('rejects a data directory nested inside the output directory', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'alter-ego-nest-'));
+    try {
+      const outputDir = join(base, 'out');
+      const dataDir = join(outputDir, 'data');
+      mkdirSync(dataDir, { recursive: true });
+      seedEmptyDatabase(dataDir);
+      await expect(createBackup({ dataDir, outputDir })).rejects.toThrow(
+        /nested inside the output directory/,
+      );
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('publishes the backup beside the destination and leaves no staging directory', async () => {
+    const dirs = makeDirs();
+    try {
+      seedEmptyDatabase(dirs.dataDir);
+      await createBackup({ dataDir: dirs.dataDir, outputDir: dirs.outputDir });
+      expect(existsSync(join(dirs.outputDir, 'manifest.json'))).toBe(true);
+      expect(existsSync(join(dirs.outputDir, 'database.sqlite'))).toBe(true);
+      const parent = join(dirs.outputDir, '..');
+      const leftovers = readdirSync(parent).filter((name) => name.startsWith('.alter-ego-backup-'));
+      expect(leftovers).toEqual([]);
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+
+  it('always releases the backup pin even when the backup fails', async () => {
+    const dirs = makeDirs();
+    try {
+      const db = openDatabase(join(dirs.dataDir, 'alter-ego.sqlite'));
+      runMigrations(db, allMigrations);
+      const store = new VaultStore(join(dirs.dataDir, 'vault'));
+      await ingest(db, store, 'gone.txt', 'will be deleted before backup');
+      const hash = (
+        db.prepare('SELECT content_hash FROM vault_file_version').get() as {
+          content_hash: string;
+        }
+      ).content_hash;
+      db.close();
+
+      rmSync(join(dirs.dataDir, 'vault', 'blobs', hash.slice(0, 2), hash), { force: true });
+
+      await expect(
+        createBackup({ dataDir: dirs.dataDir, outputDir: dirs.outputDir }),
+      ).rejects.toThrow(/blob missing/);
+
+      const check = openDatabase(join(dirs.dataDir, 'alter-ego.sqlite'));
+      try {
+        const pins = check
+          .prepare('SELECT COUNT(*) AS n FROM backup_pin WHERE released_at IS NULL')
+          .get() as { n: number };
+        expect(pins.n).toBe(0);
+      } finally {
+        check.close();
+      }
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+});
+
+describe('manifest validation (untrusted input)', () => {
+  interface TamperedManifest {
+    formatVersion: number;
+    appVersion: string;
+    createdAt: string;
+    database: { fileName: string; sha256: string; sizeBytes: number };
+    encryption: { algorithm: string };
+    vault: Array<{ path: string; sha256: string; sizeBytes: number }>;
+  }
+
+  async function makeBackup(): Promise<TempDirs> {
+    const dirs = makeDirs();
+    const db = openDatabase(join(dirs.dataDir, 'alter-ego.sqlite'));
+    runMigrations(db, allMigrations);
+    const store = new VaultStore(join(dirs.dataDir, 'vault'));
+    await ingest(db, store, 'a.txt', 'alpha');
+    await ingest(db, store, 'b.txt', 'beta');
+    db.close();
+    await createBackup({ dataDir: dirs.dataDir, outputDir: dirs.outputDir });
+    return dirs;
+  }
+
+  function tamper(dirs: TempDirs, mutate: (m: TamperedManifest) => void): void {
+    const manifestPath = join(dirs.outputDir, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as TamperedManifest;
+    mutate(manifest);
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  }
+
+  it('rejects a manifest with a path-traversal vault entry', async () => {
+    const dirs = await makeBackup();
+    try {
+      tamper(dirs, (m) => {
+        const entry = m.vault[0];
+        if (entry) entry.path = '../../etc/passwd';
+      });
+      expect(() => verifyBackup({ backupDir: dirs.outputDir, dataDir: dirs.restoreDir })).toThrow(
+        /confined vault path/,
+      );
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+
+  it('rejects a manifest with a duplicate vault entry', async () => {
+    const dirs = await makeBackup();
+    try {
+      tamper(dirs, (m) => {
+        const first = m.vault[0];
+        if (first) m.vault.push({ ...first });
+      });
+      expect(() => verifyBackup({ backupDir: dirs.outputDir, dataDir: dirs.restoreDir })).toThrow(
+        /duplicate/,
+      );
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+
+  it('rejects a manifest with an invalid hash format', async () => {
+    const dirs = await makeBackup();
+    try {
+      tamper(dirs, (m) => {
+        const entry = m.vault[0];
+        if (entry) entry.sha256 = 'not-a-sha256';
+      });
+      expect(() => verifyBackup({ backupDir: dirs.outputDir, dataDir: dirs.restoreDir })).toThrow(
+        /valid SHA-256/,
+      );
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+
+  it('rejects a manifest whose database file name is not pinned', async () => {
+    const dirs = await makeBackup();
+    try {
+      tamper(dirs, (m) => {
+        m.database.fileName = '../evil.sqlite';
+      });
+      expect(() => verifyBackup({ backupDir: dirs.outputDir, dataDir: dirs.restoreDir })).toThrow(
+        /database\.fileName/,
+      );
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+
+  it('rejects restoring over an actively used database', async () => {
+    const dirs = await makeBackup();
+    try {
+      mkdirSync(dirs.restoreDir, { recursive: true });
+      const active = openDatabase(join(dirs.restoreDir, 'alter-ego.sqlite'));
+      runMigrations(active, allMigrations);
+      active.prepare('BEGIN EXCLUSIVE').run();
+      try {
+        expect(() =>
+          restoreBackup({ backupDir: dirs.outputDir, dataDir: dirs.restoreDir }),
+        ).toThrow(/active database/);
+      } finally {
+        active.prepare('ROLLBACK').run();
+        active.close();
+      }
     } finally {
       rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
     }

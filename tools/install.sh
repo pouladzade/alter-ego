@@ -55,11 +55,20 @@ install_node_runtime() {
   curl -fsSL "$url" -o "$RUNTIME_DIR/$tarball"
 
   info "verifying checksum ..."
-  if curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt" -o "$RUNTIME_DIR/SHASUMS256.txt"; then
+  # Fail closed: never install a runtime whose checksum could not be verified.
+  # The expected SHA-256 can be pinned locally (recommended for reproducibility)
+  # via ALTER_EGO_NODE_SHA256; otherwise it is fetched from the authoritative
+  # SHASUMS256.txt and a failed download aborts the install.
+  if [[ -n "${ALTER_EGO_NODE_SHA256:-}" ]]; then
+    printf '%s  %s\n' "${ALTER_EGO_NODE_SHA256}" "$tarball" | sha256sum -c - \
+      || fail "checksum verification failed for $tarball (pinned checksum)"
+  else
+    if ! curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt" \
+        -o "$RUNTIME_DIR/SHASUMS256.txt"; then
+      fail "could not fetch SHASUMS256.txt; refusing to install an unverified runtime (set ALTER_EGO_NODE_SHA256 to pin the checksum locally)"
+    fi
     (cd "$RUNTIME_DIR" && grep "  $tarball\$" SHASUMS256.txt | sha256sum -c -) \
       || fail "checksum verification failed for $tarball"
-  else
-    printf '\033[1;33m[alter-ego]\033[0m warning: could not fetch SHASUMS256.txt; skipping checksum verification\n' >&2
   fi
 
   tar -xJf "$RUNTIME_DIR/$tarball" -C "$RUNTIME_DIR"
@@ -79,9 +88,15 @@ main() {
   export PATH="$node_bin:$PATH"
   info "using node $(node --version)"
 
+  # corepack ships with the pinned Node runtime; it installs the pnpm shim into
+  # the active node's bin directory (which launch.sh also puts on PATH), so the
+  # bundled runtime and its pnpm stay together.
+  if ! command -v corepack >/dev/null 2>&1; then
+    fail "corepack not found; cannot enable the pinned pnpm"
+  fi
   if ! command -v pnpm >/dev/null 2>&1; then
-    info "enabling pnpm via corepack ..."
-    corepack enable
+    info "enabling pnpm via corepack (packageManager: $(node -p "require('./package.json').packageManager")) ..."
+    corepack enable || fail "corepack enable failed"
   fi
 
   info "installing dependencies (frozen lockfile) ..."

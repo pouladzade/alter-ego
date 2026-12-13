@@ -3,13 +3,10 @@ import { newId } from '../id';
 import type { VaultStore } from '../vault/vault-store';
 
 const DEFAULT_GRACE_PERIOD_MS = 24 * 60 * 60 * 1000;
-const DEFAULT_PIN_MAX_AGE_MS = 60 * 60 * 1000;
 
 export interface RetentionOptions {
   /** Minimum time a file must be tombstoned before its blobs are reclaimed. */
   gracePeriodMs?: number;
-  /** Pins older than this are treated as stale (abandoned) and ignored. */
-  pinMaxAgeMs?: number;
   /** Override "now" for deterministic tests. */
   now?: Date;
 }
@@ -25,12 +22,39 @@ interface ContentHashRow {
 }
 
 /**
+ * Returns the IDs of backup pins that have not yet been released. An active pin
+ * means a backup may still be reading vault blobs, so retention must fail
+ * closed and leave every blob in place regardless of how old the pin is.
+ */
+export function activeBackupPinIds(db: DatabaseConnection): string[] {
+  const rows = db
+    .prepare('SELECT id FROM backup_pin WHERE released_at IS NULL ORDER BY started_at')
+    .all() as Array<{ id: string }>;
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Releases every unreleased backup pin. This is the manual recovery path for a
+ * pin that was left behind by a crashed or killed backup process: the operator
+ * confirms no backup is still running, then calls this once so retention can
+ * proceed again. It must never be invoked automatically while a backup could
+ * still be in flight.
+ */
+export function releaseAbandonedBackupPins(db: DatabaseConnection): number {
+  const result = db
+    .prepare('UPDATE backup_pin SET released_at = ? WHERE released_at IS NULL')
+    .run(new Date().toISOString());
+  return result.changes;
+}
+
+/**
  * Retention cleanup for the private vault. Physically removes content-addressed
  * blobs that are referenced only by tombstoned files and whose grace period has
- * elapsed, but only when no backup is in flight: an active backup pin defers
- * deletion so a blob referenced by a database snapshot cannot disappear between
- * the SQLite snapshot and the vault copy. Every removal is appended to
- * `retention_event` for auditability (recovery is by restore).
+ * elapsed, but only when no backup is in flight: any unreleased backup pin
+ * defers deletion, regardless of age, so a blob referenced by a long-running
+ * backup snapshot cannot disappear between the SQLite snapshot and the vault
+ * copy. Every removal is appended to `retention_event` for auditability
+ * (recovery is by restore).
  *
  * Derived search indexes (FTS rows and passage embeddings) are already
  * invalidated/removed at tombstone time by `VaultRepository.tombstoneFile`; this
@@ -42,13 +66,15 @@ export function runRetention(
   options: RetentionOptions = {},
 ): RetentionResult {
   const gracePeriodMs = options.gracePeriodMs ?? DEFAULT_GRACE_PERIOD_MS;
-  const pinMaxAgeMs = options.pinMaxAgeMs ?? DEFAULT_PIN_MAX_AGE_MS;
   const now = options.now ?? new Date();
 
-  const pinCutoff = new Date(now.getTime() - pinMaxAgeMs).toISOString();
+  // Fail closed: any active (unreleased) pin blocks deletion. A pin has no
+  // maximum age here, so an abandoned pin must be resolved explicitly via
+  // `releaseAbandonedBackupPins` rather than silently timed out while a backup
+  // could still be reading.
   const activePins = db
-    .prepare('SELECT COUNT(*) AS n FROM backup_pin WHERE released_at IS NULL AND started_at >= ?')
-    .get(pinCutoff) as { n: number };
+    .prepare('SELECT COUNT(*) AS n FROM backup_pin WHERE released_at IS NULL')
+    .get() as { n: number };
   if (activePins.n > 0) {
     return { deletedBlobs: 0, candidateCount: 0, skippedPinned: true };
   }
