@@ -10,10 +10,7 @@ import {
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
 import { notFound } from '../errors';
-
-const PROVIDER_UNAVAILABLE =
-  'Provider unavailable: no agent reply is produced in this stage. Use an explicitly named ' +
-  'local command (try /help) or open the Cases, Drafts, and Approvals views to act directly.';
+import { ProviderService } from '../provider/provider.service';
 
 interface CommandResult {
   reply: string;
@@ -21,9 +18,10 @@ interface CommandResult {
 
 /**
  * Local chat routing. Owner messages are always persisted; a coordinator reply
- * is only produced by an explicitly named local command that reads real state
- * (never a fabricated agent answer). Any other message surfaces that the
- * provider is unavailable rather than inventing a response.
+ * is produced either by an explicitly named local command that reads real
+ * state, or — when the provider is available — by a bounded provider turn whose
+ * run status and usage are persisted. Anything else surfaces that the provider
+ * is unavailable rather than inventing a response.
  */
 @Injectable()
 export class ConversationsService {
@@ -33,6 +31,7 @@ export class ConversationsService {
     @Inject(CaseRepository) private readonly cases: CaseRepository,
     @Inject(DraftRepository) private readonly drafts: DraftRepository,
     @Inject(ApprovalRepository) private readonly approvals: ApprovalRepository,
+    @Inject(ProviderService) private readonly provider: ProviderService,
   ) {}
 
   listConversations(ctx: AuthorizationContext): Conversation[] {
@@ -61,10 +60,14 @@ export class ConversationsService {
 
   /**
    * Persists an owner message and routes it. Known commands produce a truthful
-   * coordinator reply from real state; everything else reports the provider
-   * unavailable. No agent reply is ever fabricated.
+   * coordinator reply from real state; everything else runs a bounded provider
+   * turn (if available). No agent reply is ever fabricated.
    */
-  sendMessage(ctx: AuthorizationContext, conversationId: string, body: string): Message[] {
+  async sendMessage(
+    ctx: AuthorizationContext,
+    conversationId: string,
+    body: string,
+  ): Promise<Message[]> {
     requireOwner(ctx);
     if (!this.conversations.getConversation(conversationId)) {
       throw notFound('conversation', conversationId);
@@ -76,17 +79,27 @@ export class ConversationsService {
       runId: null,
     });
     const command = this.route(body);
-    const reply = this.conversations.addMessage({
+    if (command) {
+      const reply = this.conversations.addMessage({
+        conversationId,
+        author: 'coordinator',
+        body: command.reply,
+        runId: null,
+      });
+      return [owner, reply];
+    }
+    const { run, reply } = await this.provider.runChat(ctx, conversationId, body);
+    const replyMessage = this.conversations.addMessage({
       conversationId,
-      author: command.reply.startsWith('Provider unavailable') ? 'system' : 'coordinator',
-      body: command.reply,
-      runId: null,
+      author: reply.startsWith('Provider') ? 'system' : 'coordinator',
+      body: reply,
+      runId: run.id,
     });
-    return [owner, reply];
+    return [owner, replyMessage];
   }
 
-  /** Maps an owner message to a named local command result (or unavailable). */
-  private route(body: string): CommandResult {
+  /** Maps an owner message to a named local command result (or null). */
+  private route(body: string): CommandResult | null {
     const trimmed = body.trim();
     if (trimmed === '/help') {
       return {
@@ -101,9 +114,9 @@ export class ConversationsService {
         reply:
           `State: ${this.goals.list().length} goal(s), ${this.cases.list().length} case(s), ` +
           `${this.drafts.list().length} draft revision(s), ${pending} pending approval(s). ` +
-          'Provider is unavailable; no model-generated reply was produced.',
+          `Provider is ${this.provider.getStatus().availability}.`,
       };
     }
-    return { reply: PROVIDER_UNAVAILABLE };
+    return null;
   }
 }

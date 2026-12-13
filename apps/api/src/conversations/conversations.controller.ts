@@ -44,11 +44,11 @@ export class ConversationsController {
   }
 
   @Post(':id/messages')
-  send(
+  async send(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() body: unknown,
-  ): Message[] {
+  ): Promise<Message[]> {
     const input = parse(sendMessageInputSchema, body);
     if (input.conversationId !== id) {
       throw new AppException('VALIDATION', 'conversationId does not match path', 400);

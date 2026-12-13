@@ -36,7 +36,7 @@ not a working feature.
 | 1 — Memory core                      | Done on branch  | Memory/vault/retrieval on `feat/v1-memory-core`; backup/restore exercise on `feat/v1-operations`. PR #2 and local checks green.                                                   |
 | 2 — Authority                        | Done on branch  | `feat/v1-authority`, including first-launch security fix; PR #3 and local checks green.                                                                                           |
 | 3 — Conversations and first domain   | Done on branch  | `feat/v1-conversations-domains`; 79 tests and PR #4 CI green. Provider and external effects are still unavailable.                                                                |
-| 4 — Provider and browser integration | In progress     | ChatGPT authentication and initial OS sandbox denial proven in a synthetic spike. Narrow context-only isolation is under test; adapter and browser dispatch remain unimplemented. |
+| 4 — Provider and browser integration | In progress     | ChatGPT app-server adapter, proven narrow isolation, bounded chat + job/email draft runs, persisted run/usage, candidate claims with owner acceptance. Browser dispatch still disabled. |
 | 5 — Installer and operations         | Done on branch  | `feat/v1-operations`; backup/restore/retention + installer/launcher + CLI + lifecycle lock; 102 tests and `pnpm check` pass. Clean linux-x64 install/launch/health/stop verified. |
 
 ## Validation gates

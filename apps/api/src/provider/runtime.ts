@@ -1,0 +1,101 @@
+import { chmodSync, cpSync, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+/**
+ * The only top-level entries copied from the Codex standalone install into a
+ * fresh per-run runtime directory. `auth.json`, `config.toml`, tokens, logs,
+ * and history are never copied — only the executable and its binary resources.
+ */
+const RUNTIME_ENTRIES: readonly string[] = [
+  'bin',
+  'codex-resources',
+  'codex-path',
+  'codex-package.json',
+];
+
+/** Env var that overrides the Codex standalone install used to build runtimes. */
+const SOURCE_ENV = 'ALTER_EGO_CODEX_RUNTIME_SOURCE';
+
+/** Default standalone install root (the parent of `bin/codex`). */
+function defaultSource(env: NodeJS.ProcessEnv): string {
+  const home = env.HOME ?? os.homedir();
+  return path.join(home, '.codex', 'packages', 'standalone', 'current');
+}
+
+function hasBinary(sourceDir: string): boolean {
+  return existsSync(path.join(sourceDir, 'bin', 'codex'));
+}
+
+/**
+ * Locates a Codex standalone install that can be copied into a fresh runtime.
+ * Returns null when no supported source exists, which keeps the provider
+ * unavailable rather than falling back to a less isolated launch.
+ */
+export function discoverCodexSource(env: NodeJS.ProcessEnv = process.env): string | null {
+  const override = env[SOURCE_ENV];
+  if (override && hasBinary(override)) {
+    return override;
+  }
+  const candidate = defaultSource(env);
+  if (hasBinary(candidate)) {
+    return candidate;
+  }
+  return null;
+}
+
+export interface PreparedRuntime {
+  readonly runtimeDir: string;
+  readonly binaryPath: string;
+}
+
+/**
+ * Copies a binary-only Codex runtime into a fresh, owner-only directory. This
+ * is required so the home directory (which holds `.codex/auth.json`) can be
+ * denied for tool access while the runtime still has a writable location for
+ * its own state. Never copies OAuth auth/config/token.
+ */
+export function prepareRuntime(sourceDir: string, parentDir: string): PreparedRuntime {
+  const runtimeDir = mkdtempSync(path.join(parentDir, 'codex-runtime-'));
+  chmodSync(runtimeDir, 0o700);
+  for (const entry of RUNTIME_ENTRIES) {
+    const from = path.join(sourceDir, entry);
+    if (!existsSync(from)) {
+      continue;
+    }
+    cpSync(from, path.join(runtimeDir, entry), { recursive: true, dereference: true });
+  }
+  const binaryPath = path.join(runtimeDir, 'bin', 'codex');
+  if (!existsSync(binaryPath)) {
+    throw new Error(`prepared runtime is missing its binary: ${binaryPath}`);
+  }
+  // Preserve executable bits (cpSync does not always preserve the mode).
+  chmodSync(binaryPath, 0o755);
+  return { runtimeDir, binaryPath };
+}
+
+/** Creates a fresh, owner-only context directory for one run. */
+export function prepareContextDir(parentDir: string): string {
+  const contextDir = mkdtempSync(path.join(parentDir, 'alter-ego-context-'));
+  chmodSync(contextDir, 0o700);
+  return contextDir;
+}
+
+/** Recursively removes a run-scoped directory; used to wipe context/runtime. */
+export function wipeDir(dir: string): void {
+  rmSync(dir, { recursive: true, force: true });
+}
+
+/** True when `dir` is a directory (used by tests to assert wipe completion). */
+export function dirExists(dir: string): boolean {
+  try {
+    return statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** The per-run scratch root (under /var/tmp, outside the owner data dir). */
+export function scratchRoot(): string {
+  return '/var/tmp';
+}

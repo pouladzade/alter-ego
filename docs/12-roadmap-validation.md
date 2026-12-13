@@ -66,6 +66,20 @@ remain disabled and reported unavailable. Tests cover persistence/restart,
 draft-revision invalidation, goal pause/stop, case transitions, checkpoint
 resume, unknown-outcome retry blocking, API auth, and UI integration.
 
+Stage 4 progress (2026-12-13, branch `feat/v1-provider`): the provider adapter
+is implemented against the local Codex app-server (ChatGPT subscription). The
+narrow isolation profile is proven by product code — the synthetic live smoke
+reads a synthetic marker from the per-run context directory while the owner
+home directory, `.codex/auth.json`, and the app data dir are denied at the OS
+sandbox layer, with network/apps/browser/computer/MCP/web disabled. The adapter
+fails closed when the active permission profile or effective sandbox does not
+match, when `account.type != "chatgpt"`, or on any server-initiated
+tool/approval request. Runs persist status and usage; owner chat integrates
+with a bounded provider turn; a bounded job/email draft run assembles only
+grant-authorized context and materializes an `editing` draft with provenance.
+Candidate memory claims require owner acceptance. Browser and email dispatch
+remain disabled. See [17-provider-execution.md](17-provider-execution.md).
+
 ## Validation gates (evidence before dependent work)
 
 | Gate                               | Evidence required                                                                                                                                                | Blocks                              |

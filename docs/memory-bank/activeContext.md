@@ -39,18 +39,15 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Immediate work
 
-1. Finish narrow Codex app-server isolation proof. A first synthetic test
-   confirmed ChatGPT subscription authentication and OS sandbox denial, but
-   the profile allowed the entire home directory. A second test must restrict
-   reads to a dedicated context directory and deny `.codex` and private app
-   data before any personal context enters the adapter.
+1. Provider execution (Stage 4A) is implemented on `feat/v1-provider`: the
+   Codex app-server adapter, the proven `alter-ego-narrow` isolation profile,
+   bounded chat + job/email draft runs, persisted run status/usage, and
+   candidate memory claims with owner acceptance. Browser/email dispatch remain
+   disabled.
 2. Publish the operations branch after supervisor review and green CI. The
    installer has now been exercised on a clean linux-x64 target; remaining
    targets are unmeasured.
-3. Implement the provider adapter, context assembly, bounded job/email draft
-   run, and UI status using the proven profile. If isolation cannot be proven,
-   keep the provider unavailable and investigate an OS-level jail.
-4. Implement and verify external browser/email action adapters and
+3. Implement and verify external browser/email action adapters and
    reconciliation on synthetic fixtures before enabling dispatch. Add a local
    embedder only after the model size, quality, and packaging gate is measured.
 

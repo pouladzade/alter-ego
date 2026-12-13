@@ -10,6 +10,7 @@ import { ApprovalsView } from './components/ApprovalsView';
 import { ActivityView } from './components/ActivityView';
 import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
+import { ProviderView } from './components/ProviderView';
 
 type SectionId =
   'chat' | 'memory' | 'documents' | 'cases' | 'approvals' | 'grants' | 'activity' | 'settings';
@@ -182,13 +183,15 @@ export function App() {
           {active === 'grants' && <GrantsView />}
           {active === 'approvals' && <ApprovalsView />}
           {active === 'activity' && <ActivityView />}
+          {active === 'settings' && <ProviderView />}
           {active !== 'chat' &&
             active !== 'memory' &&
             active !== 'documents' &&
             active !== 'cases' &&
             active !== 'grants' &&
             active !== 'approvals' &&
-            active !== 'activity' && (
+            active !== 'activity' &&
+            active !== 'settings' && (
               <p className="muted">
                 This view is part of the V1 plan and is not yet implemented in this stage.
               </p>

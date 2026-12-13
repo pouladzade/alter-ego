@@ -15,6 +15,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['test/**/*.ts'],
-    exclude: ['test/auth.helpers.ts'],
+    exclude: ['test/auth.helpers.ts', 'test/fake-provider.ts'],
   },
 });

@@ -1,0 +1,480 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type {
+  CandidateClaim,
+  Case,
+  Draft,
+  ProviderRun,
+  ProviderStatus,
+  ProviderUsage,
+} from '@alter-ego/shared';
+import {
+  AuditRepository,
+  CaseRepository,
+  ClaimRepository,
+  ConversationRepository,
+  DraftRepository,
+  EntityRepository,
+  ProviderRepository,
+} from '@alter-ego/storage';
+import type { AuthorizationContext, Grantee } from '../authorization/authorization-context';
+import { requireOwner } from '../authorization/authorization-context';
+import { notFound, unsupported } from '../errors';
+import { AuthorityService } from '../authority/authority.service';
+import {
+  ProviderCancelledError,
+  type CandidateClaimProposal,
+  type ModelUsage,
+  type ProviderAdapter,
+  type ProbeResult,
+} from './provider-adapter';
+
+/** DI token for the provider adapter (overridden by tests with a fake). */
+export const PROVIDER_ADAPTER = 'PROVIDER_ADAPTER';
+
+interface AssembledContext {
+  text: string;
+  claimIds: string[];
+}
+
+/**
+ * Orchestrates provider availability, bounded runs, usage accounting, and
+ * candidate memory claims. Provider output never grants authority: candidate
+ * claims require owner acceptance, and dispatch stays disabled.
+ */
+@Injectable()
+export class ProviderService {
+  private statusCache: ProviderStatus | null = null;
+  private probePromise: Promise<ProbeResult> | null = null;
+  private readonly activeRuns = new Map<string, AbortController>();
+
+  constructor(
+    @Inject(ProviderRepository) private readonly runs: ProviderRepository,
+    @Inject(CaseRepository) private readonly cases: CaseRepository,
+    @Inject(ConversationRepository) private readonly conversations: ConversationRepository,
+    @Inject(DraftRepository) private readonly drafts: DraftRepository,
+    @Inject(ClaimRepository) private readonly claims: ClaimRepository,
+    @Inject(EntityRepository) private readonly entities: EntityRepository,
+    @Inject(AuditRepository) private readonly audit: AuditRepository,
+    private readonly authority: AuthorityService,
+    @Inject(PROVIDER_ADAPTER) private readonly adapter: ProviderAdapter,
+  ) {}
+
+  /** Returns the cached status without re-probing (cheap for the UI). */
+  getStatus(): ProviderStatus {
+    return this.statusCache ?? this.unavailableStatus('provider has not been probed yet');
+  }
+
+  /** Runs the isolation probe (deduped) and updates the cached status. */
+  async refreshStatus(): Promise<ProviderStatus> {
+    const probe = await this.probeOnce();
+    const status = this.toStatus(probe);
+    this.statusCache = status;
+    return status;
+  }
+
+  private probeOnce(): Promise<ProbeResult> {
+    if (!this.probePromise) {
+      this.probePromise = this.adapter.probe().finally(() => {
+        this.probePromise = null;
+      });
+    }
+    return this.probePromise;
+  }
+
+  private toStatus(probe: ProbeResult): ProviderStatus {
+    if (probe.authenticated && probe.isolationReproduced) {
+      return {
+        availability: 'available',
+        authMode: probe.authMode,
+        accountType: probe.accountType,
+        checkedAt: new Date().toISOString(),
+        reason: null,
+        effectiveSandboxMode: probe.effectiveSandboxMode,
+      };
+    }
+    if (probe.authenticated && !probe.isolationReproduced) {
+      return {
+        availability: 'blocked',
+        authMode: probe.authMode,
+        accountType: probe.accountType,
+        checkedAt: new Date().toISOString(),
+        reason: probe.reason,
+        effectiveSandboxMode: probe.effectiveSandboxMode,
+      };
+    }
+    return this.unavailableStatus(probe.reason ?? 'provider unavailable');
+  }
+
+  private unavailableStatus(reason: string): ProviderStatus {
+    return {
+      availability: 'unavailable',
+      authMode: 'none',
+      accountType: null,
+      checkedAt: new Date().toISOString(),
+      reason,
+      effectiveSandboxMode: null,
+    };
+  }
+
+  /* ------------------------------ Chat runs ------------------------------ */
+
+  /**
+   * Runs one bounded chat turn and returns the coordinator reply text. The
+   * caller persists the message; the run status and usage are persisted here.
+   */
+  async runChat(
+    ctx: AuthorizationContext,
+    conversationId: string,
+    body: string,
+  ): Promise<{ run: ProviderRun; reply: string }> {
+    requireOwner(ctx);
+    const conversation = this.conversations.getConversation(conversationId);
+    if (!conversation) {
+      throw notFound('conversation', conversationId);
+    }
+    const run = this.runs.createRun({
+      kind: 'chat',
+      caseId: conversation.caseId,
+      conversationId,
+      prompt: body,
+    });
+    this.runs.setState(run.id, 'running');
+
+    const status = await this.refreshStatus();
+    if (status.availability !== 'available') {
+      this.runs.finish(run.id, 'failed', {
+        blockedReason: status.reason ?? 'provider unavailable',
+      });
+      return { run: this.requireRun(run.id), reply: this.unavailableReply(status) };
+    }
+
+    const context = conversation.caseId
+      ? this.assembleContext(
+          { kind: 'case', id: conversation.caseId },
+          this.cases.getById(conversation.caseId),
+        )
+      : { text: '', claimIds: [] };
+    const controller = new AbortController();
+    this.activeRuns.set(run.id, controller);
+    try {
+      const response = await this.adapter.call(
+        { kind: 'chat', prompt: body, context: context.text || null },
+        controller.signal,
+      );
+      this.recordUsageAndClaims(
+        run.id,
+        response.usage,
+        response.candidateClaims,
+        this.entities.ensureOwner().id,
+      );
+      this.runs.finish(run.id, 'completed', { result: response.text });
+      return { run: this.requireRun(run.id), reply: response.text };
+    } catch (error) {
+      return { run: this.finishError(run.id, error), reply: this.errorReply(error) };
+    } finally {
+      this.activeRuns.delete(run.id);
+    }
+  }
+
+  /* ------------------------------ Draft runs ----------------------------- */
+
+  /**
+   * Runs one bounded draft run: assembles only grant-authorized context and
+   * evidence, calls the provider, and materializes an `editing` draft with
+   * provenance. Returns a null draft when the provider is blocked or fails.
+   */
+  async runDraft(
+    ctx: AuthorizationContext,
+    caseId: string,
+  ): Promise<{ run: ProviderRun; draft: Draft | null }> {
+    requireOwner(ctx);
+    const caseRecord = this.cases.getById(caseId);
+    if (!caseRecord) {
+      throw notFound('case', caseId);
+    }
+    const run = this.runs.createRun({
+      kind: 'draft',
+      caseId,
+      conversationId: null,
+      prompt: this.draftPrompt(caseRecord),
+    });
+    this.runs.setState(run.id, 'running');
+
+    const status = await this.refreshStatus();
+    if (status.availability !== 'available') {
+      this.runs.finish(run.id, 'failed', {
+        blockedReason: status.reason ?? 'provider unavailable',
+      });
+      this.audit.record({
+        actor: 'owner',
+        action: 'provider.draft.blocked',
+        decision: 'deny',
+        targetType: 'case',
+        targetId: caseId,
+        reason: status.reason ?? 'provider unavailable',
+      });
+      return { run: this.requireRun(run.id), draft: null };
+    }
+
+    const context = this.assembleContext({ kind: 'case', id: caseId }, caseRecord);
+    const controller = new AbortController();
+    this.activeRuns.set(run.id, controller);
+    try {
+      const response = await this.adapter.call(
+        { kind: 'draft', prompt: this.draftPrompt(caseRecord), context: context.text || null },
+        controller.signal,
+      );
+      this.recordUsageAndClaims(
+        run.id,
+        response.usage,
+        response.candidateClaims,
+        this.entities.ensureOwner().id,
+      );
+      const draft = this.materializeDraft(caseRecord, response.text, run.id, context.claimIds);
+      this.runs.finish(run.id, 'completed', { result: response.text });
+      return { run: this.requireRun(run.id), draft };
+    } catch (error) {
+      this.runs.finish(run.id, this.errorState(error), { error: this.errorMessage(error) });
+      return { run: this.requireRun(run.id), draft: null };
+    } finally {
+      this.activeRuns.delete(run.id);
+    }
+  }
+
+  /* --------------------------- Cancellation ------------------------------ */
+
+  /** Aborts an in-flight run; the running call finishes it as cancelled. */
+  cancelRun(ctx: AuthorizationContext, runId: string): ProviderRun {
+    requireOwner(ctx);
+    const run = this.runs.getRun(runId);
+    if (!run) {
+      throw notFound('provider run', runId);
+    }
+    if (run.state !== 'running') {
+      throw unsupported(`cannot cancel a run in state ${run.state}`);
+    }
+    const controller = this.activeRuns.get(runId);
+    if (controller) {
+      controller.abort();
+    } else {
+      this.runs.finish(runId, 'cancelled', {});
+    }
+    return this.requireRun(runId);
+  }
+
+  /* --------------------------- Candidate claims -------------------------- */
+
+  listCandidateClaims(ctx: AuthorizationContext): CandidateClaim[] {
+    requireOwner(ctx);
+    return this.runs.listCandidateClaims();
+  }
+
+  /**
+   * Owner acceptance materializes a real claim; rejection discards the proposal.
+   * Provider output never grants authority on its own.
+   */
+  decideCandidateClaim(
+    ctx: AuthorizationContext,
+    id: string,
+    decision: 'accepted' | 'rejected',
+  ): CandidateClaim {
+    requireOwner(ctx);
+    const candidate = this.runs.getCandidateClaim(id);
+    if (!candidate) {
+      throw notFound('candidate claim', id);
+    }
+    if (candidate.state !== 'pending') {
+      throw unsupported(`candidate claim already ${candidate.state}`);
+    }
+    if (decision === 'accepted') {
+      this.claims.create(
+        {
+          subjectEntityId: candidate.subjectEntityId,
+          field: candidate.field,
+          valueType: candidate.valueType,
+          value: candidate.value,
+          sourceKind: candidate.sourceKind,
+          sourceRef: candidate.sourceRef,
+        },
+        'accepted',
+      );
+    }
+    this.audit.record({
+      actor: 'owner',
+      action: `candidate_claim.${decision}`,
+      decision: decision === 'accepted' ? 'allow' : 'deny',
+      targetType: 'candidate_claim',
+      targetId: id,
+      reason: candidate.proposal,
+    });
+    return this.runs.decideCandidateClaim(id, decision);
+  }
+
+  /* ------------------------------- Queries ------------------------------- */
+
+  listRuns(ctx: AuthorizationContext): ProviderRun[] {
+    requireOwner(ctx);
+    return this.runs.listRuns();
+  }
+
+  listUsage(ctx: AuthorizationContext): ProviderUsage[] {
+    requireOwner(ctx);
+    return this.runs.listUsage();
+  }
+
+  /* ------------------------------ Helpers -------------------------------- */
+
+  private requireRun(id: string): ProviderRun {
+    const run = this.runs.getRun(id);
+    if (!run) {
+      throw new Error(`provider run not found: ${id}`);
+    }
+    return run;
+  }
+
+  private recordUsageAndClaims(
+    runId: string,
+    usage: ModelUsage | null,
+    candidateClaims: CandidateClaimProposal[],
+    subjectEntityId: string,
+  ): void {
+    if (usage) {
+      this.runs.recordUsage({
+        runId,
+        model: usage.model,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        startedAt: new Date().toISOString(),
+        finishedAt: new Date().toISOString(),
+      });
+    }
+    for (const proposal of candidateClaims) {
+      this.runs.createCandidateClaim({
+        runId,
+        subjectEntityId,
+        field: proposal.field,
+        valueType: proposal.valueType,
+        value: proposal.value,
+        sourceKind: proposal.sourceKind,
+        sourceRef: proposal.sourceRef,
+        proposal: proposal.proposal,
+      });
+    }
+  }
+
+  /**
+   * Assembles the scoped context for a run using real read + process grant
+   * checks against a worker grantee. Deny-by-default: with no active grants the
+   * context is empty, so the provider receives no implicit global memory.
+   */
+  private assembleContext(grantee: Grantee, caseRecord: Case | null): AssembledContext {
+    const owner = this.entities.ensureOwner();
+    const lines: string[] = [];
+    const claimIds: string[] = [];
+
+    for (const claim of this.claims.listCurrent(owner.id)) {
+      const read = this.authority.evaluateRead(
+        grantee,
+        'subject',
+        claim.subjectEntityId,
+        'provider context',
+      );
+      const process = this.authority.evaluateProcess(
+        grantee,
+        'subject',
+        claim.subjectEntityId,
+        'provider context',
+      );
+      if (read.allowed && process.allowed) {
+        lines.push(`${claim.field}: ${claim.value}`);
+        claimIds.push(claim.id);
+      }
+    }
+
+    if (caseRecord) {
+      const payload = caseRecord.payload;
+      const summary = Object.entries(payload)
+        .map(([key, value]) => `${key}: ${String(value)}`)
+        .join(', ');
+      lines.push(`case.${caseRecord.domain}: ${summary}`);
+    }
+
+    return { text: lines.join('\n'), claimIds };
+  }
+
+  private draftPrompt(caseRecord: Case): string {
+    if (caseRecord.domain === 'jobs') {
+      const payload = caseRecord.payload as { role?: string; location?: string; company?: string };
+      return (
+        `Draft a concise job application message for the role "${payload.role ?? ''}" ` +
+        `in "${payload.location ?? ''}". Use only the authorized context provided; do not invent ` +
+        `facts about the applicant.`
+      );
+    }
+    const payload = caseRecord.payload as { subject?: string; context?: string };
+    return (
+      `Draft a concise email reply for the subject "${payload.subject ?? ''}". ` +
+      `Use only the authorized context provided; do not invent facts about the owner.`
+    );
+  }
+
+  private materializeDraft(
+    caseRecord: Case,
+    body: string,
+    runId: string,
+    claimIds: string[],
+  ): Draft {
+    const kind = caseRecord.domain === 'jobs' ? 'job_application' : 'email_reply';
+    const subject =
+      caseRecord.domain === 'jobs'
+        ? `Application: ${String((caseRecord.payload as { role?: string }).role ?? '')}`
+        : String((caseRecord.payload as { subject?: string }).subject ?? '');
+    const draft = this.drafts.create({
+      caseId: caseRecord.id,
+      domain: caseRecord.domain,
+      schemaVersion: caseRecord.schemaVersion,
+      kind,
+      subject,
+      body,
+      recipient: 'owner',
+      target: 'synthetic (no dispatch)',
+      revision: this.drafts.nextRevision(caseRecord.id),
+      assumptions: claimIds,
+    });
+    this.cases.transition(caseRecord.id, 'drafting');
+    this.cases.appendEvent(caseRecord.id, 'DraftCreated', {
+      draftId: draft.id,
+      revision: draft.revision,
+      runId,
+      provenance: { claimIds, provider: 'codex' },
+    });
+    return draft;
+  }
+
+  private finishError(runId: string, error: unknown): ProviderRun {
+    const state = this.errorState(error);
+    return this.runs.finish(runId, state, { error: this.errorMessage(error) });
+  }
+
+  private errorState(error: unknown): 'failed' | 'cancelled' {
+    return error instanceof ProviderCancelledError ? 'cancelled' : 'failed';
+  }
+
+  private errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  private unavailableReply(status: ProviderStatus): string {
+    if (status.availability === 'blocked') {
+      return `Provider blocked: ${status.reason ?? 'isolation did not reproduce'}. No agent reply was produced.`;
+    }
+    return `Provider unavailable: ${status.reason ?? 'no supported adapter runtime'}. No agent reply was produced.`;
+  }
+
+  private errorReply(error: unknown): string {
+    if (error instanceof ProviderCancelledError) {
+      return 'Provider run cancelled. No agent reply was produced.';
+    }
+    return `Provider error: ${this.errorMessage(error)}. No agent reply was produced.`;
+  }
+}
