@@ -77,6 +77,8 @@ export const approvalSchema = z.object({
   validUntil: z.string().nullable(),
   decidedAt: z.string().nullable(),
   decidedReason: z.string().nullable(),
+  revokedAt: z.string().nullable(),
+  revokedReason: z.string().nullable(),
   createdAt: z.string(),
   snapshot: approvalSnapshotSchema,
 });
@@ -100,6 +102,17 @@ export const decideApprovalInputSchema = z.object({
 });
 export type DecideApprovalInput = z.infer<typeof decideApprovalInputSchema>;
 
+export const revokeApprovalInputSchema = z.object({
+  reason: z.string().min(1),
+});
+export type RevokeApprovalInput = z.infer<typeof revokeApprovalInputSchema>;
+
+export const markOutcomeInputSchema = z.object({
+  outcome: z.enum(['confirmed_success', 'confirmed_failure', 'outcome_unknown', 'needs_owner']),
+  evidence: z.string().optional(),
+});
+export type MarkOutcomeInput = z.infer<typeof markOutcomeInputSchema>;
+
 export const actionStateSchema = z.enum([
   'Draft',
   'PendingApproval',
@@ -121,6 +134,7 @@ export const actionSchema = z.object({
   caseId: z.string().nullable(),
   runId: z.string().nullable(),
   approvalId: z.string().nullable(),
+  draftId: z.string().nullable(),
   idempotencyKey: z.string(),
   state: actionStateSchema,
   payloadHash: z.string(),

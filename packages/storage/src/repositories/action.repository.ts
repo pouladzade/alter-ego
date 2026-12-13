@@ -7,6 +7,7 @@ interface ActionRow {
   case_id: string | null;
   run_id: string | null;
   approval_id: string | null;
+  draft_id: string | null;
   idempotency_key: string;
   state: ActionState;
   payload_hash: string;
@@ -23,6 +24,7 @@ function toAction(row: ActionRow): Action {
     caseId: row.case_id,
     runId: row.run_id,
     approvalId: row.approval_id,
+    draftId: row.draft_id,
     idempotencyKey: row.idempotency_key,
     state: row.state,
     payloadHash: row.payload_hash,
@@ -51,20 +53,22 @@ export class ActionRepository {
     target: string;
     version: string;
     caseId: string | null;
+    draftId: string | null;
   }): Action {
     const id = newId();
     const now = new Date().toISOString();
     this.db
       .prepare(
         `INSERT INTO action (
-           id, case_id, run_id, idempotency_key, state, payload_hash,
+           id, case_id, run_id, draft_id, idempotency_key, state, payload_hash,
            recipient, target, version, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, 'Draft', ?, ?, ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, 'Draft', ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
         input.caseId,
         input.runId,
+        input.draftId,
         input.idempotencyKey,
         input.payloadHash,
         input.recipient,
@@ -144,6 +148,14 @@ export class ActionRepository {
         input.detail,
         new Date().toISOString(),
       );
+  }
+
+  /** The next attempt number for an action (1 when no attempts exist yet). */
+  nextAttemptNo(actionId: string): number {
+    const row = this.db
+      .prepare('SELECT COALESCE(MAX(attempt_no), 0) AS n FROM action_attempt WHERE action_id = ?')
+      .get(actionId) as { n: number };
+    return row.n + 1;
   }
 
   recordDisclosure(input: { approvalId: string; recipient: string; purpose: string }): void {

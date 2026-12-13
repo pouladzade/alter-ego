@@ -11,7 +11,9 @@ import type {
 } from '@alter-ego/shared';
 import {
   ActionRepository,
+  CaseRepository,
   ClaimRepository,
+  DraftRepository,
   EntityRepository,
   EvidenceRepository,
   RelationshipRepository,
@@ -36,6 +38,8 @@ export class KnowledgeService {
     @Inject(EvidenceRepository) private readonly evidence: EvidenceRepository,
     @Inject(VaultRepository) private readonly vault: VaultRepository,
     @Inject(ActionRepository) private readonly actions: ActionRepository,
+    @Inject(DraftRepository) private readonly drafts: DraftRepository,
+    @Inject(CaseRepository) private readonly cases: CaseRepository,
   ) {}
 
   getOwner(ctx: AuthorizationContext): Entity {
@@ -107,6 +111,14 @@ export class KnowledgeService {
     // Invalidate any draft that assumed the superseded value, so approvals and
     // dispatch fail on stale assumptions (draft invalidation on supersession).
     this.actions.invalidateDependenciesForClaim(id);
+    // Flag domain drafts stale and record a DraftStale event per affected case.
+    const affectedDraftIds = this.drafts.markStaleForClaim(id);
+    for (const draftId of affectedDraftIds) {
+      const draft = this.drafts.getById(draftId);
+      if (draft) {
+        this.cases.appendEvent(draft.caseId, 'DraftStale', { draftId, claimId: id });
+      }
+    }
     return result;
   }
 

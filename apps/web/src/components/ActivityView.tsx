@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AuditEntry } from '@alter-ego/shared';
-import { listAudit } from '../api/authority';
+import type { ActivityItem } from '@alter-ego/shared';
+import { listActivity } from '../api/domains';
 
-/** Append-only audit of every authority decision and external effect. */
+/**
+ * Activity timeline of actual events and audit decisions — runs, actions,
+ * approvals, case transitions — never fabricated metrics.
+ */
 export function ActivityView() {
-  const [entries, setEntries] = useState<AuditEntry[]>([]);
+  const [items, setItems] = useState<ActivityItem[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      setEntries(await listAudit(200));
+      setItems(await listActivity(200));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -22,25 +25,28 @@ export function ActivityView() {
 
   return (
     <div>
-      <h3>Activity audit</h3>
-      <p className="muted">Append-only record of authority decisions.</p>
+      <h3>Activity timeline</h3>
+      <p className="muted">Append-only record of authority decisions and case events.</p>
       {error && <p className="error">{error}</p>}
       <ul className="audit-list">
-        {entries.map((entry) => (
-          <li key={entry.id} className={entry.decision}>
-            <span>{entry.createdAt}</span>
-            <strong>{entry.action}</strong>
-            <span className={entry.decision === 'allow' ? 'ok' : 'denied'}>{entry.decision}</span>
-            {entry.targetId && (
+        {items.map((item) => (
+          <li key={`${item.kind}:${item.id}`} className={item.decision === 'deny' ? 'denied' : ''}>
+            <span>{item.occurredAt}</span>
+            <strong>{item.action}</strong>
+            <span className="muted">{item.kind}</span>
+            {item.decision && (
+              <span className={item.decision === 'allow' ? 'ok' : 'denied'}>{item.decision}</span>
+            )}
+            {item.targetId && (
               <span className="muted">
-                {entry.targetType}:{entry.targetId}
+                {item.targetType}:{item.targetId}
               </span>
             )}
-            {entry.reason && <span className="muted">{entry.reason}</span>}
+            {item.reason && <span className="muted">{item.reason}</span>}
           </li>
         ))}
       </ul>
-      {entries.length === 0 && <p className="muted">No activity yet.</p>}
+      {items.length === 0 && <p className="muted">No activity yet.</p>}
     </div>
   );
 }

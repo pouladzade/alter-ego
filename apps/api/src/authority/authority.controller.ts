@@ -4,7 +4,9 @@ import {
   approvalRequestSchema,
   createGrantInputSchema,
   decideApprovalInputSchema,
+  markOutcomeInputSchema,
   prepareActionInputSchema,
+  revokeApprovalInputSchema,
   revokeGrantInputSchema,
 } from '@alter-ego/shared';
 import { WorkflowRepository } from '@alter-ego/storage';
@@ -94,6 +96,19 @@ export class AuthorityController {
     );
   }
 
+  @Post('approvals/:id/revoke')
+  revokeApproval(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Approval {
+    return this.authority.revokeApproval(
+      ownerContextFor(req, 'owner-ui approval revoke'),
+      id,
+      parse(revokeApprovalInputSchema, body).reason,
+    );
+  }
+
   @Get('actions')
   actions(@Req() req: AuthenticatedRequest): Action[] {
     return this.authority.listActions(ownerContextFor(req, 'owner-ui actions'));
@@ -135,6 +150,32 @@ export class AuthorityController {
     const token = typeof body.fencingToken === 'string' ? body.fencingToken : null;
     this.authority.dispatch(id, body.payload, token);
     return { dispatched: true };
+  }
+
+  @Post('actions/:id/outcome')
+  markOutcome(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Action {
+    const input = parse(markOutcomeInputSchema, body);
+    if (input.outcome === 'outcome_unknown') {
+      return this.authority.markOutcomeUnknown(id, input.evidence ?? null);
+    }
+    return this.authority.reconcile(id, input.outcome, input.evidence ?? null);
+  }
+
+  @Post('actions/:id/reconcile')
+  reconcile(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Action {
+    const input = parse(markOutcomeInputSchema, body);
+    if (input.outcome === 'outcome_unknown') {
+      throw new AppException('VALIDATION', 'reconcile requires a confirmed outcome', 400);
+    }
+    return this.authority.reconcile(id, input.outcome, input.evidence ?? null);
   }
 
   @Get('audit')

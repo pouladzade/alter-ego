@@ -7,6 +7,8 @@ import { DocumentsModule } from './documents/documents.module';
 import { RetrievalModule } from './retrieval/retrieval.module';
 import { AuthModule } from './auth/auth.module';
 import { AuthorityModule } from './authority/authority.module';
+import { DomainsModule } from './domains/domains.module';
+import { ConversationsModule } from './conversations/conversations.module';
 import { OwnerSessionGuard } from './auth/owner-session.guard';
 import { CsrfGuard } from './auth/csrf.guard';
 import { BootstrapGuard } from './auth/bootstrap.guard';
@@ -18,6 +20,8 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     HealthModule,
     AuthModule,
     AuthorityModule,
+    DomainsModule,
+    ConversationsModule,
     KnowledgeModule,
     DocumentsModule,
     RetrievalModule,
