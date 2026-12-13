@@ -54,4 +54,28 @@ export class OwnerCredentialRepository {
     }
     return created;
   }
+
+  /**
+   * Atomically creates the credential only when none exists yet. Returns `null`
+   * when a credential is already present, so racing setup requests cannot both
+   * succeed and a fresh installation cannot be taken over.
+   */
+  createIfAbsent(credentialHash: string, salt: string): OwnerCredentialRecord | null {
+    const now = new Date().toISOString();
+    const info = this.db
+      .prepare(
+        `INSERT INTO owner_credential (id, credential_hash, salt, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO NOTHING`,
+      )
+      .run(OWNER_ID, credentialHash, salt, now, now);
+    if (info.changes === 0) {
+      return null;
+    }
+    const created = this.get();
+    if (!created) {
+      throw new Error('failed to create owner credential');
+    }
+    return created;
+  }
 }

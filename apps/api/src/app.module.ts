@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module';
 import { AuthorityModule } from './authority/authority.module';
 import { OwnerSessionGuard } from './auth/owner-session.guard';
 import { CsrfGuard } from './auth/csrf.guard';
+import { BootstrapGuard } from './auth/bootstrap.guard';
 import { MulterExceptionFilter } from './filters/multer-exception.filter';
 
 @Module({
@@ -23,9 +24,11 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
   ],
   providers: [
     { provide: APP_FILTER, useClass: MulterExceptionFilter },
-    // Authentication runs first, then CSRF/origin checks on unsafe methods.
+    // Authentication runs first, then CSRF/origin checks on unsafe methods,
+    // then first-launch bootstrap protection on public unsafe methods.
     { provide: APP_GUARD, useClass: OwnerSessionGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
+    { provide: APP_GUARD, useClass: BootstrapGuard },
   ],
 })
 export class AppModule {}

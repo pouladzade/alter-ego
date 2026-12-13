@@ -6,6 +6,7 @@ import type { Claim, ClaimEvidence, DocumentSummary, SearchHit } from '@alter-eg
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { AddressInfo } from 'node:net';
 import { MAX_UPLOAD_BYTES } from '@alter-ego/storage';
 import { AppModule } from '../src/app.module';
 import { DocumentsService } from '../src/documents/documents.service';
@@ -34,7 +35,9 @@ beforeAll(async () => {
   app.setGlobalPrefix('api');
   await app.init();
   server = app.getHttpServer() as Server;
-  auth = await setupOwner(server);
+  await app.listen(0, '127.0.0.1');
+  const { port } = server.address() as AddressInfo;
+  auth = await setupOwner(server, `http://127.0.0.1:${port}`);
 });
 
 afterAll(async () => {

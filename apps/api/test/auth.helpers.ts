@@ -10,13 +10,16 @@ export interface AuthenticatedAgent {
 }
 
 /**
- * Completes first-launch setup against a fresh fixture database and returns a
- * supertest agent that persists the session cookie, plus the session-bound CSRF
- * token to send on state-changing requests.
+ * Completes first-launch setup against a fresh fixture database, sending a
+ * same-origin `Origin` as the local UI does. Returns a supertest agent that
+ * persists the session cookie plus the session-bound CSRF token.
  */
-export async function setupOwner(server: Server): Promise<AuthenticatedAgent> {
+export async function setupOwner(server: Server, origin: string): Promise<AuthenticatedAgent> {
   const agent = request.agent(server);
-  const res = await agent.post('/api/auth/setup').send({ passphrase: TEST_PASSPHRASE });
+  const res = await agent
+    .post('/api/auth/setup')
+    .set('Origin', origin)
+    .send({ passphrase: TEST_PASSPHRASE });
   if (res.status !== 201) {
     throw new Error(`setup failed: ${res.status} ${JSON.stringify(res.body)}`);
   }
@@ -25,9 +28,12 @@ export async function setupOwner(server: Server): Promise<AuthenticatedAgent> {
 }
 
 /** Signs in an already-configured owner and returns an authenticated agent. */
-export async function signInOwner(server: Server): Promise<AuthenticatedAgent> {
+export async function signInOwner(server: Server, origin: string): Promise<AuthenticatedAgent> {
   const agent = request.agent(server);
-  const res = await agent.post('/api/auth/signin').send({ passphrase: TEST_PASSPHRASE });
+  const res = await agent
+    .post('/api/auth/signin')
+    .set('Origin', origin)
+    .send({ passphrase: TEST_PASSPHRASE });
   if (res.status !== 201) {
     throw new Error(`sign-in failed: ${res.status} ${JSON.stringify(res.body)}`);
   }

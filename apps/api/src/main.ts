@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { AppModule } from './app.module';
+import { BootstrapSecretService } from './auth/bootstrap-secret';
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 
@@ -40,6 +41,18 @@ async function bootstrap(): Promise<void> {
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port, host);
   console.log(`alter-ego API listening on http://${host}:${port}`);
+
+  // On a fresh first launch, surface the one-time bootstrap secret to the
+  // console (and it is also written to a 0600 file in the data directory) so a
+  // local CLI can complete setup without a browser Origin. It is invalidated
+  // once setup succeeds.
+  const bootstrap = app.get(BootstrapSecretService);
+  const secret = bootstrap.secretForConsole;
+  if (secret) {
+    console.log(
+      `alter-ego first-launch bootstrap secret (also in ${bootstrap.filePath}): ${secret}`,
+    );
+  }
 }
 
 void bootstrap();

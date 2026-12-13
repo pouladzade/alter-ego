@@ -4,6 +4,7 @@ import type { AuthSession, AuthStatus, CsrfToken } from '@alter-ego/shared';
 import { signInInputSchema, setupInputSchema } from '@alter-ego/shared';
 import { AppException } from '../errors';
 import { Public } from './public.decorator';
+import { AllowBootstrapSecret } from './bootstrap-secret';
 import { AuthService } from './auth.service';
 import type { AuthenticatedRequest } from '../authorization/authorization-context';
 
@@ -29,6 +30,7 @@ export class AuthController {
   }
 
   @Public()
+  @AllowBootstrapSecret()
   @Post('setup')
   setup(@Body() body: unknown, @Res({ passthrough: true }) res: Response): AuthSession {
     return this.auth.setup(parse(setupInputSchema, body).passphrase, res);

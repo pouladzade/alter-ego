@@ -3,6 +3,7 @@ import type { AuthSession, AuthStatus } from '@alter-ego/shared';
 import { OwnerCredentialRepository, OwnerSessionRepository } from '@alter-ego/storage';
 import type { Response } from 'express';
 import { AppException } from '../errors';
+import { BootstrapSecretService } from './bootstrap-secret';
 import { hashPassphrase, randomToken, sha256Hex, verifyPassphrase } from './password';
 import {
   SESSION_TTL_MS,
@@ -26,6 +27,7 @@ export class AuthService {
   constructor(
     @Inject(OwnerCredentialRepository) private readonly credentials: OwnerCredentialRepository,
     @Inject(OwnerSessionRepository) private readonly sessions: OwnerSessionRepository,
+    private readonly bootstrapSecret: BootstrapSecretService,
   ) {}
 
   /** Public status: whether setup is complete and whether this request is authenticated. */
@@ -56,14 +58,18 @@ export class AuthService {
 
   /** Creates the owner credential and an initial authenticated session. */
   setup(passphrase: string, res: Response): AuthSession {
-    if (this.isConfigured()) {
-      throw new AppException('CONFLICT', 'owner setup already completed', 409);
-    }
     if (passphrase.length < 8) {
       throw new AppException('VALIDATION', 'passphrase must be at least 8 characters', 400);
     }
     const { hash, salt } = hashPassphrase(passphrase);
-    this.credentials.create(hash, salt);
+    // Atomic create-if-absent: two racing setup requests cannot both succeed;
+    // the loser observes a null credential and returns CONFLICT (no takeover).
+    const created = this.credentials.createIfAbsent(hash, salt);
+    if (!created) {
+      throw new AppException('CONFLICT', 'owner setup already completed', 409);
+    }
+    // The one-time bootstrap secret is no longer needed once setup succeeds.
+    this.bootstrapSecret.consume();
     return this.establishSession(res);
   }
 

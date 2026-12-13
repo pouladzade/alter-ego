@@ -128,6 +128,23 @@ SameSite=Strict` cookie and the JSON response body respectively. Every
   non-public request re-derives the hash and validates the session is present,
   non-revoked, and non-expired. A caller-supplied header or principal is never
   treated as proof of owner identity.
+- **First-launch bootstrap (origin/Host gate).** Public state-changing routes
+  (`POST /api/auth/setup` and `/api/auth/signin`) are not exempt from origin
+  checks. Each such request must (1) carry a loopback `Host` header on the
+  effective (bound) port — this blocks DNS rebinding and Host spoofing and never
+  trusts forwarded headers such as `X-Forwarded-Host`; (2) use a JSON content
+  type, so `text/plain` and `application/x-www-form-urlencoded` form posts are
+  rejected before body parsing; and (3) present a same-origin `Origin`
+  (`http`, loopback host, effective port). A missing or invalid `Origin` is
+  rejected outright, with one deliberate exception: the local CLI setup path
+  may send a one-time bootstrap secret — written to a `0600` file in the data
+  directory and printed to the console on first launch — in place of an
+  `Origin`. A cross-site browser request cannot read that file or set the
+  required header, so there is no silent insecure exception. The secret is
+  invalidated once setup succeeds.
+- **Setup atomicity.** Credential creation is a single
+  `INSERT … ON CONFLICT DO NOTHING`; racing setup requests cannot both succeed —
+  exactly one wins and the rest receive `CONFLICT`.
 - **CSRF and origin.** State-changing methods require the `X-CSRF-Token` header
   to match the session's stored hash (constant-time comparison), and reject any
   non-loopback `Origin` header. Combined with `SameSite=Strict` cookies this
