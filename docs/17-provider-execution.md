@@ -69,6 +69,8 @@ directory, or any symlink (a symlinked `auth.json` or config file could point
 outside the isolated home at the owner's real auth/config, so it is rejected,
 never followed). `auth.json` from owner-initiated login is allowed only as a
 regular file; Codex-generated state files may also be present.
+The isolated home directory itself must also be a real directory, not a
+symlink.
 
 Once started, the adapter reads the effective config via `config/read` and
 verifies it reflects the narrow isolation **before any personal context is

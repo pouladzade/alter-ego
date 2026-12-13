@@ -2,6 +2,7 @@ import {
   chmodSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -108,6 +109,9 @@ export function isolatedCodexHome(env: NodeJS.ProcessEnv = process.env): string 
 /** Creates the isolated Codex home (if absent) and enforces owner-only 0700. */
 export function ensureIsolatedCodexHome(dir: string): string {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (lstatSync(dir).isSymbolicLink()) {
+    throw new Error('isolated Codex home must be a real directory, not a symlink');
+  }
   chmodSync(dir, 0o700);
   return dir;
 }

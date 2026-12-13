@@ -86,6 +86,14 @@ describe('runtime preparation', () => {
     expect(ensureIsolatedCodexHome(dir)).toBe(dir);
     expect(dirExists(dir)).toBe(true);
   });
+
+  it('rejects a symlink used as the isolated home itself', () => {
+    const target = path.join(root, 'real-codex-home');
+    const link = path.join(root, 'linked-codex-home');
+    mkdirSync(target, { recursive: true });
+    symlinkSync(target, link);
+    expect(() => ensureIsolatedCodexHome(link)).toThrow(/symlink/);
+  });
 });
 
 describe('unexpectedIsolatedHomeConfigFiles', () => {
