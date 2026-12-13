@@ -14,6 +14,7 @@ import { appVersion } from '@alter-ego/shared';
 import type { DatabaseConnection } from '../database';
 import { openDatabase, openDatabaseReadonly } from '../database';
 import { newId } from '../id';
+import { assertNoActiveProcess } from '../lifecycle-lock';
 import { runMigrations } from '../migrate';
 import { allMigrations } from '../migrations';
 
@@ -506,30 +507,6 @@ export function verifyBackup(options: RestoreOptions): { valid: boolean } {
 }
 
 /**
- * Rejects a restore when the target database is actively held by another
- * connection (a running app). It attempts an exclusive lock with a zero busy
- * timeout; if the lock cannot be acquired the database is in use and the
- * restore must not proceed.
- */
-function assertNoActiveDatabase(dbPath: string): void {
-  if (!existsSync(dbPath)) {
-    return;
-  }
-  const db = openDatabase(dbPath);
-  db.pragma('busy_timeout = 0');
-  try {
-    db.prepare('BEGIN EXCLUSIVE').run();
-    db.prepare('ROLLBACK').run();
-  } catch {
-    throw new Error(
-      `cannot restore over an active database at ${dbPath}; stop the running application first`,
-    );
-  } finally {
-    db.close();
-  }
-}
-
-/**
  * Verifies that a staged restore directory (which holds the *decrypted* files)
  * matches the manifest's plaintext hashes and sizes. This is the re-check that
  * runs just before the atomic swap so a partial write can never be published.
@@ -568,8 +545,7 @@ export function restoreBackup(options: RestoreOptions): BackupSummary {
   const key = encryptionKeyFor(manifest.encryption, options.passphrase);
 
   const dataDir = resolve(options.dataDir);
-  const dbPath = databasePath(dataDir);
-  assertNoActiveDatabase(dbPath);
+  assertNoActiveProcess(dataDir);
 
   const parent = dirname(dataDir);
   mkdirSync(parent, { recursive: true, mode: 0o700 });

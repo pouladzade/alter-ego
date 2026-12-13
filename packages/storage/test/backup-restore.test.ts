@@ -20,6 +20,7 @@ import {
   createBackup,
   restoreBackup,
   verifyBackup,
+  acquireLifecycleLock,
 } from '../src';
 import type { DatabaseConnection } from '../src';
 
@@ -419,23 +420,54 @@ describe('manifest validation (untrusted input)', () => {
     }
   });
 
-  it('rejects restoring over an actively used database', async () => {
+  it('rejects restoring while the application holds its lifecycle lock (even when idle)', async () => {
     const dirs = await makeBackup();
     try {
-      mkdirSync(dirs.restoreDir, { recursive: true });
-      const active = openDatabase(join(dirs.restoreDir, 'alter-ego.sqlite'));
-      runMigrations(active, allMigrations);
-      active.prepare('BEGIN EXCLUSIVE').run();
+      mkdirSync(dirs.restoreDir, { recursive: true, mode: 0o700 });
+      // The lifecycle lock is a held advisory lock, not a transient SQLite
+      // transaction: the holder is "alive but idle" here and restore must still
+      // refuse to overwrite its state.
+      const lock = acquireLifecycleLock(dirs.restoreDir);
       try {
         expect(() =>
           restoreBackup({ backupDir: dirs.outputDir, dataDir: dirs.restoreDir }),
         ).toThrow(/active database/);
       } finally {
-        active.prepare('ROLLBACK').run();
-        active.close();
+        lock.release();
       }
     } finally {
       rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+
+  it('restores after the lifecycle lock is released, leaving no stale lock behind to block', async () => {
+    const dirs = await makeBackup();
+    try {
+      mkdirSync(dirs.restoreDir, { recursive: true, mode: 0o700 });
+      const lock = acquireLifecycleLock(dirs.restoreDir);
+      lock.release();
+      // The lock file may still exist on disk after release (it is never
+      // unlinked), but the advisory lock was dropped, so restore proceeds.
+      expect(() =>
+        restoreBackup({ backupDir: dirs.outputDir, dataDir: dirs.restoreDir }),
+      ).not.toThrow();
+      expect(existsSync(join(dirs.restoreDir, 'alter-ego.sqlite'))).toBe(true);
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a second lifecycle lock holder for the same data directory', () => {
+    const base = mkdtempSync(join(tmpdir(), 'alter-ego-lock-'));
+    try {
+      const lock = acquireLifecycleLock(base);
+      try {
+        expect(() => acquireLifecycleLock(base)).toThrow(/already holds the lifecycle lock/);
+      } finally {
+        lock.release();
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true });
     }
   });
 });

@@ -3,8 +3,22 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import {
+  acquireLifecycleLock,
+  ensureDataDirPermissions,
+  resolveDataDir,
+  type LifecycleLock,
+} from '@alter-ego/storage';
 import { AppModule } from './app.module';
 import { BootstrapSecretService } from './auth/bootstrap-secret';
+
+/**
+ * Held for the entire API process lifetime so a concurrent restore can never
+ * overwrite the database while this process is alive but idle. Released on
+ * clean shutdown; the OS releases the underlying advisory lock automatically
+ * if the process is killed.
+ */
+let lifecycleLock: LifecycleLock | undefined;
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 
@@ -23,8 +37,28 @@ function resolveHost(raw: string | undefined): string {
   return host;
 }
 
+function releaseLifecycleLock(): void {
+  if (lifecycleLock) {
+    lifecycleLock.release();
+    lifecycleLock = undefined;
+  }
+}
+
 async function bootstrap(): Promise<void> {
+  // Acquire the lifecycle lock before the application starts listening so the
+  // lock is held for the whole process lifetime (including while idle), and a
+  // restore can never slip past an alive-but-idle API.
+  const dataDir = resolveDataDir();
+  ensureDataDirPermissions(dataDir);
+  lifecycleLock = acquireLifecycleLock(dataDir);
+  // Release the lock on any normal process exit (clean signal-driven shutdown
+  // or natural drain). On SIGKILL the OS releases the advisory lock itself.
+  process.once('exit', releaseLifecycleLock);
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false });
+  // Route SIGTERM/SIGINT to Nest's graceful shutdown so the lock is released
+  // on a clean stop (launch.sh sends these signals to stop the supervised app).
+  app.enableShutdownHooks();
   app.setGlobalPrefix('api');
   app.disable('x-powered-by');
 
