@@ -10,9 +10,18 @@ import { ApprovalsView } from './components/ApprovalsView';
 import { ActivityView } from './components/ActivityView';
 import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
+import { IntegrationsView } from './components/IntegrationsView';
 
 type SectionId =
-  'chat' | 'memory' | 'documents' | 'cases' | 'approvals' | 'grants' | 'activity' | 'settings';
+  | 'chat'
+  | 'memory'
+  | 'documents'
+  | 'cases'
+  | 'approvals'
+  | 'grants'
+  | 'activity'
+  | 'mail'
+  | 'settings';
 
 interface Section {
   id: SectionId;
@@ -56,6 +65,11 @@ const SECTIONS: readonly Section[] = [
     id: 'activity',
     label: 'Activity',
     description: 'A timeline of runs, actions, disclosures, and usage accounting.',
+  },
+  {
+    id: 'mail',
+    label: 'Mail & Jobs',
+    description: 'Gmail connector and LinkedIn-assisted job sources with owner handoff.',
   },
   {
     id: 'settings',
@@ -182,13 +196,15 @@ export function App() {
           {active === 'grants' && <GrantsView />}
           {active === 'approvals' && <ApprovalsView />}
           {active === 'activity' && <ActivityView />}
+          {active === 'mail' && <IntegrationsView />}
           {active !== 'chat' &&
             active !== 'memory' &&
             active !== 'documents' &&
             active !== 'cases' &&
             active !== 'grants' &&
             active !== 'approvals' &&
-            active !== 'activity' && (
+            active !== 'activity' &&
+            active !== 'mail' && (
               <p className="muted">
                 This view is part of the V1 plan and is not yet implemented in this stage.
               </p>

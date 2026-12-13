@@ -1,0 +1,361 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { DatabaseConnection } from '@alter-ego/storage';
+import {
+  ActionRepository,
+  DraftRepository,
+  GrantRepository,
+  MailConnectionRepository,
+  MailDispatchRepository,
+} from '@alter-ego/storage';
+import { AppModule } from '../src/app.module';
+import type { AuthorizationContext } from '../src/authorization/authorization-context';
+import { AuthorityService } from '../src/authority/authority.service';
+import { DomainsService } from '../src/domains/domains.service';
+import { MailService, MAIL_TOKEN_CLIENT, MAIL_API_CLIENT } from '../src/integrations/mail.service';
+import { JobSourceService } from '../src/integrations/jobs.service';
+import type { GmailApiClient, GmailMessage } from '../src/integrations/gmail-api';
+import { MailSendUnknownError } from '../src/integrations/gmail-api';
+import type { TokenClient } from '../src/integrations/gmail-oauth';
+import { DATABASE } from '../src/storage/storage.module';
+
+const OWNER_CTX: AuthorizationContext = {
+  principal: 'owner',
+  purpose: 'test',
+  grantee: { kind: 'owner', id: 'owner' },
+};
+
+const FULL_SCOPE =
+  'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send';
+const READ_ONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+
+class FakeTokenClient implements TokenClient {
+  exchangeScope = FULL_SCOPE;
+
+  exchangeCode() {
+    return Promise.resolve({
+      accessToken: 'ya29.fake-access-token',
+      refreshToken: '1//fake-refresh-token',
+      expiresInSeconds: 3600,
+      scope: this.exchangeScope,
+    });
+  }
+
+  refresh() {
+    return Promise.resolve({
+      accessToken: 'ya29.fake-access-token',
+      refreshToken: null,
+      expiresInSeconds: 3600,
+      scope: FULL_SCOPE,
+    });
+  }
+}
+
+class FakeGmailApiClient implements GmailApiClient {
+  sendError: Error | null = null;
+  sentLookup: { id: string } | null = null;
+
+  listMessages(): Promise<Array<{ id: string; threadId: string }>> {
+    return Promise.resolve([{ id: 'msg-1', threadId: 'thread-1' }]);
+  }
+
+  getMessage(id: string): Promise<GmailMessage> {
+    return Promise.resolve({
+      id,
+      threadId: 'thread-1',
+      rfc822MessageId: `<${id}@mail.example>`,
+      subject: 'Interview',
+      from: 'recruiter@example.test',
+      to: null,
+      date: '2026-12-13T00:00:00Z',
+      body: '<p>Hello <b>there</b>&nbsp;candidate.</p>',
+    });
+  }
+
+  getProfile(): Promise<{ email: string }> {
+    return Promise.resolve({ email: 'owner@example.test' });
+  }
+
+  send(): Promise<{ id: string; threadId: string }> {
+    if (this.sendError) {
+      return Promise.reject(this.sendError);
+    }
+    return Promise.resolve({ id: 'sent-id', threadId: 'sent-thread' });
+  }
+
+  searchSent(): Promise<{ id: string } | null> {
+    return Promise.resolve(this.sentLookup);
+  }
+}
+
+let app: INestApplication;
+let dir: string;
+let db: DatabaseConnection;
+let tokenClient: FakeTokenClient;
+let apiClient: FakeGmailApiClient;
+let mail: MailService;
+let domains: DomainsService;
+let authority: AuthorityService;
+let jobs: JobSourceService;
+let connections: MailConnectionRepository;
+let actions: ActionRepository;
+let drafts: DraftRepository;
+let grants: GrantRepository;
+let dispatches: MailDispatchRepository;
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'alter-ego-integrations-'));
+  process.env.ALTER_EGO_DATA_DIR = dir;
+  tokenClient = new FakeTokenClient();
+  apiClient = new FakeGmailApiClient();
+
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(MAIL_TOKEN_CLIENT)
+    .useValue(tokenClient)
+    .overrideProvider(MAIL_API_CLIENT)
+    .useValue(apiClient)
+    .compile();
+
+  app = moduleRef.createNestApplication();
+  app.setGlobalPrefix('api');
+  await app.init();
+
+  db = app.get(DATABASE);
+  mail = app.get(MailService);
+  domains = app.get(DomainsService);
+  authority = app.get(AuthorityService);
+  jobs = app.get(JobSourceService);
+  connections = app.get(MailConnectionRepository);
+  actions = app.get(ActionRepository);
+  drafts = app.get(DraftRepository);
+  grants = app.get(GrantRepository);
+  dispatches = app.get(MailDispatchRepository);
+});
+
+afterAll(async () => {
+  await app.close();
+  rmSync(dir, { recursive: true, force: true });
+  delete process.env.ALTER_EGO_DATA_DIR;
+});
+
+/** Configures + authorizes a connected Gmail connection (happy path). */
+async function connect(): Promise<void> {
+  const view = mail.configure(OWNER_CTX, 'synthetic-client-id');
+  const authUrl = view.authorizationUrl;
+  if (!authUrl) {
+    throw new Error('missing authorization url');
+  }
+  const state = new URL(authUrl).searchParams.get('state');
+  if (!state) {
+    throw new Error('missing oauth state');
+  }
+  await mail.complete(OWNER_CTX, 'synthetic-auth-code', state);
+}
+
+/** Connects, imports, drafts, submits, and approves a reply. */
+async function prepareApprovedReply(): Promise<{ actionId: string; draftId: string }> {
+  await connect();
+  await mail.importMessage(OWNER_CTX, {
+    gmailMessageId: 'msg-1',
+    gmailThreadId: 'thread-1',
+    source: 'message',
+  });
+  const imported = mail.listImports(OWNER_CTX).at(-1);
+  if (!imported) {
+    throw new Error('import missing');
+  }
+  const draft = mail.draftReply(OWNER_CTX, imported.id, 'Thanks for reaching out.');
+  const submitted = domains.submitDraftForApproval(OWNER_CTX, draft.id);
+  const approvalId = submitted.approvalId;
+  const actionId = submitted.actionId;
+  if (!approvalId || !actionId) {
+    throw new Error('submission missing approval/action');
+  }
+  domains.decideApproval(OWNER_CTX, approvalId, 'approved', null);
+  return { actionId, draftId: draft.id };
+}
+
+describe('Gmail OAuth scope denial', () => {
+  it('rejects a connection when the consent omits the send scope', async () => {
+    tokenClient.exchangeScope = READ_ONLY_SCOPE;
+    const view = mail.configure(OWNER_CTX, 'synthetic-client-id');
+    const authUrl = view.authorizationUrl;
+    if (!authUrl) {
+      throw new Error('missing authorization url');
+    }
+    const state = new URL(authUrl).searchParams.get('state');
+    if (!state) {
+      throw new Error('missing oauth state');
+    }
+    await expect(mail.complete(OWNER_CTX, 'synthetic-auth-code', state)).rejects.toThrow(
+      expect.objectContaining({ code: 'PERMISSION_DENIED' }),
+    );
+    const latest = connections.list().at(-1);
+    expect(latest?.status).toBe('error');
+    // The authorization URL shown to the owner advertises the requested scopes.
+    expect(authUrl).toContain(encodeURIComponent('https://www.googleapis.com/auth/gmail.send'));
+    tokenClient.exchangeScope = FULL_SCOPE;
+  });
+});
+
+describe('Gmail connection lifecycle', () => {
+  it('reports connected, then revoked truthfully', async () => {
+    await connect();
+    const connected = mail.status(OWNER_CTX);
+    expect(connected.connected).toBe(true);
+    expect(connected.email).toBe('owner@example.test');
+    expect(connected.scopes).toHaveLength(2);
+
+    const revoked = mail.revoke(OWNER_CTX);
+    expect(revoked.status).toBe('revoked');
+    const latest = connections.list().at(-1);
+    expect(latest?.refreshTokenRef).toBeNull();
+    expect(mail.status(OWNER_CTX).connected).toBe(false);
+  });
+});
+
+describe('Gmail dispatch authority', () => {
+  it('blocks dispatch when the act grant is revoked', async () => {
+    const { actionId } = await prepareApprovedReply();
+    mail.authorizeSend(OWNER_CTX, actionId);
+    const actGrant = grants
+      .list()
+      .find((g) => g.perm === 'act' && g.granteeId !== 'owner' && g.revokedAt === null);
+    if (!actGrant) {
+      throw new Error('act grant missing');
+    }
+    grants.revoke(actGrant.id, 'revoked for test');
+    await expect(mail.dispatch(OWNER_CTX, actionId)).rejects.toThrow(
+      expect.objectContaining({ code: 'STALE_GRANT' }),
+    );
+  });
+
+  it('blocks dispatch when the approval is revoked (stale approval)', async () => {
+    const { actionId, draftId } = await prepareApprovedReply();
+    mail.authorizeSend(OWNER_CTX, actionId);
+    const approvalId = drafts.getById(draftId)?.approvalId;
+    if (!approvalId) {
+      throw new Error('approval missing');
+    }
+    authority.revokeApproval(OWNER_CTX, approvalId, 'stale approval');
+    await expect(mail.dispatch(OWNER_CTX, actionId)).rejects.toThrow(
+      expect.objectContaining({ code: 'STALE_GRANT' }),
+    );
+  });
+
+  it('blocks dispatch when the recipient changes after approval (payload mismatch)', async () => {
+    const { actionId, draftId } = await prepareApprovedReply();
+    mail.authorizeSend(OWNER_CTX, actionId);
+    db.prepare('UPDATE draft SET recipient = ? WHERE id = ?').run('tampered@example.test', draftId);
+    await expect(mail.dispatch(OWNER_CTX, actionId)).rejects.toThrow(
+      expect.objectContaining({ code: 'APPROVAL_MISMATCH' }),
+    );
+  });
+});
+
+describe('Gmail send, unknown outcome, and reconciliation', () => {
+  it('sends successfully after approval and records a sent dispatch', async () => {
+    const { actionId } = await prepareApprovedReply();
+    mail.authorizeSend(OWNER_CTX, actionId);
+
+    const result = await mail.dispatch(OWNER_CTX, actionId);
+    expect(result.outcome).toBe('confirmed_success');
+    expect(actions.getById(actionId)?.state).toBe('ConfirmedSuccess');
+    expect(result.dispatch?.status).toBe('sent');
+    expect(result.dispatch?.sentMessageId).toBe('sent-id');
+    expect(result.dispatch?.rfc822MessageId).toContain('@alter-ego.local');
+  });
+
+  it('marks an unknown outcome on timeout and reconciles failure when Sent has no match', async () => {
+    apiClient.sendError = new MailSendUnknownError('network timeout');
+    const { actionId } = await prepareApprovedReply();
+    mail.authorizeSend(OWNER_CTX, actionId);
+
+    const result = await mail.dispatch(OWNER_CTX, actionId);
+    expect(result.outcome).toBe('outcome_unknown');
+    expect(actions.getById(actionId)?.state).toBe('OutcomeUnknown');
+    expect(result.dispatch?.status).toBe('unknown');
+
+    apiClient.sentLookup = null;
+    const reconciled = await mail.reconcile(OWNER_CTX, actionId);
+    expect(reconciled.outcome).toBe('confirmed_failure');
+    expect(actions.getById(actionId)?.state).toBe('ConfirmedFailure');
+    apiClient.sendError = null;
+  });
+
+  it('reconciles an unknown outcome to success when Sent contains the rfc822msgid', async () => {
+    apiClient.sendError = new MailSendUnknownError('network timeout');
+    const { actionId } = await prepareApprovedReply();
+    mail.authorizeSend(OWNER_CTX, actionId);
+
+    await mail.dispatch(OWNER_CTX, actionId);
+    expect(actions.getById(actionId)?.state).toBe('OutcomeUnknown');
+
+    apiClient.sentLookup = { id: 'found-sent-id' };
+    const reconciled = await mail.reconcile(OWNER_CTX, actionId);
+    expect(reconciled.outcome).toBe('confirmed_success');
+    expect(actions.getById(actionId)?.state).toBe('ConfirmedSuccess');
+    apiClient.sendError = null;
+  });
+
+  it('never dispatches the same action twice', async () => {
+    const { actionId } = await prepareApprovedReply();
+    mail.authorizeSend(OWNER_CTX, actionId);
+
+    await mail.dispatch(OWNER_CTX, actionId);
+    expect(actions.getById(actionId)?.state).toBe('ConfirmedSuccess');
+
+    await expect(mail.dispatch(OWNER_CTX, actionId)).rejects.toThrow();
+    const rows = dispatches.list().filter((d) => d.actionId === actionId);
+    expect(rows).toHaveLength(1);
+  });
+});
+
+describe('LinkedIn-assisted job source', () => {
+  it('records attempted vs confirmed truthfully for a user-pasted link', () => {
+    const source = jobs.create(OWNER_CTX, {
+      kind: 'linkedin_link',
+      ref: 'https://www.linkedin.com/jobs/view/123',
+      title: 'Backend Engineer',
+      role: 'backend engineer',
+    });
+    expect(source.status).toBe('pending_review');
+
+    const prepared = jobs.prepare(OWNER_CTX, source.id);
+    expect(prepared.status).toBe('prepared');
+    expect(prepared.caseId).not.toBeNull();
+    expect(prepared.attemptedAt).not.toBeNull();
+    expect(prepared.confirmedAt).toBeNull();
+
+    const handedOff = jobs.handOff(OWNER_CTX, source.id);
+    expect(handedOff.status).toBe('handed_off');
+    expect(handedOff.attemptedAt).not.toBeNull();
+    expect(handedOff.confirmedAt).toBeNull();
+
+    const confirmed = jobs.confirm(OWNER_CTX, source.id);
+    expect(confirmed.status).toBe('confirmed');
+    expect(confirmed.confirmedAt).not.toBeNull();
+  });
+
+  it('accepts a LinkedIn job alert and rejects non-LinkedIn links', () => {
+    const alert = jobs.create(OWNER_CTX, {
+      kind: 'linkedin_alert',
+      ref: 'imported-mail-id',
+      role: 'frontend engineer',
+    });
+    expect(alert.status).toBe('pending_review');
+    expect(jobs.list(OWNER_CTX).some((s) => s.id === alert.id)).toBe(true);
+
+    expect(() =>
+      jobs.create(OWNER_CTX, {
+        kind: 'linkedin_link',
+        ref: 'https://evil.example/jobs/1',
+        role: 'engineer',
+      }),
+    ).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+  });
+});

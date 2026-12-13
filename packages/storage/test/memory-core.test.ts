@@ -65,7 +65,7 @@ describe('memory-core schema', () => {
     const applied = db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as {
       n: number;
     };
-    expect(applied.n).toBe(5);
+    expect(applied.n).toBe(6);
   });
 
   it('creates exactly one owner identity', () => {

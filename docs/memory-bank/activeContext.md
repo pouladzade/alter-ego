@@ -54,6 +54,14 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
    reconciliation on synthetic fixtures before enabling dispatch. Add a local
    embedder only after the model size, quality, and packaging gate is measured.
 
+The Gmail connector + LinkedIn-assisted job source are implemented on
+`feat/v1-gmail` (see [17-gmail-linkedin.md](../17-gmail-linkedin.md)): a
+configuration-gated OAuth desktop flow, encrypted refresh tokens, owner-selected
+imports, exact-payload dispatch with `rfc822msgid` reconciliation, and a
+LinkedIn link/alert handoff. This is synthetic-only; the connector remains
+configured-but-disconnected until the owner supplies a client id and completes
+OAuth.
+
 V1 is **not complete**. There is no live provider, browser, or mail dispatch
 yet, and no clean-target installation evidence. See
 [`progress.md`](progress.md) for stage and validation-gate status.

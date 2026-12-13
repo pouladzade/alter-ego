@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { appVersion } from '@alter-ego/shared';
 import type { CapabilityStatus, HealthReport } from '@alter-ego/shared';
 import {
@@ -7,6 +7,7 @@ import {
   runMigrations,
   allMigrations,
   resolveDataDir,
+  MailConnectionRepository,
 } from '@alter-ego/storage';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,10 +20,16 @@ function message(err: unknown): string {
 export class HealthService {
   private readonly startedAt = Date.now();
 
+  constructor(
+    @Inject(MailConnectionRepository) private readonly connections: MailConnectionRepository,
+  ) {}
+
   report(): HealthReport {
     const database = this.checkDatabase();
     const fullTextSearch = this.checkFullTextSearch();
     const vectorSearch = this.checkVectorSearch();
+    const gmail = this.checkGmail();
+    const linkedin = this.checkLinkedIn();
 
     return {
       status: database.available ? 'ok' : 'degraded',
@@ -40,11 +47,32 @@ export class HealthService {
         browser: { available: false, reason: 'browser automation not implemented' },
         backup: { available: true },
         retention: { available: true },
+        gmail,
+        linkedin,
       },
       setup: {
         databaseInitialized: database.available,
         migrationsApplied: database.migrationsApplied,
       },
+    };
+  }
+
+  private checkGmail(): CapabilityStatus {
+    const connections = this.connections.list();
+    if (connections.length === 0) {
+      return { available: false, reason: 'Gmail connector not configured (no client id)' };
+    }
+    const connected = connections.some((c) => c.status === 'connected');
+    return connected
+      ? { available: true, reason: 'Gmail connected (readonly + send scopes)' }
+      : { available: false, reason: 'Gmail configured but not connected (authorize to connect)' };
+  }
+
+  private checkLinkedIn(): CapabilityStatus {
+    return {
+      available: true,
+      reason:
+        'LinkedIn-assisted job source (user-pasted links / imported alerts; owner handoff only)',
     };
   }
 

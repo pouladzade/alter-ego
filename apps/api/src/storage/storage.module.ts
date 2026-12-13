@@ -26,6 +26,12 @@ import {
   CaseRepository,
   ConversationRepository,
   DraftRepository,
+  AppMetaRepository,
+  MailConnectionRepository,
+  SecretRepository,
+  MailImportRepository,
+  MailDispatchRepository,
+  JobSourceRepository,
   UnavailableVectorSearchAdapter,
 } from '@alter-ego/storage';
 
@@ -156,6 +162,38 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       inject: [DATABASE],
     },
     {
+      provide: AppMetaRepository,
+      useFactory: (db: DatabaseConnection): AppMetaRepository => new AppMetaRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: MailConnectionRepository,
+      useFactory: (db: DatabaseConnection): MailConnectionRepository =>
+        new MailConnectionRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: SecretRepository,
+      useFactory: (db: DatabaseConnection): SecretRepository => new SecretRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: MailImportRepository,
+      useFactory: (db: DatabaseConnection): MailImportRepository => new MailImportRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: MailDispatchRepository,
+      useFactory: (db: DatabaseConnection): MailDispatchRepository =>
+        new MailDispatchRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: JobSourceRepository,
+      useFactory: (db: DatabaseConnection): JobSourceRepository => new JobSourceRepository(db),
+      inject: [DATABASE],
+    },
+    {
       provide: 'VectorSearchAdapter',
       useValue: new UnavailableVectorSearchAdapter(),
     },
@@ -180,6 +218,12 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     CaseRepository,
     ConversationRepository,
     DraftRepository,
+    AppMetaRepository,
+    MailConnectionRepository,
+    SecretRepository,
+    MailImportRepository,
+    MailDispatchRepository,
+    JobSourceRepository,
     'VectorSearchAdapter',
   ],
 })

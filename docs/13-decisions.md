@@ -66,6 +66,23 @@ in the manifest); unencrypted backups are the default inside the owner-only
 data directory. At-rest database/vault encryption remains a separate proposal
 pending owner review ([16](16-operations.md)).
 
+**Resolved during the Gmail connector (2026-12-13):**
+
+- Gmail and LinkedIn are the owner-selected V1 integration targets.
+- Gmail uses a configuration-gated local OAuth desktop flow with a
+  user-provided client id (no bundled client secret). The requested scopes are
+  the minimal, separate `gmail.readonly` and `gmail.send`; the full
+  `mail.google.com` scope and `gmail.modify` are never requested.
+- Refresh tokens are encrypted at rest with AES-256-GCM behind an owner-only
+  key (0600 `LocalFileKeyProvider`; OS keyring is the production upgrade path).
+- Gmail `send` has no idempotency key, so dispatch records a stable RFC
+  Message-ID before the call and reconciles unknown outcomes by searching Sent
+  via `rfc822msgid`; unknown outcomes are never auto-retried.
+- LinkedIn is a job _source_ only (user-pasted links or imported job-alert
+  email); submission is handed off to the owner. No scraping, login, or
+  automated UI submission is implemented, per the LinkedIn User Agreement and
+  Apply Connect policy ([17](17-gmail-linkedin.md)).
+
 ## Open questions and gates
 
 1. Which provider subscription route supports the required capabilities
