@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "noEmit": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "types": ["node"],
+    "paths": {
+      "@alter-ego/shared": ["../../packages/shared/src/index.ts"],
+      "@alter-ego/storage": ["../../packages/storage/src/index.ts"]
+    }
+  },
+  "include": ["src", "test"]
+}

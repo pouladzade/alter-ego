@@ -28,18 +28,18 @@ presented coherently. Internal worker transcripts are optional diagnostics.
 
 ## Required capabilities
 
-| Capability | Observable behavior |
-| --- | --- |
-| Persistent identity | Correcting a current fact updates future authorized uses |
-| Personal memory | Answers identify sources and distinguish uncertainty |
-| Document intake | Original files remain available; extracted fields are reviewable |
-| Goal management | Goals have scope, constraints, progress, and pause/stop controls |
-| Scoped delegation | Each worker receives only required data and powers |
-| Controlled action | Standing grants or individual approvals authorize external effects |
-| Durable execution | Restarting preserves questions and avoids blind repeat submissions |
-| Communication | Chat, questions, approvals, and activity ship in the first useful release |
-| Local operation | Closing the UI does not stop the running local service |
-| Portability | Installation and backup require no developer tooling |
+| Capability          | Observable behavior                                                       |
+| ------------------- | ------------------------------------------------------------------------- |
+| Persistent identity | Correcting a current fact updates future authorized uses                  |
+| Personal memory     | Answers identify sources and distinguish uncertainty                      |
+| Document intake     | Original files remain available; extracted fields are reviewable          |
+| Goal management     | Goals have scope, constraints, progress, and pause/stop controls          |
+| Scoped delegation   | Each worker receives only required data and powers                        |
+| Controlled action   | Standing grants or individual approvals authorize external effects        |
+| Durable execution   | Restarting preserves questions and avoids blind repeat submissions        |
+| Communication       | Chat, questions, approvals, and activity ship in the first useful release |
+| Local operation     | Closing the UI does not stop the running local service                    |
+| Portability         | Installation and backup require no developer tooling                      |
 
 ## Product boundaries
 

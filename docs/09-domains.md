@@ -48,12 +48,12 @@ draft replies, send only after exact approval, verify the sent folder.
 Each expansion has its own evidence and authority requirements and requires
 owner approval to start ([12](12-roadmap-validation.md)):
 
-| Domain | Core reuse | Notes |
-| --- | --- | --- |
-| Housing | Employment, residence, income statements, vault documents | Budget as goal constraints; payslips as income evidence. |
-| Tax | Income statements, identity documents | High scrutiny; no submission without explicit owner confirmation. |
-| Health | Documents, appointments as events | Highest sensitivity defaults; minimal disclosure by default. |
-| Immigration, legal, finance | Identity, documents, procedures | Follow the same four-check authority model. |
+| Domain                      | Core reuse                                                | Notes                                                             |
+| --------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------- |
+| Housing                     | Employment, residence, income statements, vault documents | Budget as goal constraints; payslips as income evidence.          |
+| Tax                         | Income statements, identity documents                     | High scrutiny; no submission without explicit owner confirmation. |
+| Health                      | Documents, appointments as events                         | Highest sensitivity defaults; minimal disclosure by default.      |
+| Immigration, legal, finance | Identity, documents, procedures                           | Follow the same four-check authority model.                       |
 
 ## Owner control
 

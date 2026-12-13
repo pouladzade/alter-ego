@@ -16,12 +16,12 @@ not an implemented product feature.
 
 ## Data locations
 
-| Location | Content | Notes |
-| --- | --- | --- |
-| State directory | SQLite database, application state | Outside the repository; restrictive permissions |
-| Vault directory | Original files ([05](05-documents-retrieval.md)) | Never in source control |
-| Browser profile directory | Per-account browser storage | Never shared across accounts |
-| Log directory | Rotated logs | Redaction policy applied |
+| Location                  | Content                                          | Notes                                           |
+| ------------------------- | ------------------------------------------------ | ----------------------------------------------- |
+| State directory           | SQLite database, application state               | Outside the repository; restrictive permissions |
+| Vault directory           | Original files ([05](05-documents-retrieval.md)) | Never in source control                         |
+| Browser profile directory | Per-account browser storage                      | Never shared across accounts                    |
+| Log directory             | Rotated logs                                     | Redaction policy applied                        |
 
 ## Backup and restore
 

@@ -40,14 +40,14 @@ access, model processing permission, and recipient approval are separate.
 
 ## Memory categories
 
-| Category | Examples | Update behavior |
-| --- | --- | --- |
-| Identity and relationships | Names, employment, residence, contacts | Versioned authoritative records |
-| Goals and preferences | Work location, housing budget, writing style | Scoped, conditional, revisable |
-| Evidence | Messages, PDFs, source passages, owner statements | Sources preserved with provenance |
-| Episodes | Applications, replies, decisions, meetings | Recorded events linked to cases |
-| Procedures | Form knowledge, task methods, site observations | Versioned and evaluated for staleness |
-| Working context | Temporary plan, current conversation, pending question | Scoped to run/thread; expirable |
+| Category                   | Examples                                               | Update behavior                       |
+| -------------------------- | ------------------------------------------------------ | ------------------------------------- |
+| Identity and relationships | Names, employment, residence, contacts                 | Versioned authoritative records       |
+| Goals and preferences      | Work location, housing budget, writing style           | Scoped, conditional, revisable        |
+| Evidence                   | Messages, PDFs, source passages, owner statements      | Sources preserved with provenance     |
+| Episodes                   | Applications, replies, decisions, meetings             | Recorded events linked to cases       |
+| Procedures                 | Form knowledge, task methods, site observations        | Versioned and evaluated for staleness |
+| Working context            | Temporary plan, current conversation, pending question | Scoped to run/thread; expirable       |
 
 Do not make everything an untyped subject/predicate/value triple. Income needs
 amount, currency, gross/net basis, period, employment, and source. Salary

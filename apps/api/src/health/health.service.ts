@@ -1,0 +1,93 @@
+import { Injectable } from '@nestjs/common';
+import { appVersion } from '@alter-ego/shared';
+import type { CapabilityStatus, HealthReport } from '@alter-ego/shared';
+import {
+  openDatabase,
+  enableVectorExtension,
+  runMigrations,
+  allMigrations,
+  resolveDataDir,
+} from '@alter-ego/storage';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+function message(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+@Injectable()
+export class HealthService {
+  private readonly startedAt = Date.now();
+
+  report(): HealthReport {
+    const database = this.checkDatabase();
+    const fullTextSearch = this.checkFullTextSearch();
+    const vectorSearch = this.checkVectorSearch();
+
+    return {
+      status: database.available ? 'ok' : 'degraded',
+      version: appVersion,
+      uptimeSeconds: Math.floor((Date.now() - this.startedAt) / 1000),
+      capabilities: {
+        database: { available: database.available, reason: database.reason },
+        fullTextSearch,
+        vectorSearch,
+        provider: { available: false, reason: 'provider adapter not implemented' },
+        browser: { available: false, reason: 'browser automation not implemented' },
+      },
+      setup: {
+        databaseInitialized: database.available,
+        migrationsApplied: database.migrationsApplied,
+      },
+    };
+  }
+
+  private checkDatabase(): {
+    available: boolean;
+    reason?: string;
+    migrationsApplied: number;
+  } {
+    try {
+      const dir = resolveDataDir();
+      mkdirSync(dir, { recursive: true });
+      const db = openDatabase(join(dir, 'alter-ego.sqlite'));
+      try {
+        const migrationsApplied = runMigrations(db, allMigrations);
+        return { available: true, migrationsApplied };
+      } finally {
+        db.close();
+      }
+    } catch (err) {
+      return { available: false, reason: message(err), migrationsApplied: 0 };
+    }
+  }
+
+  private checkFullTextSearch(): CapabilityStatus {
+    try {
+      const db = openDatabase(':memory:');
+      try {
+        db.exec('CREATE VIRTUAL TABLE probe USING fts5(body)');
+        return { available: true };
+      } finally {
+        db.close();
+      }
+    } catch (err) {
+      return { available: false, reason: message(err) };
+    }
+  }
+
+  private checkVectorSearch(): CapabilityStatus {
+    try {
+      const db = openDatabase(':memory:');
+      try {
+        enableVectorExtension(db);
+        db.exec('CREATE VIRTUAL TABLE probe USING vec0(embedding float[4])');
+        return { available: true };
+      } finally {
+        db.close();
+      }
+    } catch (err) {
+      return { available: false, reason: message(err) };
+    }
+  }
+}

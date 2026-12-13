@@ -71,12 +71,12 @@ verified.
 
 ## Retrieval operations
 
-| Operation | Purpose | Authority |
-| --- | --- | --- |
-| Exact lookup | Current accepted values for typed fields (income, notice period, address). | read grant on the subject |
-| Text search | Keyword queries over passages with source snippets. | read grants on matching documents |
-| Vector search | Semantic neighbors for a query or passage. | same read grants as text search |
-| Graph traversal | Bounded recursive joins over relationships and claims. | read grants per traversed subject |
+| Operation       | Purpose                                                                    | Authority                         |
+| --------------- | -------------------------------------------------------------------------- | --------------------------------- |
+| Exact lookup    | Current accepted values for typed fields (income, notice period, address). | read grant on the subject         |
+| Text search     | Keyword queries over passages with source snippets.                        | read grants on matching documents |
+| Vector search   | Semantic neighbors for a query or passage.                                 | same read grants as text search   |
+| Graph traversal | Bounded recursive joins over relationships and claims.                     | read grants per traversed subject |
 
 All operations pass through the same authorization layer; a result never
 reaches a model without a fresh read/process evaluation

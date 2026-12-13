@@ -1,11 +1,10 @@
 # Engineering
 
-Specification established 2026-12-12; reviewed 2026-12-13. Conventions for the
-future implementation; nothing here is implemented yet. Exact dependency
-versions are chosen and pinned during foundations — this document fabricates no
-version numbers.
+Specification established 2026-12-12; reviewed 2026-12-13. Foundations (Stage 0)
+implemented 2026-12-13; the exact dependency versions below are pinned in
+`package.json` and `pnpm-lock.yaml`.
 
-## Workspace (proposal)
+## Workspace
 
 A pnpm workspace holding one application as a modular monolith
 ([02](02-architecture.md)):
@@ -13,20 +12,20 @@ A pnpm workspace holding one application as a modular monolith
 ```mermaid
 flowchart TD
     Root[pnpm workspace] --> Api[apps/api — NestJS backend]
-    Root --> Ui[apps/ui — React + Vite frontend]
-    Root --> Shared[packages/shared — types and utilities]
-    Root --> Domains[packages/domain-* — reviewed domain modules]
+    Root --> Web[apps/web — React + Vite frontend]
+    Root --> Shared[packages/shared — schemas and types]
+    Root --> Storage[packages/storage — migrations and repositories]
     Root --> Tooling[tools/ — scripts, migrations, docs checks]
-    Ui -->|static build served by| Api
-    Domains --> Api
+    Web -->|static build served by| Api
+    Storage --> Api
 ```
 
 - Backend: NestJS modules per the ownership table in
   [02](02-architecture.md), one application-owned SQLite database.
 - Frontend: React with Vite; the API app serves the static build; no separate
   frontend server in the installed product.
-- Node.js: a supported LTS release, pinned during foundations and managed by
-  the installer ([11](11-installation-operations.md)).
+- Node.js 22 LTS ("Jod") is the supported baseline (`engines.node >=22.12.0`),
+  pinned in `.nvmrc`/`.node-version`.
 
 ## TypeScript strictness
 
@@ -66,11 +65,11 @@ framework requires a default export.
 - Migrations are reviewed, transaction-safe, forward-only, and tested against
   a fixture database; each migration states its rollback story (usually:
   restore backup).
-- **ORM: Prisma is the prior candidate, not a finalized decision.** A
-  compatibility spike must verify how the ORM handles FTS5 external-content
-  tables, the vector extension, and the migration workflow before adoption;
-  alternatives (for example Kysely or Drizzle) are evaluated in the same spike.
-  Do not present the ORM choice as owner-finalized ([13](13-decisions.md)).
+- **Storage layer: raw SQL over better-sqlite3 with a typed repository layer
+  and a migration runner.** No ORM. The foundations spike verified foreign-key
+  enforcement, transaction rollback, FTS5, and an embedded sqlite-vec vector
+  round-trip on a synthetic temporary database
+  ([13](13-decisions.md)).
 
 ## Continuous integration
 
@@ -102,4 +101,3 @@ at each stage.
 4. Migrations reviewed and applied against the fixture database.
 5. Authority-relevant changes ship with a test demonstrating the enforcement
    gate ([06](06-security-authority.md)).
-

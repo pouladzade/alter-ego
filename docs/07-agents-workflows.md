@@ -55,8 +55,8 @@ stateDiagram-v2
 
 - Each action has a unique `idempotency_key` and an exact payload pinned by
   hash. Approval binds the snapshot ([06](06-security-authority.md)).
-- A local idempotency key prevents duplicate *local* dispatch of the same
-  action, but it cannot guarantee exactly-once *external* effects where the
+- A local idempotency key prevents duplicate _local_ dispatch of the same
+  action, but it cannot guarantee exactly-once _external_ effects where the
   recipient has no idempotency support of its own. The dispatch transition is
   therefore a transactional compare-and-swap: `Queued → Dispatching` succeeds
   only if the action is still `Queued`, so two workers cannot both claim the
@@ -107,11 +107,11 @@ cross-machine scheduling is in scope initially.
 
 ## Failure semantics
 
-| Failure class | Handling |
-| --- | --- |
-| Transient | Bounded retry with backoff for side-effect-free work. |
-| Permanent | Step fails, error surfaces to the owner with context. |
-| Unknown | Reconciliation before any retry (above). |
+| Failure class | Handling                                                           |
+| ------------- | ------------------------------------------------------------------ |
+| Transient     | Bounded retry with backoff for side-effect-free work.              |
+| Permanent     | Step fails, error surfaces to the owner with context.              |
+| Unknown       | Reconciliation before any retry (above).                           |
 | Authorization | Block, audit, surface to the owner; no model-initiated workaround. |
 
 ## Approval flow summary

@@ -17,12 +17,28 @@ Signatures are illustrative TypeScript, not final API definitions.
 ## Error model
 
 ```ts
-interface AppError { code: ErrorCode; message: string; correlationId: string; details?: unknown }
+interface AppError {
+  code: ErrorCode;
+  message: string;
+  correlationId: string;
+  details?: unknown;
+}
 type ErrorCode =
-  | 'VALIDATION' | 'NOT_FOUND' | 'CONFLICT' | 'PERMISSION_DENIED' | 'STALE_GRANT'
-  | 'APPROVAL_MISMATCH' | 'UNKNOWN_OUTCOME' | 'CANCELLED' | 'PROVIDER_ERROR'
-  | 'PROVIDER_UNAVAILABLE' | 'RATE_LIMITED' | 'AUTH_FAILURE' | 'UNSUPPORTED_CAPABILITY'
-  | 'LEASE_CONFLICT' | 'HANDOVER_REQUIRED';
+  | 'VALIDATION'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'PERMISSION_DENIED'
+  | 'STALE_GRANT'
+  | 'APPROVAL_MISMATCH'
+  | 'UNKNOWN_OUTCOME'
+  | 'CANCELLED'
+  | 'PROVIDER_ERROR'
+  | 'PROVIDER_UNAVAILABLE'
+  | 'RATE_LIMITED'
+  | 'AUTH_FAILURE'
+  | 'UNSUPPORTED_CAPABILITY'
+  | 'LEASE_CONFLICT'
+  | 'HANDOVER_REQUIRED';
 ```
 
 `STALE_GRANT` and `APPROVAL_MISMATCH` are terminal for the attempted effect:
@@ -33,8 +49,14 @@ turns them into a retry.
 
 ```ts
 interface DomainEvent {
-  id: string; type: string; aggregateType: string; aggregateId: string;
-  occurredAt: string; causationId?: string; correlationId?: string; payload: unknown;
+  id: string;
+  type: string;
+  aggregateType: string;
+  aggregateId: string;
+  occurredAt: string;
+  causationId?: string;
+  correlationId?: string;
+  payload: unknown;
 }
 ```
 
@@ -73,10 +95,11 @@ the payload hash against the approved snapshot at dispatch.
 
 **Actions**: `prepareAction(input): actionId` (assigns idempotency key and
 payload hash), `dispatch(actionId)` (transactional CAS claim, then fresh grant
-+ snapshot + `valid_until` + lease-fencing re-checks at the send boundary, then
-outbox enqueue), `markOutcome(actionId, outcome, evidence)`,
-`reconcile(actionId)` (read-only verification; never blind retry)
-([07](07-agents-workflows.md)).
+
+- snapshot + `valid_until` + lease-fencing re-checks at the send boundary, then
+  outbox enqueue), `markOutcome(actionId, outcome, evidence)`,
+  `reconcile(actionId)` (read-only verification; never blind retry)
+  ([07](07-agents-workflows.md)).
 
 **Accounts/Browser**: `acquireAccountLock(accountId, holder)`,
 `releaseAccountLock`, `requestHandover(accountId, runId, kind)`,
@@ -94,9 +117,14 @@ policy ([09](09-domains.md)).
 
 ```ts
 interface ProviderCapabilities {
-  structuredOutput: boolean; streaming: boolean; toolCalls: boolean;
-  questions: boolean; pauseResume: boolean; cancellation: boolean;
-  usageReporting: boolean; authState: boolean;
+  structuredOutput: boolean;
+  streaming: boolean;
+  toolCalls: boolean;
+  questions: boolean;
+  pauseResume: boolean;
+  cancellation: boolean;
+  usageReporting: boolean;
+  authState: boolean;
 }
 interface ProviderAdapter {
   capabilities(): ProviderCapabilities;
@@ -125,7 +153,8 @@ interface ProviderAdapter {
 
 ```ts
 interface ToolDefinition {
-  name: string; schema: unknown; // JSON Schema for parameters
+  name: string;
+  schema: unknown; // JSON Schema for parameters
   requires: ('read' | 'process' | 'disclose' | 'act')[];
   resources: ResourceRef[]; // subjects, documents, accounts involved
 }
@@ -169,4 +198,3 @@ checkpoints that explain where it stopped.
 Contracts version with their modules. Breaking changes require a migration and
 a documentation update in the same change ([13](13-decisions.md)); consumers
 are updated before a contract is removed.
-
