@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { appVersion } from '@alter-ego/shared';
 import type { CapabilityStatus, HealthReport } from '@alter-ego/shared';
 import {
@@ -10,6 +10,7 @@ import {
 } from '@alter-ego/storage';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { ProviderService } from '../provider/provider.service';
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -19,10 +20,13 @@ function message(err: unknown): string {
 export class HealthService {
   private readonly startedAt = Date.now();
 
+  constructor(@Inject(ProviderService) private readonly provider: ProviderService) {}
+
   report(): HealthReport {
     const database = this.checkDatabase();
     const fullTextSearch = this.checkFullTextSearch();
     const vectorSearch = this.checkVectorSearch();
+    const providerStatus = this.provider.getStatus();
 
     return {
       status: database.available ? 'ok' : 'degraded',
@@ -36,7 +40,13 @@ export class HealthService {
           available: false,
           reason: 'no pinned local embedding model adopted (embedder Gate unresolved)',
         },
-        provider: { available: false, reason: 'provider adapter not implemented' },
+        provider: {
+          available: providerStatus.availability === 'available',
+          reason:
+            providerStatus.availability === 'available'
+              ? undefined
+              : (providerStatus.reason ?? 'provider unavailable'),
+        },
         browser: { available: false, reason: 'browser automation not implemented' },
         backup: { available: true },
         retention: { available: true },

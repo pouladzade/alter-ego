@@ -20,6 +20,7 @@ export * from './repositories/goal.repository';
 export * from './repositories/case.repository';
 export * from './repositories/conversation.repository';
 export * from './repositories/draft.repository';
+export * from './repositories/provider.repository';
 export * from './vault/limits';
 export * from './vault/vault-store';
 export * from './extraction/text-extractor';

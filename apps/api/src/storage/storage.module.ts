@@ -26,6 +26,7 @@ import {
   CaseRepository,
   ConversationRepository,
   DraftRepository,
+  ProviderRepository,
   UnavailableVectorSearchAdapter,
 } from '@alter-ego/storage';
 
@@ -156,6 +157,11 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       inject: [DATABASE],
     },
     {
+      provide: ProviderRepository,
+      useFactory: (db: DatabaseConnection): ProviderRepository => new ProviderRepository(db),
+      inject: [DATABASE],
+    },
+    {
       provide: 'VectorSearchAdapter',
       useValue: new UnavailableVectorSearchAdapter(),
     },
@@ -180,6 +186,7 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     CaseRepository,
     ConversationRepository,
     DraftRepository,
+    ProviderRepository,
     'VectorSearchAdapter',
   ],
 })

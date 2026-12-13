@@ -39,18 +39,32 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Immediate work
 
-1. Finish narrow Codex app-server isolation proof. A first synthetic test
-   confirmed ChatGPT subscription authentication and OS sandbox denial, but
-   the profile allowed the entire home directory. A second test must restrict
-   reads to a dedicated context directory and deny `.codex` and private app
-   data before any personal context enters the adapter.
+1. Provider execution (Stage 4A) is implemented on `feat/v1-provider` and was
+   hardened after supervisor review: the Codex app-server adapter now uses a
+   fresh random permission-profile id and an isolated per-run `CODEX_HOME`
+   (no inherited config/MCP/auth) and requires a stable case-scoped
+   `read` + `process` grant before any case data or memory enters the provider
+   context (blocked run + zero case data otherwise, with an owner API/UI grant
+   path). Memory authorization is **claim-granular** (`resourceKind = claim` on
+   the specific claim ID): the owner grants per-claim access and a subject-level
+   grant no longer unlocks sibling claims on the same subject. The adapter fails
+   closed on unexpected config files or symlinks in the isolated home, verifies
+   the effective `config/read` against the measured Codex 0.177.4 shape
+   (`mcp_servers` empty, nested `features.*=false`, `web_search=disabled`,
+   `default_permissions`, `permissions.<profile>.network.enabled=false`, and the
+   expected `permissions.<profile>.filesystem` grants/denies — blocking as
+   unproven on any missing field or unexpected read/write grant), and collapses
+   nested filesystem denies to minimal roots. `grantCaseAccess` prevalidates
+   every selected claim before creating any grant so an invalid claim leaves no
+   partial case-processing grants. The JSON-RPC client rejects initialize errors, never
+   fabricates completion on exit/timeout, and records usage only when the model
+   and both token counts were observed. Automatic memory extraction is not
+   implemented and is reported truthfully. Browser/email dispatch remain
+   disabled.
 2. Publish the operations branch after supervisor review and green CI. The
    installer has now been exercised on a clean linux-x64 target; remaining
    targets are unmeasured.
-3. Implement the provider adapter, context assembly, bounded job/email draft
-   run, and UI status using the proven profile. If isolation cannot be proven,
-   keep the provider unavailable and investigate an OS-level jail.
-4. Implement and verify external browser/email action adapters and
+3. Implement and verify external browser/email action adapters and
    reconciliation on synthetic fixtures before enabling dispatch. Add a local
    embedder only after the model size, quality, and packaging gate is measured.
 
