@@ -11,6 +11,8 @@ interface ApprovalRow {
   valid_until: string | null;
   decided_at: string | null;
   decided_reason: string | null;
+  revoked_at: string | null;
+  revoked_reason: string | null;
   created_at: string;
 }
 
@@ -48,6 +50,8 @@ function toApproval(row: ApprovalRow, snapshot: ApprovalSnapshot): Approval {
     validUntil: row.valid_until,
     decidedAt: row.decided_at,
     decidedReason: row.decided_reason,
+    revokedAt: row.revoked_at,
+    revokedReason: row.revoked_reason,
     createdAt: row.created_at,
     snapshot,
   };
@@ -149,5 +153,22 @@ export class ApprovalRepository {
       .prepare('UPDATE approval SET decision = ?, decided_at = ?, decided_reason = ? WHERE id = ?')
       .run(decision, new Date().toISOString(), reason, id);
     return this.getById(id);
+  }
+
+  /** Revokes an approval, making it ineffective at the dispatch boundary. */
+  revoke(id: string, reason: string): Approval | null {
+    const existing = this.getById(id);
+    if (!existing || existing.revokedAt !== null) {
+      return null;
+    }
+    this.db
+      .prepare('UPDATE approval SET revoked_at = ?, revoked_reason = ? WHERE id = ?')
+      .run(new Date().toISOString(), reason, id);
+    return this.getById(id);
+  }
+
+  /** True when the approval has expired past its validity window. */
+  isExpired(approval: Approval, now = new Date().toISOString()): boolean {
+    return approval.validUntil !== null && approval.validUntil <= now;
   }
 }

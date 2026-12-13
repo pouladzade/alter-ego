@@ -28,6 +28,10 @@ export function decideApproval(id: string, decision: 'approved' | 'rejected'): P
   return postJson<Approval>(`/api/authority/approvals/${id}/decide`, { decision });
 }
 
+export function revokeApproval(id: string, reason: string): Promise<Approval> {
+  return postJson<Approval>(`/api/authority/approvals/${id}/revoke`, { reason });
+}
+
 export function listActions(): Promise<Action[]> {
   return getJson<Action[]>('/api/authority/actions');
 }

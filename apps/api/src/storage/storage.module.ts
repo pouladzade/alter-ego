@@ -22,6 +22,10 @@ import {
   AuditRepository,
   ActionRepository,
   WorkflowRepository,
+  GoalRepository,
+  CaseRepository,
+  ConversationRepository,
+  DraftRepository,
   UnavailableVectorSearchAdapter,
 } from '@alter-ego/storage';
 
@@ -131,6 +135,27 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       inject: [DATABASE],
     },
     {
+      provide: GoalRepository,
+      useFactory: (db: DatabaseConnection): GoalRepository => new GoalRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: CaseRepository,
+      useFactory: (db: DatabaseConnection): CaseRepository => new CaseRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: ConversationRepository,
+      useFactory: (db: DatabaseConnection): ConversationRepository =>
+        new ConversationRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: DraftRepository,
+      useFactory: (db: DatabaseConnection): DraftRepository => new DraftRepository(db),
+      inject: [DATABASE],
+    },
+    {
       provide: 'VectorSearchAdapter',
       useValue: new UnavailableVectorSearchAdapter(),
     },
@@ -151,6 +176,10 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     AuditRepository,
     ActionRepository,
     WorkflowRepository,
+    GoalRepository,
+    CaseRepository,
+    ConversationRepository,
+    DraftRepository,
     'VectorSearchAdapter',
   ],
 })

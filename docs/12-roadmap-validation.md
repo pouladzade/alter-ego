@@ -46,6 +46,26 @@ revocation, expiry, payload mismatch, invalid transitions, audit, and draft
 invalidation on claim supersession. The isolation gates for external
 dispatch/browser remain Stage 4 work.
 
+Stage 3 progress (2026-12-13, branch `feat/v1-conversations-domains`): the
+durable local workflow and usable UI are implemented. Goals and typed domain
+cases (jobs/email) carry a pinned schema version, an explicit state machine,
+and an append-only event log; job/email drafts are manually composed in the UI,
+versioned per revision, and held for exact-payload approval via the Stage 2
+action/approval snapshot. Draft revisions supersede the prior revision and
+revoke the prior approval; superseding a claim flags dependent drafts stale.
+Approvals support expiry (`valid_until`) and revocation. Workflow runs record
+steps, checkpoints (input/plan/question/progress), and expiring leases with
+fencing tokens; resume restores from the latest checkpoint and completed steps
+are idempotent, so an interrupted external effect is never blindly replayed.
+Unknown dispatch outcomes block retry until read-only reconciliation. Owner
+chat messages persist in SQLite; replies come only from explicitly named local
+commands (`/help`, `/status`) or a truthful provider-unavailable system
+message — no fabricated agent replies. The activity timeline renders actual
+audit decisions and case events, not dummy metrics. Browser and mail dispatch
+remain disabled and reported unavailable. Tests cover persistence/restart,
+draft-revision invalidation, goal pause/stop, case transitions, checkpoint
+resume, unknown-outcome retry blocking, API auth, and UI integration.
+
 ## Validation gates (evidence before dependent work)
 
 | Gate                               | Evidence required                                                                                                                                                | Blocks                              |

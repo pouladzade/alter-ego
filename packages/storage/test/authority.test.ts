@@ -90,6 +90,7 @@ describe('authority schema and repositories', () => {
       target: 'portal.example',
       version: '1',
       caseId: null,
+      draftId: null,
     });
     expect(action.state).toBe('Draft');
     // Invalid transition is rejected.

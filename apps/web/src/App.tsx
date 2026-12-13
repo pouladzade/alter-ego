@@ -8,6 +8,8 @@ import { DocumentsView } from './components/DocumentsView';
 import { GrantsView } from './components/GrantsView';
 import { ApprovalsView } from './components/ApprovalsView';
 import { ActivityView } from './components/ActivityView';
+import { ChatView } from './components/ChatView';
+import { CasesView } from './components/CasesView';
 
 type SectionId =
   'chat' | 'memory' | 'documents' | 'cases' | 'approvals' | 'grants' | 'activity' | 'settings';
@@ -173,13 +175,17 @@ export function App() {
           <h2>{activeSection ? activeSection.label : 'Chat'}</h2>
           <p>{activeSection ? activeSection.description : ''}</p>
 
+          {active === 'chat' && <ChatView />}
           {active === 'memory' && <MemoryView />}
           {active === 'documents' && <DocumentsView />}
+          {active === 'cases' && <CasesView />}
           {active === 'grants' && <GrantsView />}
           {active === 'approvals' && <ApprovalsView />}
           {active === 'activity' && <ActivityView />}
-          {active !== 'memory' &&
+          {active !== 'chat' &&
+            active !== 'memory' &&
             active !== 'documents' &&
+            active !== 'cases' &&
             active !== 'grants' &&
             active !== 'approvals' &&
             active !== 'activity' && (

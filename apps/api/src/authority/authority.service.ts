@@ -212,6 +212,7 @@ export class AuthorityService {
       target: input.target,
       version: input.version,
       caseId: null,
+      draftId: null,
     });
     this.audit.record({
       actor: 'owner',
@@ -231,6 +232,198 @@ export class AuthorityService {
       throw notFound('action', actionId);
     }
     this.actions.addDependency({ actionId, claimId, passageId: null });
+  }
+
+  /**
+   * Prepares an external-effect action bound to a domain draft and case. Used
+   * by the domains module so a composed draft can be held for exact-payload
+   * approval with a durable link back to the draft.
+   */
+  prepareDraftAction(
+    ctx: AuthorizationContext,
+    input: {
+      runId: string;
+      caseId: string;
+      draftId: string;
+      recipient: string;
+      target: string;
+      payload: string;
+      version: string;
+      purpose: string;
+    },
+  ): Action {
+    requireOwner(ctx);
+    if (!this.workflows.getRun(input.runId)) {
+      throw notFound('workflow run', input.runId);
+    }
+    const action = this.actions.create({
+      runId: input.runId,
+      idempotencyKey: newId(),
+      payloadHash: sha256(input.payload),
+      recipient: input.recipient,
+      target: input.target,
+      version: input.version,
+      caseId: input.caseId,
+      draftId: input.draftId,
+    });
+    this.audit.record({
+      actor: 'owner',
+      action: 'action.prepared',
+      decision: 'allow',
+      targetType: 'action',
+      targetId: action.id,
+      reason: input.purpose,
+    });
+    return action;
+  }
+
+  /** Owner-only: revoke an approval (blocks dispatch at the send boundary). */
+  revokeApproval(ctx: AuthorizationContext, id: string, reason: string): Approval {
+    requireOwner(ctx);
+    const approval = this.approvals.getById(id);
+    if (!approval) {
+      throw notFound('approval', id);
+    }
+    if (approval.revokedAt !== null) {
+      throw validation(`approval already revoked: ${id}`);
+    }
+    const revoked = this.approvals.revoke(id, reason);
+    if (!revoked) {
+      throw notFound('approval', id);
+    }
+    this.audit.record({
+      actor: 'owner',
+      action: 'approval.revoked',
+      decision: 'deny',
+      targetType: 'approval',
+      targetId: id,
+      reason,
+    });
+    return revoked;
+  }
+
+  /**
+   * Marks a dispatching action's outcome unknown. From this state the action
+   * must be reconciled before any retry — blind replay is forbidden.
+   */
+  markOutcomeUnknown(actionId: string, evidence: string | null): Action {
+    const action = this.actions.getById(actionId);
+    if (!action) {
+      throw notFound('action', actionId);
+    }
+    if (action.state !== 'Dispatching') {
+      throw validation(
+        `outcome can only be marked unknown from Dispatching (currently ${action.state})`,
+      );
+    }
+    const attemptNo = this.nextAttemptNo(actionId);
+    this.actions.addAttempt({
+      actionId,
+      attemptNo,
+      requestFingerprint: action.payloadHash,
+      result: 'outcome_unknown',
+      detail: evidence,
+    });
+    const updated = this.actions.transition(actionId, ['Dispatching'], 'OutcomeUnknown');
+    if (!updated) {
+      throw validation('failed to mark outcome unknown');
+    }
+    this.audit.record({
+      actor: 'owner',
+      action: 'action.outcome_unknown',
+      decision: 'allow',
+      targetType: 'action',
+      targetId: actionId,
+      reason: evidence,
+    });
+    return updated;
+  }
+
+  /**
+   * Reconciles an unknown-outcome action against verified external state. Only
+   * a confirmed result (or an explicit owner decision) permits a retry.
+   */
+  reconcile(
+    actionId: string,
+    outcome: 'confirmed_success' | 'confirmed_failure' | 'needs_owner',
+    evidence: string | null,
+  ): Action {
+    const action = this.actions.getById(actionId);
+    if (!action) {
+      throw notFound('action', actionId);
+    }
+    if (action.state !== 'OutcomeUnknown' && action.state !== 'Reconciling') {
+      throw validation(
+        `only an OutcomeUnknown action can be reconciled (currently ${action.state})`,
+      );
+    }
+    const attemptNo = this.nextAttemptNo(actionId);
+    this.actions.addAttempt({
+      actionId,
+      attemptNo,
+      requestFingerprint: action.payloadHash,
+      result: outcome,
+      detail: evidence,
+    });
+    if (outcome === 'confirmed_success') {
+      const updated = this.actions.transition(
+        actionId,
+        ['OutcomeUnknown', 'Reconciling'],
+        'ConfirmedSuccess',
+      );
+      if (!updated) {
+        throw validation('failed to reconcile action');
+      }
+      this.audit.record({
+        actor: 'owner',
+        action: 'action.confirmed_success',
+        decision: 'allow',
+        targetType: 'action',
+        targetId: actionId,
+        reason: evidence,
+      });
+      return updated;
+    }
+    if (outcome === 'confirmed_failure') {
+      const updated = this.actions.transition(
+        actionId,
+        ['OutcomeUnknown', 'Reconciling'],
+        'ConfirmedFailure',
+      );
+      if (!updated) {
+        throw validation('failed to reconcile action');
+      }
+      this.audit.record({
+        actor: 'owner',
+        action: 'action.confirmed_failure',
+        decision: 'allow',
+        targetType: 'action',
+        targetId: actionId,
+        reason: evidence,
+      });
+      return updated;
+    }
+    const updated = this.actions.transition(
+      actionId,
+      ['OutcomeUnknown', 'Reconciling'],
+      'NeedsOwner',
+    );
+    if (!updated) {
+      throw validation('failed to reconcile action');
+    }
+    this.audit.record({
+      actor: 'owner',
+      action: 'action.needs_owner',
+      decision: 'allow',
+      targetType: 'action',
+      targetId: actionId,
+      reason: evidence,
+    });
+    return updated;
+  }
+
+  private nextAttemptNo(actionId: string): number {
+    return this.actions.nextAttemptNo(actionId);
   }
 
   /** Owner-only: submit an exact payload for approval (creates a snapshot). */
@@ -367,7 +560,10 @@ export class AuthorityService {
     if (!approval || approval.decision !== 'approved') {
       throw approvalMismatch('action has no approved approval');
     }
-    if (approval.validUntil !== null && approval.validUntil <= new Date().toISOString()) {
+    if (approval.revokedAt !== null) {
+      throw staleGrant('approval revoked');
+    }
+    if (this.approvals.isExpired(approval)) {
       throw staleGrant('approval expired');
     }
     const currentHash = sha256(currentPayload);

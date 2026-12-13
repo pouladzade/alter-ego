@@ -36,18 +36,31 @@ Last updated **2026-12-13**. Current focus and next steps. Canonical:
   upload temp file symlink check, loopback binding. `pnpm check` green; 52 tests
   pass (auth/CSRF, four permission decisions, revocation, expiry, payload
   mismatch, invalid transitions, audit, claim invalidation).
+- **Stage 3 — Conversations and first domain** implemented on branch
+  `feat/v1-conversations-domains`: the `004-conversations-domains` migration
+  (goals, typed cases with an append-only event log, conversations/messages/
+  questions, durable versioned drafts with stale-assumption flags, workflow
+  steps/checkpoints), a domains module (goals/cases/drafts/workflows/questions/
+  unified activity timeline), a conversations module (persisted chat with named
+  local commands and a truthful provider-unavailable reply — no fabricated
+  agent replies), approval expiry/revocation, and unknown-outcome
+  reconciliation. React UI gains Chat and Cases views; Approvals shows the exact
+  payload and revoke; Activity shows actual events/audit. `pnpm check` green;
+  68 tests pass (persistence/restart, draft-revision invalidation, goal
+  pause/stop, case transitions, checkpoint resume, unknown-outcome retry
+  blocking, API auth, UI integration). Browser and mail dispatch remain disabled.
 
 ## Current task
 
-**Stage 2 — Authority**: implemented and verified; the supervisor has not yet
-reviewed. No merge/push until review.
+**Stage 3 — Conversations and first domain**: implemented and verified; the
+supervisor has not yet reviewed. No merge/push until review.
 
 ## Next tasks (in stage order)
 
 1. Finish Stage 1: backup/restore script and a passing restore exercise (release
    gate in [`../11-installation-operations.md`](../11-installation-operations.md)).
-2. Stage 2 — Authority: implemented on this branch, awaiting supervisor review.
-3. Stage 3 — Conversations and first domain (jobs/email on synthetic fixtures).
+2. Stage 2 — Authority: implemented, awaiting supervisor review.
+3. Stage 3 — Conversations and first domain: implemented, awaiting supervisor review.
 4. Stage 4 — Provider and browser integration (blocked by provider adapter gate).
 5. Stage 5 — Installer and operations.
 

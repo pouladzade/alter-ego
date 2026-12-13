@@ -35,7 +35,7 @@ not a working feature.
 | 0 — Foundations                      | Done (verified) | Commit `ee4de75`; green lint/typecheck/test/build on a fixture database.                                                       |
 | 1 — Memory core                      | In progress     | Memory/vault/retrieval done on `feat/v1-memory-core` (31 tests pass; `pnpm check` green). Backup/restore script still pending. |
 | 2 — Authority                        | In progress     | Implemented on `feat/v1-memory-core`; 52 tests pass (`pnpm check` green). Awaiting supervisor review.                          |
-| 3 — Conversations and first domain   | Not started     | —                                                                                                                              |
+| 3 — Conversations and first domain   | In progress     | Implemented on `feat/v1-conversations-domains`; 68 tests pass (`pnpm check` green). Awaiting supervisor review.                |
 | 4 — Provider and browser integration | Blocked         | Provider adapter feasibility gate unresolved (prior spike timed out)                                                           |
 | 5 — Installer and operations         | Not started     | —                                                                                                                              |
 
