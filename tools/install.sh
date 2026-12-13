@@ -14,7 +14,10 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUNTIME_DIR="${ALTER_EGO_RUNTIME_DIR:-$ROOT/.runtime}"
-NODE_VERSION="${ALTER_EGO_NODE_VERSION:-22.12.0}"
+# pnpm 11.9.0 (the pinned package manager) requires Node >= 22.13, so the
+# bundled runtime pins the latest Node 22 LTS ("Jod") rather than the 22.12.0
+# floor that the application code itself supports.
+NODE_VERSION="${ALTER_EGO_NODE_VERSION:-22.24.0}"
 PLATFORM="$(uname -s | tr '[:upper:]' '[:lower:]')"
 ARCH="$(uname -m)"
 
@@ -31,7 +34,11 @@ resolve_node() {
   if command -v node >/dev/null 2>&1; then
     local major
     major="$(node --version | sed 's/^v//' | cut -d. -f1)"
-    if [[ "$major" -ge 22 ]]; then
+    # A reusable system Node must also ship corepack, which enables the pinned
+    # pnpm. Official Node >= 25 distributions no longer bundle corepack, so a
+    # Node that satisfies the version floor but lacks corepack must not be
+    # reused; fall back to the bundled (Node 22) runtime instead.
+    if [[ "$major" -ge 22 ]] && command -v corepack >/dev/null 2>&1; then
       echo ""
       return
     fi
