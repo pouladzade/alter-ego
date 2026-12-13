@@ -11,9 +11,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   self-hosted CI checks are green.
 - `feat/v1-operations` contains the Linux-first installer, one-command launch,
   database and vault backup/restore, retention, diagnostics, and reviewer
-  hardening. Local `pnpm check` passes **99 tests**. The clean-target installer
-  has not yet been exercised in CI; this branch is awaiting publication as a
-  draft PR.
+  hardening. Local `pnpm check` passes **101 tests**. The installer was
+  exercised end-to-end on a clean linux-x64 checkout (see
+  [16-operations.md](../16-operations.md)); the branch is awaiting publication
+  as a draft PR.
 - Cline does implementation work; Codex supervises architecture, security,
   tests, and PR review. Synthetic tests only. No live personal-account actions.
 
@@ -28,7 +29,9 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   truthfully; cases and drafts are local fixture workflows.
 - Backup/verify/restore and retention in the operations branch. Backup uses a
   staged publish, verifies manifests, keeps active backup pins, and supports an
-  optional passphrase. Restore stages data before replacing an offline target.
+  optional passphrase. Restore stages data before replacing an offline target
+  and is fenced by an interprocess lifecycle lock (held by the API for its whole
+  process lifetime) so it cannot overwrite an alive-but-idle installation.
 
 ## Immediate work
 
@@ -37,8 +40,9 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
    the profile allowed the entire home directory. A second test must restrict
    reads to a dedicated context directory and deny `.codex` and private app
    data before any personal context enters the adapter.
-2. Publish the operations branch after supervisor review and green CI. Exercise
-   the installer on a clean supported Linux target and record results.
+2. Publish the operations branch after supervisor review and green CI. The
+   installer has now been exercised on a clean linux-x64 target; remaining
+   targets are unmeasured.
 3. Implement the provider adapter, context assembly, bounded job/email draft
    run, and UI status using the proven profile. If isolation cannot be proven,
    keep the provider unavailable and investigate an OS-level jail.

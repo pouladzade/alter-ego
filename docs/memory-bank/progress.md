@@ -37,19 +37,19 @@ not a working feature.
 | 2 — Authority                        | Done on branch  | `feat/v1-authority`, including first-launch security fix; PR #3 and local checks green.                                                                                           |
 | 3 — Conversations and first domain   | Done on branch  | `feat/v1-conversations-domains`; 79 tests and PR #4 CI green. Provider and external effects are still unavailable.                                                                |
 | 4 — Provider and browser integration | In progress     | ChatGPT authentication and initial OS sandbox denial proven in a synthetic spike. Narrow context-only isolation is under test; adapter and browser dispatch remain unimplemented. |
-| 5 — Installer and operations         | In progress     | `feat/v1-operations`; backup/restore/retention + installer/launcher + CLI; 99 tests and `pnpm check` pass. Clean-target install remains unverified.                               |
+| 5 — Installer and operations         | Done on branch  | `feat/v1-operations`; backup/restore/retention + installer/launcher + CLI + lifecycle lock; 101 tests and `pnpm check` pass. Clean linux-x64 install/launch/health/stop verified. |
 
 ## Validation gates
 
-| Gate                               | Status      | Note                                                                                                                                        |
-| ---------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provider adapter feasibility       | In progress | Codex 0.177.4 authenticated via ChatGPT; synthetic sandbox denial proven. Narrow context-only isolation must pass before personal data use. |
-| Storage layer compatibility        | Done        | better-sqlite3 + FTS5 + sqlite-vec + migration workflow verified on linux-x64 (Stage 0 spike + Stage 1 tests).                              |
-| Vector extension portability       | Partially   | sqlite-vec round-trip verified on linux-x64; other targets still unmeasured.                                                                |
-| Embedder choice                    | Open        | No local embedder adopted; Stage 1 ships a truthful `unavailable` vector adapter, not fake vectors.                                         |
-| Browser feasibility per site       | Not started | —                                                                                                                                           |
-| Backup/restore                     | Done        | Implemented + synthetic restore exercise passes (`packages/storage/test/backup-restore.test.ts`); clean-target install validation remains.  |
-| Privacy review of context assembly | Not started | —                                                                                                                                           |
+| Gate                               | Status      | Note                                                                                                                                                    |
+| ---------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider adapter feasibility       | In progress | Codex 0.177.4 authenticated via ChatGPT; synthetic sandbox denial proven. Narrow context-only isolation must pass before personal data use.             |
+| Storage layer compatibility        | Done        | better-sqlite3 + FTS5 + sqlite-vec + migration workflow verified on linux-x64 (Stage 0 spike + Stage 1 tests).                                          |
+| Vector extension portability       | Partially   | sqlite-vec round-trip verified on linux-x64; other targets still unmeasured.                                                                            |
+| Embedder choice                    | Open        | No local embedder adopted; Stage 1 ships a truthful `unavailable` vector adapter, not fake vectors.                                                     |
+| Browser feasibility per site       | Not started | —                                                                                                                                                       |
+| Backup/restore                     | Done        | Implemented + synthetic restore exercise passes; restore fenced by an interprocess lifecycle lock; clean linux-x64 install/restore verified end-to-end. |
+| Privacy review of context assembly | Not started | —                                                                                                                                                       |
 
 ## Publication
 

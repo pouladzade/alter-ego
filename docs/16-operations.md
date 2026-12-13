@@ -12,7 +12,10 @@ claims a capability that has not been tested.
   local `.runtime/` directory (not a system/global install) and builds the
   application, including the native `better-sqlite3` and `sqlite-vec`
   extensions via the workspace `allowBuilds` config. No global developer Node
-  setup is required.
+  setup is required. The bundled runtime pins **Node.js 22.24.0** (the latest
+  "Jod" LTS), because the pinned package manager (`pnpm` 11.9.0) requires
+  Node >= 22.13; a system Node is reused only when it also ships `corepack`,
+  since official Node >= 25 distributions dropped corepack.
 - The installer **fails closed on checksum**: it never installs a runtime whose
   SHA-256 could not be verified. The expected hash can be pinned locally via
   `ALTER_EGO_NODE_SHA256`; otherwise it is fetched from the authoritative
@@ -37,8 +40,22 @@ claims a capability that has not been tested.
   integrations are not implemented (Stage 4 is blocked on the provider adapter
   gate) and the app reports them as unavailable.
 - `tools/install.sh` downloads the Node runtime on first run and therefore
-  needs network access. It has **not yet been exercised end-to-end on a clean
-  target** in CI, so no global-installation or clean-target claim is made.
+  needs network access. It has been exercised end-to-end on a clean linux-x64
+  checkout (see "Clean-target validation" below); other platforms and targets
+  remain unmeasured.
+
+### Clean-target validation (2026-12-13)
+
+`tools/install.sh` was run from a clean checkout in an isolated temporary
+directory on this linux-x64 host with **no preinstalled project `node_modules`**
+and only synthetic state (no global config, no personal accounts). Result:
+install downloaded the pinned Node 22.24.0 runtime, verified its SHA-256 against
+the authoritative `SHASUMS256.txt`, enabled the pinned pnpm via corepack,
+installed dependencies from the frozen lockfile, and built the application
+(including the native SQLite extensions) — exit 0. `tools/launch.sh` then
+started the supervised API on loopback, `GET /api/health` returned
+`status: ok` with `migrationsApplied: 5`, restore was denied while the API was
+idle and succeeded after it exited, and the API stopped cleanly on SIGTERM.
 
 ## Operations CLI
 
@@ -93,11 +110,33 @@ path traversal or arbitrary reads/writes.
 references only vault blobs present in the backup**; a mismatched
 database/vault pair is rejected rather than silently mixed. Restore builds the
 restored state in a staging directory beside the target, rejects restoring over
-an actively used database (exclusive-lock check), and swaps the staged result
-into place only after re-verifying it — with the previous directory renamed
-aside and restored on rollback if the swap fails. A passing restore exercise is
-asserted in `packages/storage/test/backup-restore.test.ts`, along with the
-path-safety, manifest-validation, and active-database-rejection cases.
+an actively used database (see the lifecycle lock below), and swaps the staged
+result into place only after re-verifying it — with the previous directory
+renamed aside and restored on rollback if the swap fails. A passing restore
+exercise is asserted in `packages/storage/test/backup-restore.test.ts`, along
+with the path-safety, manifest-validation, and active-process-rejection cases.
+
+### Lifecycle lock (restore cannot overwrite a live installation)
+
+The application holds an **interprocess lifecycle lock for its entire process
+lifetime**, and restore refuses to overwrite an installation whose lock is held.
+The lock is implemented in `packages/storage/src/lifecycle-lock.ts` as a
+dedicated SQLite file (`.alter-ego.lock`) opened in **rollback journal mode**
+with an `IMMEDIATE` transaction kept open for the process lifetime. In rollback
+mode SQLite's `RESERVED` lock is a real POSIX advisory (`fcntl`) lock on the lock
+file, so it is held even while the application is idle — unlike a transient
+`BEGIN EXCLUSIVE` on a WAL database, which could slip past an alive-but-idle
+process. The lock never relies on a PID or on a lockfile's mere existence, and
+the operating system releases it automatically when the holding process dies,
+so a stale lock file left behind by a crash cannot block a restore forever.
+Restore **fails closed**: if the lock file cannot be opened or its lock state
+cannot be determined, the restore is refused with a precise diagnostic.
+
+The API acquires the lock on startup (`apps/api/src/main.ts`) before it begins
+listening, and releases it on clean shutdown; `GET /api/health` and the loopback
+binding are unchanged. This behavior is covered by unit tests and was verified
+end-to-end: restore is denied while the API is idle, allowed after it exits, and
+a leftover lock file does not block.
 
 ### Encryption decision (documented)
 

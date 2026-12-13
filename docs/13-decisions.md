@@ -33,8 +33,10 @@ Stage 0 resolved several open proposals:
 
 - **Runtime and pinning.** Node.js 22 LTS ("Jod") is the supported baseline
   (`engines.node >=22.12.0`, `.nvmrc`/`.node-version` = `22`). pnpm 11.9.0 is
-  pinned via `packageManager`; `pnpm-lock.yaml` is committed. TypeScript 5.9.3
-  with the strict flags from [10](10-engineering.md).
+  pinned via `packageManager`; `pnpm-lock.yaml` is committed. The installer
+  bundles **Node.js 22.24.0** (the latest "Jod" LTS) because pnpm 11.9.0
+  requires Node >= 22.13; the `22.12.0` floor is the application's own minimum.
+  TypeScript 5.9.3 with the strict flags from [10](10-engineering.md).
 - **Storage.** Raw SQL over **better-sqlite3** (13.2.0) with a typed repository
   layer and a migration runner, instead of an ORM. Prisma is **not** adopted.
   The compatibility spike verified foreign-key enforcement, transaction
