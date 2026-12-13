@@ -11,7 +11,7 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   self-hosted CI checks are green.
 - `feat/v1-operations` contains the Linux-first installer, one-command launch,
   database and vault backup/restore, retention, diagnostics, and reviewer
-  hardening. Local `pnpm check` passes **101 tests**. The installer was
+  hardening. Local `pnpm check` passes **102 tests**. The installer was
   exercised end-to-end on a clean linux-x64 checkout (see
   [16-operations.md](../16-operations.md)); the branch is awaiting publication
   as a draft PR.
@@ -29,9 +29,13 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   truthfully; cases and drafts are local fixture workflows.
 - Backup/verify/restore and retention in the operations branch. Backup uses a
   staged publish, verifies manifests, keeps active backup pins, and supports an
-  optional passphrase. Restore stages data before replacing an offline target
-  and is fenced by an interprocess lifecycle lock (held by the API for its whole
-  process lifetime) so it cannot overwrite an alive-but-idle installation.
+  optional passphrase. It releases its own pin inside the published SQLite
+  snapshot (the snapshot is taken while the pin is active), so a restored
+  database never carries an unreleased pin that would block retention; the live
+  pin is released in a `finally` after all blobs are copied. Restore stages data
+  before replacing an offline target and is fenced by an interprocess lifecycle
+  lock (held by the API for its whole process lifetime) so it cannot overwrite
+  an alive-but-idle installation.
 
 ## Immediate work
 

@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { appVersion } from '@alter-ego/shared';
+import Database from 'better-sqlite3';
 import type { DatabaseConnection } from '../database';
 import { openDatabase, openDatabaseReadonly } from '../database';
 import { newId } from '../id';
@@ -297,12 +298,37 @@ function writeFileOwnerOnly(path: string, data: Buffer): void {
 }
 
 /**
+ * Releases the backup's own pin inside a freshly written SQLite snapshot. The
+ * snapshot is taken after the pin is inserted into the live database, so it
+ * would otherwise carry that pin in its unreleased state; after a restore,
+ * retention treats any unreleased pin as "a backup may still be reading" and
+ * fails closed forever. Only the caller's pin is released here — any other pin
+ * captured in the snapshot is left untouched so its semantics are preserved.
+ * The connection is opened with a rollback journal (never WAL) so the release
+ * is committed into the main database file before that file is hashed and
+ * encrypted, leaving no sidecar `-wal`/`-shm` files behind.
+ */
+function releaseBackupPinInSnapshot(snapshotPath: string, pinId: string, releasedAt: string): void {
+  const db = new Database(snapshotPath);
+  try {
+    db.pragma('journal_mode = DELETE');
+    db.prepare('UPDATE backup_pin SET released_at = ? WHERE id = ?').run(releasedAt, pinId);
+  } finally {
+    db.close();
+  }
+}
+
+/**
  * Builds a consistent backup directly into `options.outputDir` (which must
  * already exist and be empty). A backup pin is recorded in the live database
  * before the SQLite snapshot so retention defers physical blob removal for the
- * duration of the copy; the pin is always released in a `finally` so a failure
- * can never leave a stale pin behind. Each vault blob and the database file are
- * recorded in a manifest with their plaintext SHA-256 and byte size.
+ * duration of the copy; the live pin is released in a `finally` only after every
+ * vault blob has been copied, so a failure can never leave a stale pin behind.
+ * Because the snapshot is taken while the pin is active, the backup's own pin is
+ * released *inside* the snapshot before it is hashed and encrypted, so a
+ * restored snapshot never reintroduces an unreleased pin that would block
+ * retention. Each vault blob and the database file are recorded in a manifest
+ * with their plaintext SHA-256 and byte size.
  */
 async function buildBackup(options: CreateBackupOptions): Promise<BackupSummary> {
   const dbPath = databasePath(options.dataDir);
@@ -318,6 +344,14 @@ async function buildBackup(options: CreateBackupOptions): Promise<BackupSummary>
   try {
     const snapshotPath = join(options.outputDir, DATABASE_FILE_NAME);
     await liveDb.backup(snapshotPath);
+
+    // The snapshot is a byte-for-byte copy of the live database taken while our
+    // pin was active, so it contains that pin in its unreleased state. Release
+    // only our own pin inside the snapshot before it is hashed and published;
+    // otherwise a restore would reintroduce an unreleased pin and retention
+    // would fail closed forever. The live pin stays active until every vault
+    // blob has been copied and is released in the `finally` below.
+    releaseBackupPinInSnapshot(snapshotPath, pinId, new Date().toISOString());
 
     let hashes: string[];
     const snapshotDb = openDatabaseReadonly(snapshotPath);

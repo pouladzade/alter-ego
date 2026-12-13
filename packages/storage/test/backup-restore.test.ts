@@ -20,6 +20,8 @@ import {
   createBackup,
   restoreBackup,
   verifyBackup,
+  runRetention,
+  activeBackupPinIds,
   acquireLifecycleLock,
 } from '../src';
 import type { DatabaseConnection } from '../src';
@@ -209,6 +211,71 @@ describe('backup and restore (synthetic exercise)', () => {
       expect(() => verifyBackup({ backupDir: dirs.outputDir, dataDir: dirs.restoreDir })).toThrow(
         /inconsistent/,
       );
+    } finally {
+      rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
+    }
+  });
+});
+
+describe('restore and retention integration', () => {
+  it('restores a snapshot free of its own backup pin and retention then reclaims without manual release', async () => {
+    const dirs = makeDirs();
+    try {
+      const db = openDatabase(join(dirs.dataDir, 'alter-ego.sqlite'));
+      runMigrations(db, allMigrations);
+      const store = new VaultStore(join(dirs.dataDir, 'vault'));
+      await ingest(
+        db,
+        store,
+        'docs/resume.txt',
+        'Experienced engineer with TypeScript and SQLite.',
+      );
+      db.close();
+
+      await createBackup({ dataDir: dirs.dataDir, outputDir: dirs.outputDir });
+      restoreBackup({ backupDir: dirs.outputDir, dataDir: dirs.restoreDir });
+
+      const restored = openDatabase(join(dirs.restoreDir, 'alter-ego.sqlite'));
+      runMigrations(restored, allMigrations);
+      try {
+        // The SQLite snapshot is taken after the backup pin is inserted, so it
+        // would carry that pin unreleased unless the backup strips its own pin
+        // before hashing/publishing. A stale unreleased pin here makes retention
+        // fail closed forever until a manual release-pins step.
+        expect(activeBackupPinIds(restored)).toEqual([]);
+
+        // Tombstone the restored file and age it past the grace period, then
+        // confirm retention physically reclaims its blob with no manual recovery.
+        const restoredRepo = new VaultRepository(restored);
+        const file = restoredRepo.listFiles()[0];
+        expect(file).toBeDefined();
+        if (!file) {
+          throw new Error('expected a restored vault file');
+        }
+        restoredRepo.tombstoneFile(file.id);
+        restored
+          .prepare('UPDATE vault_file SET deleted_at = ? WHERE id = ?')
+          .run('2000-01-01T00:00:00.000Z', file.id);
+
+        const hash = (
+          restored
+            .prepare('SELECT content_hash FROM vault_file_version WHERE vault_file_id = ?')
+            .get(file.id) as { content_hash: string }
+        ).content_hash;
+
+        const restoredStore = new VaultStore(join(dirs.restoreDir, 'vault'));
+        const result = runRetention(restored, restoredStore, {
+          now: new Date('2000-01-02T00:00:00.000Z'),
+          gracePeriodMs: 24 * 60 * 60 * 1000,
+        });
+        expect(result.skippedPinned).toBe(false);
+        expect(result.deletedBlobs).toBe(1);
+        expect(existsSync(join(dirs.restoreDir, 'vault', 'blobs', hash.slice(0, 2), hash))).toBe(
+          false,
+        );
+      } finally {
+        restored.close();
+      }
     } finally {
       rmSync(join(dirs.dataDir, '..'), { recursive: true, force: true });
     }

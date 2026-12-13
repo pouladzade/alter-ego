@@ -86,10 +86,16 @@ unit, exactly as required by [11](11-installation-operations.md):
    physical blob deletion for the duration of the copy (active version pinning).
 2. The database is snapshotted with the SQLite backup API and WAL is
    checkpointed as part of the snapshot.
-3. Every vault blob referenced by a non-tombstoned file version is copied and
+3. Because the snapshot is taken while the pin is active, the backup's own pin is
+   **released inside the snapshot** before it is hashed and encrypted, so a
+   restored database never reintroduces an unreleased pin that would make
+   retention fail closed forever. Only the backup's own pin is released; any
+   other pin captured in the snapshot is left untouched.
+4. Every vault blob referenced by a non-tombstoned file version is copied and
    recorded in a `manifest.json` with its plaintext SHA-256 and byte size.
-4. The pin is released in a `finally` block and the database copy, manifest, and
-   vault snapshot are stored together.
+5. The live pin is released in a `finally` block only after every vault blob has
+   been copied, and the database copy, manifest, and vault snapshot are stored
+   together.
 
 `createBackup` is **fail-closed about the filesystem**: it refuses a missing
 source database (never silently creates an empty one), refuses an existing
@@ -162,11 +168,12 @@ unreadable**. The UX remains optional and has not been reviewed by the owner.
 - **Fail closed on pins.** An unreleased `backup_pin` blocks deletion
   regardless of its age — a pin has no maximum age, so a long-running backup is
   never silently overtaken by a "stale pin" timeout. Because `createBackup`
-  always releases its pin in a `finally`, the only way a pin is left behind is a
-  crash or kill. Recovery is **manual and explicit**: `pnpm ops release-pins`
-  (or `releaseAbandonedBackupPins`) releases all unreleased pins only after the
-  operator has confirmed no backup is still running; it is never invoked
-  automatically.
+  always releases its pin in a `finally` (and strips its own pin from the
+  snapshot it publishes), the only way an unreleased pin ends up in a _live_
+  database is a crash or kill. Recovery is **manual and explicit**:
+  `pnpm ops release-pins` (or `releaseAbandonedBackupPins`) releases all
+  unreleased pins only after the operator has confirmed no backup is still
+  running; it is never invoked automatically.
 
 ## Diagnostics and honest capability status
 
