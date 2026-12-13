@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
+import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import type { Draft, Goal, WorkflowCheckpoint } from '@alter-ego/shared';
 import { ActionRepository, WorkflowRepository } from '@alter-ego/storage';
@@ -23,6 +24,7 @@ const OWNER_CTX: AuthorizationContext = {
 
 let app: INestApplication;
 let server: Server;
+let origin: string;
 let domains: DomainsService;
 let conversations: ConversationsService;
 let authority: AuthorityService;
@@ -36,8 +38,9 @@ beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = moduleRef.createNestApplication();
   app.setGlobalPrefix('api');
-  await app.init();
+  await app.listen(0, '127.0.0.1');
   server = app.getHttpServer() as Server;
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   domains = app.get(DomainsService);
   conversations = app.get(ConversationsService);
@@ -91,7 +94,7 @@ describe('API auth', () => {
   });
 
   it('authenticates the owner via the setup flow and lists activity', async () => {
-    const { agent } = await setupOwner(server);
+    const { agent } = await setupOwner(server, origin);
     await agent.get('/api/domains/activity').expect(200);
   });
 });
