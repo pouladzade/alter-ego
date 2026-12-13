@@ -9,7 +9,12 @@ export const ALLOWED_MIME_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 /** File extensions accepted at upload, mapped to an allowed MIME type. */
-export const ALLOWED_EXTENSIONS: ReadonlySet<string> = new Set(['.txt', '.md', '.markdown', '.pdf']);
+export const ALLOWED_EXTENSIONS: ReadonlySet<string> = new Set([
+  '.txt',
+  '.md',
+  '.markdown',
+  '.pdf',
+]);
 
 export function isAllowedMimeType(mimeType: string): boolean {
   return ALLOWED_MIME_TYPES.has(mimeType.toLowerCase());
