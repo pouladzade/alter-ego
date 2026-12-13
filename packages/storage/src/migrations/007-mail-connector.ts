@@ -25,7 +25,7 @@ import type { Migration } from '../migrate';
  * confirmed submission distinction. No scraping/login/automation is performed.
  */
 export const mailConnectorMigration: Migration = {
-  version: 6,
+  version: 7,
   name: 'mail-connector',
   up: (db: DatabaseConnection) => {
     db.exec(`

@@ -12,7 +12,7 @@ import type { Migration } from '../migrate';
  *   against the original thread.
  */
 export const mailConnectorHardeningMigration: Migration = {
-  version: 7,
+  version: 8,
   name: 'mail-connector-hardening',
   up: (db: DatabaseConnection) => {
     db.exec(`

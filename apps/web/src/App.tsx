@@ -11,6 +11,7 @@ import { ActivityView } from './components/ActivityView';
 import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
 import { IntegrationsView } from './components/IntegrationsView';
+import { ProviderView } from './components/ProviderView';
 
 type SectionId =
   | 'chat'
@@ -197,6 +198,7 @@ export function App() {
           {active === 'approvals' && <ApprovalsView />}
           {active === 'activity' && <ActivityView />}
           {active === 'mail' && <IntegrationsView />}
+          {active === 'settings' && <ProviderView />}
           {active !== 'chat' &&
             active !== 'memory' &&
             active !== 'documents' &&
@@ -204,7 +206,8 @@ export function App() {
             active !== 'grants' &&
             active !== 'approvals' &&
             active !== 'activity' &&
-            active !== 'mail' && (
+            active !== 'mail' &&
+            active !== 'settings' && (
               <p className="muted">
                 This view is part of the V1 plan and is not yet implemented in this stage.
               </p>

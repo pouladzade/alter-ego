@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Conversation, Message } from '@alter-ego/shared';
+import type { Conversation, Message, ProviderStatus } from '@alter-ego/shared';
 import {
   createConversation,
   listConversations,
   listMessages,
   sendMessage,
 } from '../api/conversations';
+import { fetchProviderStatus } from '../api/provider';
 
 /**
  * Chat entry point. Owner messages are persisted; replies come only from
@@ -18,6 +19,19 @@ export function ChatView() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
+
+  const refreshProvider = useCallback(async () => {
+    try {
+      setProviderStatus(await fetchProviderStatus());
+    } catch {
+      setProviderStatus(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshProvider();
+  }, [refreshProvider]);
 
   const refreshConversations = useCallback(async () => {
     try {
@@ -79,6 +93,11 @@ export function ChatView() {
         <button type="button" onClick={() => void onNewConversation()}>
           New conversation
         </button>
+        {providerStatus && (
+          <span className={`review-state ${providerStatus.availability}`}>
+            provider: {providerStatus.availability}
+          </span>
+        )}
       </div>
       {error && <p className="error">{error}</p>}
 

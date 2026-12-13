@@ -29,7 +29,8 @@ exists.
 | [14 — References](14-references.md)                               | Primary sources and verification notes                   |
 | [15 — API and tool contracts](15-api-tool-contracts.md)           | Application, provider, event, and tool interfaces        |
 | [16 — Operations implementation](16-operations.md)                | Installer, launch, backup/restore, retention (Stage 5)   |
-| [17 — Gmail connector and LinkedIn](17-gmail-linkedin.md)         | V1 Gmail connector + LinkedIn-assisted job source        |
+| [17 — Provider execution](17-provider-execution.md)               | Codex app-server adapter, isolation, runs, usage         |
+| [18 — Gmail connector and LinkedIn](18-gmail-linkedin.md)         | V1 Gmail connector + LinkedIn-assisted job source        |
 
 ## Settled direction
 

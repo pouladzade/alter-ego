@@ -25,6 +25,7 @@ export * from './repositories/secret.repository';
 export * from './repositories/mail-import.repository';
 export * from './repositories/mail-dispatch.repository';
 export * from './repositories/job-source.repository';
+export * from './repositories/provider.repository';
 export * from './vault/limits';
 export * from './vault/vault-store';
 export * from './extraction/text-extractor';

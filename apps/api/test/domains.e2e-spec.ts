@@ -13,6 +13,8 @@ import { AppModule } from '../src/app.module';
 import { AuthorityService } from '../src/authority/authority.service';
 import { DomainsService } from '../src/domains/domains.service';
 import { ConversationsService } from '../src/conversations/conversations.service';
+import { PROVIDER_ADAPTER } from '../src/provider/provider.service';
+import { FakeProviderAdapter } from './fake-provider';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { setupOwner } from './auth.helpers';
 
@@ -35,7 +37,10 @@ beforeAll(async () => {
   const dir = mkdtempSync(join(tmpdir(), 'alter-ego-domains-'));
   process.env.ALTER_EGO_DATA_DIR = dir;
 
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(PROVIDER_ADAPTER)
+    .useValue(new FakeProviderAdapter({ availability: 'unavailable', reason: 'test' }))
+    .compile();
   app = moduleRef.createNestApplication();
   app.setGlobalPrefix('api');
   await app.listen(0, '127.0.0.1');
@@ -127,12 +132,12 @@ describe('end-to-end draft/approval path', () => {
     );
   });
 
-  it('persists owner messages and never fabricates an agent reply', () => {
+  it('persists owner messages and never fabricates an agent reply', async () => {
     const conversation = conversations.createConversation(OWNER_CTX, {
       caseId: null,
       title: 'test',
     });
-    const first = conversations.sendMessage(OWNER_CTX, conversation.id, 'hello there');
+    const first = await conversations.sendMessage(OWNER_CTX, conversation.id, 'hello there');
     const ownerMessage = first[0];
     const reply = first[1];
     if (!ownerMessage || !reply) {
@@ -143,7 +148,7 @@ describe('end-to-end draft/approval path', () => {
     expect(reply.author).toBe('system');
     expect(reply.body).toContain('Provider unavailable');
 
-    const second = conversations.sendMessage(OWNER_CTX, conversation.id, '/help');
+    const second = await conversations.sendMessage(OWNER_CTX, conversation.id, '/help');
     const helpReply = second[1];
     if (!helpReply) {
       throw new Error('expected a help reply');
