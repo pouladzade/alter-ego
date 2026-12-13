@@ -126,11 +126,12 @@ function isConfigFileName(name: string): boolean {
  * Recursively finds unexpected config files inside the isolated Codex home.
  * The isolated home is persistent and owner-writable, so it could later acquire
  * a `config.toml` (or MCP/app config) that would be inherited by every launch.
- * Any such file — or any `mcp` config directory — is reported so the caller can
- * fail closed before starting the app-server, even for a preflight. `auth.json`
- * (written by owner-initiated login) is the only expected config-ish file and is
- * never flagged. Only relative entry paths are returned; file contents are
- * never read or logged.
+ * Any such file — or any `mcp` config directory, or any symlink (which could
+ * point outside the isolated home at the owner's real auth/config) — is
+ * reported so the caller can fail closed before starting the app-server, even
+ * for a preflight. `auth.json` (written by owner-initiated login) is the only
+ * expected config-ish file and is never flagged, unless it is a symlink. Only
+ * relative entry paths are returned; file contents are never read or logged.
  */
 export function unexpectedIsolatedHomeConfigFiles(dir: string): string[] {
   const unexpected: string[] = [];
@@ -143,6 +144,13 @@ export function unexpectedIsolatedHomeConfigFiles(dir: string): string[] {
     }
     for (const entry of entries) {
       const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      // A symlink (including a symlinked auth.json) could point outside the
+      // isolated home — at the owner's real auth.json or config — so it is
+      // always rejected, never followed.
+      if (entry.isSymbolicLink()) {
+        unexpected.push(childRel);
+        continue;
+      }
       if (entry.isDirectory()) {
         if (entry.name === 'mcp') {
           unexpected.push(childRel);

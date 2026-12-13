@@ -269,7 +269,12 @@ export class CodexProviderAdapter implements ProviderAdapter {
           reason: `account.type=${account?.type ?? 'unknown'} (require chatgpt)`,
         };
       }
-      const configCheck = await this.verifyConfig(client, profileId);
+      const configCheck = await this.verifyConfig(
+        client,
+        profileId,
+        contextDir,
+        runtime.runtimeDir,
+      );
       if (!configCheck.ok) {
         return {
           authMode: mode,
@@ -359,7 +364,12 @@ export class CodexProviderAdapter implements ProviderAdapter {
         );
       }
 
-      const configCheck = await this.verifyConfig(client, profileId);
+      const configCheck = await this.verifyConfig(
+        client,
+        profileId,
+        contextDir,
+        runtime.runtimeDir,
+      );
       if (!configCheck.ok) {
         throw new Error(
           `provider blocked: ${configCheck.reason ?? 'effective config verification failed'}`,
@@ -443,9 +453,11 @@ export class CodexProviderAdapter implements ProviderAdapter {
   private async verifyConfig(
     client: CodexAppServerClient,
     profileId: string,
+    contextDir: string,
+    runtimeDir: string,
   ): Promise<EffectiveConfigCheck> {
     const config = effectiveConfigPayload(await client.configRead());
-    return verifyEffectiveConfig(config, profileId);
+    return verifyEffectiveConfig(config, profileId, { contextDir, runtimeDir });
   }
 
   private verifyIsolation(

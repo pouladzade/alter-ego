@@ -295,6 +295,28 @@ describe('ProviderService', () => {
     ).toThrow(/does not belong to the owner subject/);
   });
 
+  it('creates no grants when a later selected claim is invalid (no partial case grant)', () => {
+    const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
+    const validClaimId = makeAcceptedClaim(fixture, 'name', 'Ada');
+    const caseRecord = fixture.cases.create({
+      goalId: null,
+      domain: 'jobs',
+      schemaVersion: 1,
+      payload: { role: 'engineer', location: 'remote' },
+    });
+
+    expect(() =>
+      fixture.service.grantCaseAccess(OWNER_CTX, caseRecord.id, {
+        claimIds: [validClaimId, 'nonexistent-claim-id'],
+      }),
+    ).toThrow(/claim not found/);
+
+    // Neither the case-processing grants nor the valid claim's memory grants
+    // were created: the failed request left no partial grants behind.
+    const grants = fixture.grants.list().filter((g) => g.caseId === caseRecord.id);
+    expect(grants.length).toBe(0);
+  });
+
   it('requires owner acceptance before a candidate claim becomes memory', async () => {
     const fixture = makeFixture(
       new FakeProviderAdapter({

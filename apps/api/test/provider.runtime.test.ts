@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -117,5 +117,30 @@ describe('unexpectedIsolatedHomeConfigFiles', () => {
     mkdirSync(path.join(dir, 'sub'), { recursive: true });
     writeFileSync(path.join(dir, 'sub', 'config.toml'), 'model = "gpt"');
     expect(unexpectedIsolatedHomeConfigFiles(dir)).toEqual(['sub/config.toml']);
+  });
+
+  it('flags a symlinked auth.json (could point at the owner real auth)', () => {
+    const dir = path.join(root, 'home-auth-symlink');
+    mkdirSync(dir, { recursive: true });
+    const realAuth = path.join(root, 'real-auth.json');
+    writeFileSync(realAuth, '{"access_token":"secret"}');
+    symlinkSync(realAuth, path.join(dir, 'auth.json'));
+    expect(unexpectedIsolatedHomeConfigFiles(dir)).toEqual(['auth.json']);
+  });
+
+  it('flags a symlinked config file or directory (never follows the link)', () => {
+    const dir = path.join(root, 'home-config-symlink');
+    mkdirSync(dir, { recursive: true });
+    const realConfig = path.join(root, 'real-config.toml');
+    writeFileSync(realConfig, 'model = "gpt"');
+    symlinkSync(realConfig, path.join(dir, 'config.toml'));
+    expect(unexpectedIsolatedHomeConfigFiles(dir)).toEqual(['config.toml']);
+
+    const dir2 = path.join(root, 'home-dir-symlink');
+    mkdirSync(dir2, { recursive: true });
+    const realDir = path.join(root, 'somewhere-else');
+    mkdirSync(realDir, { recursive: true });
+    symlinkSync(realDir, path.join(dir2, 'mcp'));
+    expect(unexpectedIsolatedHomeConfigFiles(dir2)).toEqual(['mcp']);
   });
 });

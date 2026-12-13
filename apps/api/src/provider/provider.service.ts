@@ -481,20 +481,10 @@ export class ProviderService {
       throw notFound('case', caseId);
     }
     const owner = this.entities.ensureOwner();
-    const grants: Grant[] = [];
-    for (const perm of ['read', 'process'] as const) {
-      grants.push(
-        this.authority.createGrant(ctx, {
-          granteeKind: 'case',
-          granteeId: caseId,
-          perm,
-          resourceKind: 'case',
-          resourceId: caseId,
-          purpose: 'provider case processing',
-          caseId,
-        }),
-      );
-    }
+
+    // Validate every selected claim BEFORE creating any grant. Otherwise a later
+    // invalid claim would leave the earlier case-processing and claim grants in
+    // place, partially authorizing case processing on a failed request.
     for (const claimId of options.claimIds) {
       const claim = this.claims.getById(claimId);
       if (!claim) {
@@ -510,6 +500,23 @@ export class ProviderService {
       if (claim.validTo !== null && claim.validTo < today) {
         throw validation(`claim ${claimId} is expired`);
       }
+    }
+
+    const grants: Grant[] = [];
+    for (const perm of ['read', 'process'] as const) {
+      grants.push(
+        this.authority.createGrant(ctx, {
+          granteeKind: 'case',
+          granteeId: caseId,
+          perm,
+          resourceKind: 'case',
+          resourceId: caseId,
+          purpose: 'provider case processing',
+          caseId,
+        }),
+      );
+    }
+    for (const claimId of options.claimIds) {
       for (const perm of ['read', 'process'] as const) {
         grants.push(
           this.authority.createGrant(ctx, {

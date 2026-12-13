@@ -63,18 +63,28 @@ acquire a `config.toml` (MCP servers, apps, or extra permissions). Before any
 app-server starts — even for the preflight probe — the adapter fails closed if
 the isolated home contains an unexpected config file (`config.toml`,
 `config.json`, `mcp.json`, `settings.json`, or any `*.toml`, or any `mcp`
-directory). `auth.json` (owner-initiated login) is the only expected file.
+directory) or any symlink (a symlinked `auth.json` or config file could point
+outside the isolated home at the owner's real auth/config, so it is rejected,
+never followed). `auth.json` (owner-initiated login) is the only expected file,
+and only as a regular file.
 
 Once started, the adapter reads the effective config via `config/read` and
-verifies it reflects the narrow isolation before any personal context is
-written: no enabled MCP servers, `apps`/`browser_use`/`computer_use` and
-`web_search` all disabled, the freshly generated `default_permissions` profile
-active, and network off. Any required field the config does not expose is
-reported as **isolation unproven** and the run is blocked; the adapter never
-assumes a capability is disabled just because the field is absent. Reasons never
-include config values or credentials. The filesystem boundary is verified
-separately from `thread/start` (effective `sandboxType` and the single writable
-root), not from `config/read`.
+verifies it reflects the narrow isolation **before any personal context is
+written**. The verified shape matches Codex CLI 0.177.4 measured against the
+real CLI flags with an empty dedicated `CODEX_HOME`: `mcp_servers` empty;
+`features.apps`/`features.browser_use`/`features.computer_use` all `false` (the
+top-level `apps`/`browser_use`/`computer_use` keys are `null`, not booleans);
+`web_search` disabled; the freshly generated `default_permissions` profile
+active; its `permissions.<profile>.network.enabled` false; and its
+`permissions.<profile>.filesystem` carrying the expected grants/denies
+(`:minimal` read, `:root`/`:tmpdir`/`:slash_tmp` denied, the per-run context
+dir read, and the per-run runtime dir write). Any required field the config
+does not expose — or any unexpected read/write grant beyond the expected set —
+is reported as **isolation unproven** and the run is blocked; the adapter never
+assumes a capability is disabled just because the field is absent, and never
+treats a missing field as a passed check. Reasons never include config values,
+file contents, or credentials. The effective OS sandbox (`sandboxType` and the
+single writable root) is additionally verified from `thread/start`.
 
 ### Deny-root collapse
 
@@ -178,8 +188,14 @@ and `claimIds`).
   itself has not been exercised against a live account during development.
 - The live smoke test (`provider.live.spec.ts`) is opt-in
   (`ALTER_EGO_LIVE_PROVIDER_TEST=1`) because it makes a real ChatGPT turn, and
-  uses only a synthetic marker.
-- The exact `config/read` field mapping (key names for `mcp_servers`, feature
-  flags, profile, and network) has not been confirmed against a live account:
-  until the opt-in live smoke (owner login) verifies it, an unexposed field
-  correctly keeps the provider `blocked` rather than claiming isolation.
+  uses only a synthetic marker. It still requires owner-initiated login to the
+  isolated home and has not been run against a live account during development;
+  it is not claimed to have passed.
+- The `config/read` field mapping was measured against Codex CLI 0.177.4 with
+  the real CLI flags and an empty dedicated `CODEX_HOME` (no login required for
+  `config/read`): `mcp_servers={}`, top-level `apps`/`browser_use`/
+  `computer_use` null with `features.*=false`, `web_search="disabled"`,
+  `default_permissions` set, and `permissions.<profile>.network.enabled=false`
+  plus `permissions.<profile>.filesystem`. The parser and its synthetic fixture
+  match this shape; an unexposed or unexpected field still keeps the provider
+  `blocked` rather than claiming isolation.

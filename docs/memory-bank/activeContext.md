@@ -48,10 +48,15 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
    path). Memory authorization is **claim-granular** (`resourceKind = claim` on
    the specific claim ID): the owner grants per-claim access and a subject-level
    grant no longer unlocks sibling claims on the same subject. The adapter fails
-   closed on unexpected config files in the isolated home, verifies the
-   effective `config/read` (MCP/apps/browser/computer/web/network/profile,
-   blocking as unproven on missing fields), and collapses nested filesystem
-   denies to minimal roots. The JSON-RPC client rejects initialize errors, never
+   closed on unexpected config files or symlinks in the isolated home, verifies
+   the effective `config/read` against the measured Codex 0.177.4 shape
+   (`mcp_servers` empty, nested `features.*=false`, `web_search=disabled`,
+   `default_permissions`, `permissions.<profile>.network.enabled=false`, and the
+   expected `permissions.<profile>.filesystem` grants/denies — blocking as
+   unproven on any missing field or unexpected read/write grant), and collapses
+   nested filesystem denies to minimal roots. `grantCaseAccess` prevalidates
+   every selected claim before creating any grant so an invalid claim leaves no
+   partial case-processing grants. The JSON-RPC client rejects initialize errors, never
    fabricates completion on exit/timeout, and records usage only when the model
    and both token counts were observed. Automatic memory extraction is not
    implemented and is reported truthfully. Browser/email dispatch remain

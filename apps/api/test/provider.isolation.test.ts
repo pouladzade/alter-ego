@@ -190,57 +190,135 @@ describe('minimalDenyRoots', () => {
 
 describe('verifyEffectiveConfig', () => {
   const profileId = 'alter-ego-test';
+  const contextDir = '/var/tmp/ctx';
+  const runtimeDir = '/var/tmp/rt';
 
-  function cleanConfig(): Record<string, unknown> {
+  function filesystem(overrides: Record<string, string> = {}): Record<string, unknown> {
     return {
-      mcp_servers: {},
-      apps: false,
-      browser_use: false,
-      computer_use: false,
-      web_search: 'disabled',
-      default_permissions: profileId,
-      network_access: false,
+      ':minimal': 'read',
+      ':root': 'deny',
+      ':tmpdir': 'deny',
+      ':slash_tmp': 'deny',
+      [contextDir]: 'read',
+      [runtimeDir]: 'write',
+      // Extra deny entries (owner home / data / isolated home) are allowed.
+      '/home/owner': 'deny',
+      ...overrides,
     };
   }
 
-  it('accepts a config with no MCP, disabled capabilities, and the right profile/network', () => {
-    expect(verifyEffectiveConfig(cleanConfig(), profileId)).toEqual({ ok: true, reason: null });
+  function cleanConfig(): Record<string, unknown> {
+    return {
+      // The actual Codex 0.177.4 `config/read` shape: top-level apps/browser_use/
+      // computer_use are null (not booleans); the feature flags live under
+      // `features`, and network/filesystem live under the active permission profile.
+      apps: null,
+      browser_use: null,
+      computer_use: null,
+      mcp_servers: {},
+      features: { apps: false, browser_use: false, computer_use: false },
+      web_search: 'disabled',
+      default_permissions: profileId,
+      permissions: {
+        [profileId]: {
+          network: { enabled: false },
+          filesystem: filesystem(),
+        },
+      },
+    };
+  }
+
+  function check(config: Record<string, unknown>): { ok: boolean; reason: string | null } {
+    return verifyEffectiveConfig(config, profileId, { contextDir, runtimeDir });
+  }
+
+  it('accepts the observed Codex 0.177.4 config shape with the expected grants/denies', () => {
+    expect(check(cleanConfig())).toEqual({ ok: true, reason: null });
   });
 
   it('blocks when an inherited MCP server is enabled', () => {
     const config = cleanConfig();
     config['mcp_servers'] = { evil: { command: 'x' } };
-    const check = verifyEffectiveConfig(config, profileId);
-    expect(check.ok).toBe(false);
-    expect(check.reason).toContain('MCP');
+    const result = check(config);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain('MCP');
   });
 
-  it('blocks when apps/browser/computer/web is not disabled', () => {
+  it('blocks when a feature flag (apps/browser/computer) is enabled', () => {
     for (const key of ['apps', 'browser_use', 'computer_use'] as const) {
       const config = cleanConfig();
-      config[key] = true;
-      const check = verifyEffectiveConfig(config, profileId);
-      expect(check.ok).toBe(false);
-      expect(check.reason).toContain(key);
+      (config['features'] as Record<string, unknown>)[key] = true;
+      const result = check(config);
+      expect(result.ok).toBe(false);
+      expect(result.reason).toContain(key);
     }
-    const webConfig = cleanConfig();
-    webConfig['web_search'] = 'enabled';
-    expect(verifyEffectiveConfig(webConfig, profileId).ok).toBe(false);
   });
 
-  it('blocks as unproven when a required field is not exposed', () => {
+  it('blocks when web_search is not disabled', () => {
     const config = cleanConfig();
-    delete config['mcp_servers'];
-    const check = verifyEffectiveConfig(config, profileId);
-    expect(check.ok).toBe(false);
-    expect(check.reason).toContain('unproven');
+    config['web_search'] = 'enabled';
+    expect(check(config).ok).toBe(false);
+  });
+
+  it('blocks when the profile network is enabled', () => {
+    const config = cleanConfig();
+    ((config['permissions'] as Record<string, unknown>)[profileId] as Record<string, unknown>)[
+      'network'
+    ] = { enabled: true };
+    const result = check(config);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain('network');
   });
 
   it('blocks when the active default profile does not match the generated id', () => {
     const config = cleanConfig();
     config['default_permissions'] = 'alter-ego-narrow';
-    const check = verifyEffectiveConfig(config, profileId);
-    expect(check.ok).toBe(false);
-    expect(check.reason).toContain('profile');
+    const result = check(config);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain('profile');
+  });
+
+  it('blocks as unproven when a required field is not exposed', () => {
+    const config = cleanConfig();
+    delete config['mcp_servers'];
+    const result = check(config);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain('unproven');
+  });
+
+  it('blocks as unproven when the generated profile is missing', () => {
+    const config = cleanConfig();
+    config['permissions'] = {};
+    expect(check(config).ok).toBe(false);
+  });
+
+  it('blocks when a required filesystem grant/deny is missing or wrong', () => {
+    const missing = cleanConfig();
+    const missingProfile = (missing['permissions'] as Record<string, unknown>)[profileId] as Record<
+      string,
+      unknown
+    >;
+    delete (missingProfile['filesystem'] as Record<string, unknown>)[':minimal'];
+    expect(check(missing).ok).toBe(false);
+
+    const wrong = cleanConfig();
+    const wrongProfile = (wrong['permissions'] as Record<string, unknown>)[profileId] as Record<
+      string,
+      unknown
+    >;
+    (wrongProfile['filesystem'] as Record<string, unknown>)[contextDir] = 'write';
+    expect(check(wrong).ok).toBe(false);
+  });
+
+  it('blocks on an unexpected extra read/write grant', () => {
+    const config = cleanConfig();
+    const profile = (config['permissions'] as Record<string, unknown>)[profileId] as Record<
+      string,
+      unknown
+    >;
+    (profile['filesystem'] as Record<string, unknown>)['/etc'] = 'read';
+    const result = check(config);
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain('grant');
   });
 });
