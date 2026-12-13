@@ -7,10 +7,12 @@ import { join } from 'node:path';
 import type { DatabaseConnection } from '@alter-ego/storage';
 import {
   ActionRepository,
+  AppMetaRepository,
   DraftRepository,
   GrantRepository,
   MailConnectionRepository,
   MailDispatchRepository,
+  MailImportRepository,
 } from '@alter-ego/storage';
 import { AppModule } from '../src/app.module';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
@@ -20,7 +22,8 @@ import { MailService, MAIL_TOKEN_CLIENT, MAIL_API_CLIENT } from '../src/integrat
 import { JobSourceService } from '../src/integrations/jobs.service';
 import type { GmailApiClient, GmailMessage } from '../src/integrations/gmail-api';
 import { MailSendUnknownError } from '../src/integrations/gmail-api';
-import type { TokenClient } from '../src/integrations/gmail-oauth';
+import type { OAuthTokens, TokenClient } from '../src/integrations/gmail-oauth';
+import { KEY_PROVIDER, type KeyProvider } from '../src/integrations/key-provider';
 import { DATABASE } from '../src/storage/storage.module';
 
 const OWNER_CTX: AuthorizationContext = {
@@ -35,8 +38,21 @@ const READ_ONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 
 class FakeTokenClient implements TokenClient {
   exchangeScope = FULL_SCOPE;
+  receivedVerifier: string | null = null;
+  receivedClientSecret: string | null = null;
+  exchangeError: Error | null = null;
 
-  exchangeCode() {
+  async exchangeCode(params: {
+    code: string;
+    redirectUri: string;
+    codeVerifier: string;
+    clientSecret?: string;
+  }): Promise<OAuthTokens> {
+    this.receivedVerifier = params.codeVerifier;
+    this.receivedClientSecret = params.clientSecret ?? null;
+    if (this.exchangeError) {
+      return Promise.reject(this.exchangeError);
+    }
     return Promise.resolve({
       accessToken: 'ya29.fake-access-token',
       refreshToken: '1//fake-refresh-token',
@@ -45,7 +61,7 @@ class FakeTokenClient implements TokenClient {
     });
   }
 
-  refresh() {
+  refresh(): Promise<OAuthTokens> {
     return Promise.resolve({
       accessToken: 'ya29.fake-access-token',
       refreshToken: null,
@@ -58,6 +74,8 @@ class FakeTokenClient implements TokenClient {
 class FakeGmailApiClient implements GmailApiClient {
   sendError: Error | null = null;
   sentLookup: { id: string } | null = null;
+  lastSend: { mime: string; threadId: string | null } | null = null;
+  profileEmail = 'owner@example.test';
 
   listMessages(): Promise<Array<{ id: string; threadId: string }>> {
     return Promise.resolve([{ id: 'msg-1', threadId: 'thread-1' }]);
@@ -77,14 +95,15 @@ class FakeGmailApiClient implements GmailApiClient {
   }
 
   getProfile(): Promise<{ email: string }> {
-    return Promise.resolve({ email: 'owner@example.test' });
+    return Promise.resolve({ email: this.profileEmail });
   }
 
-  send(): Promise<{ id: string; threadId: string }> {
+  send(mime: string, threadId: string | null): Promise<{ id: string; threadId: string }> {
+    this.lastSend = { mime, threadId };
     if (this.sendError) {
       return Promise.reject(this.sendError);
     }
-    return Promise.resolve({ id: 'sent-id', threadId: 'sent-thread' });
+    return Promise.resolve({ id: 'sent-id', threadId: threadId ?? 'sent-thread' });
   }
 
   searchSent(): Promise<{ id: string } | null> {
@@ -106,6 +125,9 @@ let actions: ActionRepository;
 let drafts: DraftRepository;
 let grants: GrantRepository;
 let dispatches: MailDispatchRepository;
+let appMeta: AppMetaRepository;
+let imports: MailImportRepository;
+let keyProvider: KeyProvider;
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'alter-ego-integrations-'));
@@ -134,6 +156,10 @@ beforeAll(async () => {
   drafts = app.get(DraftRepository);
   grants = app.get(GrantRepository);
   dispatches = app.get(MailDispatchRepository);
+  appMeta = app.get(AppMetaRepository);
+  imports = app.get(MailImportRepository);
+  keyProvider = app.get(KEY_PROVIDER);
+  keyProvider.setup('synthetic-test-passphrase');
 });
 
 afterAll(async () => {
@@ -270,7 +296,7 @@ describe('Gmail send, unknown outcome, and reconciliation', () => {
     expect(result.dispatch?.rfc822MessageId).toContain('@alter-ego.local');
   });
 
-  it('marks an unknown outcome on timeout and reconciles failure when Sent has no match', async () => {
+  it('keeps an unknown outcome pending when Sent has no match (absence is not failure)', async () => {
     apiClient.sendError = new MailSendUnknownError('network timeout');
     const { actionId } = await prepareApprovedReply();
     mail.authorizeSend(OWNER_CTX, actionId);
@@ -282,8 +308,9 @@ describe('Gmail send, unknown outcome, and reconciliation', () => {
 
     apiClient.sentLookup = null;
     const reconciled = await mail.reconcile(OWNER_CTX, actionId);
-    expect(reconciled.outcome).toBe('confirmed_failure');
-    expect(actions.getById(actionId)?.state).toBe('ConfirmedFailure');
+    expect(reconciled.outcome).toBe('still_unknown');
+    // Absence of the rfc822msgid in Sent is not proof of failure.
+    expect(actions.getById(actionId)?.state).toBe('OutcomeUnknown');
     apiClient.sendError = null;
   });
 
@@ -341,15 +368,41 @@ describe('LinkedIn-assisted job source', () => {
     expect(confirmed.confirmedAt).not.toBeNull();
   });
 
-  it('accepts a LinkedIn job alert and rejects non-LinkedIn links', () => {
+  it('accepts a LinkedIn job alert referencing an imported message and rejects others', () => {
+    const conn = connections.create({ clientId: 'synthetic-client-id' });
+    const imported = imports.create({
+      connectionId: conn.id,
+      gmailMessageId: 'alert-msg-1',
+      gmailThreadId: 'alert-thread-1',
+      rfc822MessageId: '<alert-msg-1@mail.example>',
+      subject: 'New job alert',
+      fromAddress: 'jobs-listings@linkedin.com',
+      toAddress: null,
+      date: null,
+      body: 'a job alert',
+      bodySha256: 'a'.repeat(64),
+      source: 'alert',
+      provenance: 'gmail:alert-msg-1:alert-thread-1',
+      grantId: 'grant-1',
+    });
+
     const alert = jobs.create(OWNER_CTX, {
       kind: 'linkedin_alert',
-      ref: 'imported-mail-id',
+      ref: imported.id,
       role: 'frontend engineer',
     });
     expect(alert.status).toBe('pending_review');
-    expect(jobs.list(OWNER_CTX).some((s) => s.id === alert.id)).toBe(true);
 
+    // A non-existent import reference is rejected (provenance validation).
+    expect(() =>
+      jobs.create(OWNER_CTX, {
+        kind: 'linkedin_alert',
+        ref: 'does-not-exist',
+        role: 'engineer',
+      }),
+    ).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+
+    // A non-LinkedIn link is rejected.
     expect(() =>
       jobs.create(OWNER_CTX, {
         kind: 'linkedin_link',
@@ -357,5 +410,106 @@ describe('LinkedIn-assisted job source', () => {
         role: 'engineer',
       }),
     ).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+
+    // A plain-HTTP LinkedIn URL is rejected (HTTPS is required).
+    expect(() =>
+      jobs.create(OWNER_CTX, {
+        kind: 'linkedin_link',
+        ref: 'http://www.linkedin.com/jobs/view/123',
+        role: 'engineer',
+      }),
+    ).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+  });
+});
+
+describe('Gmail OAuth PKCE and state', () => {
+  it('includes a code challenge and method in the authorization URL', () => {
+    const view = mail.configure(OWNER_CTX, 'synthetic-client-id');
+    const authUrl = view.authorizationUrl;
+    expect(authUrl).not.toBeNull();
+    const parsed = new URL(authUrl as string);
+    expect(parsed.searchParams.get('code_challenge')).toBeTruthy();
+    expect(parsed.searchParams.get('code_challenge_method')).toBe('S256');
+  });
+
+  it('rejects a forged state', async () => {
+    mail.configure(OWNER_CTX, 'synthetic-client-id');
+    await expect(mail.complete(OWNER_CTX, 'synthetic-auth-code', 'forged-state')).rejects.toThrow(
+      expect.objectContaining({ code: 'VALIDATION' }),
+    );
+  });
+
+  it('rejects a replayed state (state is one-time)', async () => {
+    const view = mail.configure(OWNER_CTX, 'synthetic-client-id');
+    const state = new URL(view.authorizationUrl as string).searchParams.get('state') as string;
+    await mail.complete(OWNER_CTX, 'synthetic-auth-code', state);
+    // A second completion with the same state must fail (state already consumed).
+    await expect(mail.complete(OWNER_CTX, 'synthetic-auth-code', state)).rejects.toThrow();
+  });
+
+  it('rejects an expired state', async () => {
+    mail.configure(OWNER_CTX, 'synthetic-client-id');
+    const connection = connections.list().at(-1);
+    expect(connection).toBeTruthy();
+    // Force the pending state to be already expired.
+    const key = `gmail_oauth_state:${(connection as { id: string }).id}`;
+    const raw = appMeta.get(key);
+    expect(raw).toBeTruthy();
+    const pending = JSON.parse(raw as string) as {
+      state: string;
+      verifier: string;
+      challenge: string;
+      expiresAt: number;
+    };
+    appMeta.set(key, JSON.stringify({ ...pending, expiresAt: Date.now() - 1000 }));
+    await expect(mail.complete(OWNER_CTX, 'synthetic-auth-code', pending.state)).rejects.toThrow(
+      expect.objectContaining({ code: 'VALIDATION' }),
+    );
+  });
+
+  it('passes the PKCE verifier and optional client secret to the token exchange', async () => {
+    const view = mail.configure(OWNER_CTX, 'synthetic-client-id', 'synthetic-client-secret');
+    const state = new URL(view.authorizationUrl as string).searchParams.get('state') as string;
+    await mail.complete(OWNER_CTX, 'synthetic-auth-code', state);
+    expect(tokenClient.receivedVerifier).toBeTruthy();
+    expect((tokenClient.receivedVerifier as string).length).toBeGreaterThanOrEqual(43);
+    expect(tokenClient.receivedClientSecret).toBe('synthetic-client-secret');
+  });
+});
+
+describe('Gmail threading and header safety', () => {
+  it('binds the reply to the imported thread and preserves In-Reply-To/References', async () => {
+    const { actionId } = await prepareApprovedReply();
+    mail.authorizeSend(OWNER_CTX, actionId);
+    await mail.dispatch(OWNER_CTX, actionId);
+
+    expect(apiClient.lastSend).not.toBeNull();
+    const sent = apiClient.lastSend as { mime: string; threadId: string | null };
+    expect(sent.threadId).toBe('thread-1');
+    expect(sent.mime).toContain('In-Reply-To: <msg-1@mail.example>');
+    expect(sent.mime).toContain('References: <msg-1@mail.example>');
+    // The untrusted X-Thread-Id header is never emitted.
+    expect(sent.mime).not.toContain('X-Thread-Id');
+  });
+
+  it('blocks dispatch when the thread binding changed after approval', async () => {
+    const { actionId, draftId } = await prepareApprovedReply();
+    mail.authorizeSend(OWNER_CTX, actionId);
+    // Tamper with the case payload's thread after approval.
+    const draft = drafts.getById(draftId);
+    if (!draft) {
+      throw new Error('draft missing');
+    }
+    db.prepare('UPDATE "case" SET payload = ? WHERE id = ?').run(
+      JSON.stringify({
+        subject: 'Interview',
+        threadRef: 'tampered-thread',
+        messageId: '<msg-1@mail.example>',
+      }),
+      draft.caseId,
+    );
+    await expect(mail.dispatch(OWNER_CTX, actionId)).rejects.toThrow(
+      expect.objectContaining({ code: 'APPROVAL_MISMATCH' }),
+    );
   });
 });

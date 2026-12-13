@@ -40,15 +40,23 @@ const DOMAIN_SCHEMA_VERSION = 1;
 
 /**
  * Canonical exact-payload string for a draft. This is what is hashed, pinned
- * in the approval snapshot, and re-verified at the dispatch boundary.
+ * in the approval snapshot, and re-verified at the dispatch boundary. For an
+ * email reply the original Gmail thread id (`threadRef`) and the RFC Message-ID
+ * being replied to (`messageId`) are included from the case payload, so the
+ * thread binding is part of the approved snapshot and any change blocks
+ * dispatch.
  */
-export function canonicalDraftPayload(draft: Draft): string {
+export function canonicalDraftPayload(draft: Draft, casePayload?: Record<string, unknown>): string {
+  const threadRef = typeof casePayload?.threadRef === 'string' ? casePayload.threadRef : undefined;
+  const messageId = typeof casePayload?.messageId === 'string' ? casePayload.messageId : undefined;
   return JSON.stringify({
     kind: draft.kind,
     subject: draft.subject,
     body: draft.body,
     recipient: draft.recipient,
     target: draft.target,
+    threadRef,
+    messageId,
   });
 }
 
@@ -270,7 +278,8 @@ export class DomainsService {
       definitionVersion: 1,
       inputSnapshotHash: null,
     });
-    const payload = canonicalDraftPayload(draft);
+    const caseRecord = this.cases.getById(draft.caseId);
+    const payload = canonicalDraftPayload(draft, caseRecord?.payload);
     const action = this.authority.prepareDraftAction(ctx, {
       runId: run.id,
       caseId: draft.caseId,

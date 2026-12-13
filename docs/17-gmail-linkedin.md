@@ -21,18 +21,25 @@ owner-selected V1 targets.
 ### OAuth (local desktop, configuration-gated)
 
 The owner supplies their own Google Cloud desktop OAuth **client id** at
-runtime (`POST /api/integrations/gmail/configure`). No client secret or
+runtime (`POST /api/integrations/gmail/configure`); an optional desktop
+**client secret** is accepted only for older web client ids that issue one
+(Google issues none for PKCE-only desktop clients). No client secret or
 credentials are bundled in the repository. The flow is the manual copy/paste
-desktop flow:
+desktop flow and follows the native-app PKCE guidance:
 
-1. The app builds an authorization URL (`access_type=offline`,
-   `prompt=consent`) with a random `state` and the scopes rendered explicitly,
-   so consent shows exactly what is requested.
-2. The owner authorizes in a browser and pastes the `code` and `state` from the
+1. The app generates an RFC 7636 **S256 code challenge/verifier** and a
+   high-entropy `state` bound to a short-lived, one-time server session (10
+   minute TTL, consumed exactly once). Only the _challenge_ is placed in the
+   authorization URL — the verifier never leaves the server in a URL, so no
+   verifier or token ever lands in browser history.
+2. The authorization URL (`access_type=offline`, `prompt=consent`,
+   `code_challenge_method=S256`) renders the scopes explicitly, so consent
+   shows exactly what is requested.
+3. The owner authorizes in a browser and pastes the `code` and `state` from the
    redirect back into the app (`POST /api/integrations/gmail/complete`).
-3. The app exchanges the code for tokens, verifies the granted `scope` includes
-   both required scopes, and rejects the connection with a scope-denied error
-   otherwise.
+4. The app verifies the `state` (constant-time, unexpired, unconsumed), consumes
+   it, then exchanges the code with the `code_verifier` at the token endpoint.
+   A forged, expired, or replayed state — or a wrong verifier — is rejected.
 
 Requested scopes are the minimal, separate:
 
@@ -42,40 +49,71 @@ Requested scopes are the minimal, separate:
 The full `https://mail.google.com/` scope and `gmail.modify` are never
 requested.
 
-### Token storage (encrypted at rest)
+### Token storage (encrypted at rest, passphrase-derived key)
 
 The refresh token is sealed with AES-256-GCM into the `secret` table (nonce +
-ciphertext only). The key is held owner-only (0600) in the data directory by
-`LocalFileKeyProvider`; the production upgrade path is an OS keyring. No token
-is ever logged, stored in the repository, placed in model context, or embedded
-in a URL beyond the OAuth callback. Every secret the connector sees is
+ciphertext only). The key is derived from an owner passphrase with scrypt by
+`LocalFileKeyProvider` and has an explicit **setup/unlock/lock lifecycle**:
+
+- `setup(passphrase)` creates the key once; it refuses to overwrite an existing
+  key, so a restart can never silently mint a replacement key over existing
+  ciphertext.
+- `unlock(passphrase)` loads the key and validates the passphrase _before_
+  accepting it (a wrong passphrase is rejected without decrypting anything).
+- `lock()` drops the in-memory key; a locked process cannot seal or open
+  secrets.
+- Only a random salt and a keyed verifier are written to disk (0600, inside the
+  0700 data directory) — never the raw key or the passphrase, so the key does
+  not sit beside the ciphertext.
+
+**Threat model (honest limit).** This protects against casual disk access: an
+attacker who copies the data directory and the database cannot decrypt refresh
+tokens without the owner passphrase. It does _not_ protect against a process
+with the passphrase or the derived key already loaded in memory, and a lost
+passphrase makes the stored secrets unreadable. The OS keyring remains the
+production upgrade path. The passphrase is never logged or placed in a URL.
+No token is ever logged, stored in the repository, placed in model context, or
+embedded in a URL beyond the OAuth callback. Every secret the connector sees is
 registered in a `Redactor` and scrubbed from any error or log output.
 
 ### Import (owner-selected only)
 
 `POST /api/integrations/gmail/import` imports a single message by its Gmail
-message + thread id — never the whole mailbox. The message body is sanitized to
-plain text and re-hashed; the import records provenance
+message + thread id — never the whole mailbox. The fetched message's thread id
+must match the supplied thread id, and the sender address and RFC Message-ID are
+validated against header injection before they are stored. The message body is
+sanitized to plain text and re-hashed; the import records provenance
 (`gmail:<messageId>:<threadId>`) and a link to the read grant that authorized
 it. Duplicate imports are deduplicated by `(connection, gmail_message_id)`.
 
 ### Drafts and dispatch
 
 Replies are composed as versioned `email_reply` drafts (target = the Gmail
-connection id) through the existing domains/approval flow. Dispatch:
+connection id) through the existing domains/approval flow. The case payload
+carries the original Gmail thread id and RFC Message-ID, which are folded into
+the canonical draft payload so the **recipient, thread, subject, and body are
+all pinned in the approved snapshot**; any mismatch blocks dispatch. Dispatch:
 
 1. Re-runs `verifyDispatch` (fresh `act` grant + approval snapshot hash +
-   `valid_until` + recipient/target/version fingerprint).
+   `valid_until` + recipient/target/version fingerprint, where the payload hash
+   covers thread + in-reply-to).
 2. Verifies recipient/thread/subject against the approved snapshot.
-3. Performs a fresh `disclose` grant check.
-4. Claims the action with a transactional compare-and-swap (duplicate
+3. Validates From/To/Message-ID/In-Reply-To/References against header injection
+   and RFC 2047-encodes a non-ASCII Subject; the untrusted `X-Thread-Id` header
+   is never emitted.
+4. Performs a fresh `disclose` grant check.
+5. Claims the action with a transactional compare-and-swap (duplicate
    prevention), records the stable RFC Message-ID **before** the API call.
-5. Sends via `gmail.send`.
+6. Sends via `gmail.send` bound to the original Gmail `threadId`, preserving
+   `In-Reply-To`/`References` so the reply threads correctly.
 
 Gmail `send` has no idempotency key, so the stable Message-ID is the
 reconciliation key: unknown outcomes (timeout/network/5xx) mark the action
-`OutcomeUnknown` and are reconciled by searching Sent via `rfc822msgid`, never
-auto-retried. Definite API rejections are recorded `ConfirmedFailure`.
+`OutcomeUnknown` and are reconciled by searching Sent via `rfc822msgid`. A found
+message confirms success; the **absence of the Message-ID in Sent is not proof
+of failure** (Sent can lag or be filtered), so the action stays `OutcomeUnknown`
+and is never auto-retried on that basis. Definite API rejections are recorded
+`ConfirmedFailure`.
 
 ### Health
 
@@ -84,13 +122,15 @@ auto-retried. Definite API rejections are recorded `ConfirmedFailure`.
 
 ## LinkedIn-assisted job source
 
-`POST /api/integrations/jobs` registers a `linkedin_link` (a URL that must be a
-`linkedin.com` host) or a `linkedin_alert` (a reference to an imported Gmail
-message). `prepare` opens a jobs case and composes a `job_application` draft.
-`handoff` records the _attempt_ (handed to the owner); `confirm` records the
-owner-confirmed _outcome_. `attemptedAt` and `confirmedAt` are stored
-separately and never conflated — a handoff is never presented as a confirmed
-submission.
+`POST /api/integrations/jobs` registers a `linkedin_link` (a URL that must be an
+**`https://`** `linkedin.com` host — plain HTTP is rejected) or a
+`linkedin_alert` (a reference to an imported Gmail message; the reference must
+resolve to an existing import, so job-alert provenance is validated). `prepare`
+opens a jobs case and composes a `job_application` draft whose body never labels
+the placeholder material as a submitted or confirmed application. `handoff`
+records the _attempt_ (handed to the owner); `confirm` records the
+owner-confirmed _outcome_. `attemptedAt` and `confirmedAt` are stored separately
+and never conflated — a handoff is never presented as a confirmed submission.
 
 ## Honest limits
 

@@ -125,7 +125,8 @@ describe('mail dispatch', () => {
       actionId: 'action-1',
       connectionId: connection.id,
       rfc822MessageId: '<action-1@alter-ego.local>',
-      gmailThreadId: null,
+      gmailThreadId: 'thread-1',
+      inReplyTo: '<msg-1@mail.example>',
       toAddress: 'recruiter@example.test',
       subject: 'Re: Interview',
     });
@@ -144,6 +145,7 @@ describe('mail dispatch', () => {
         connectionId: connection.id,
         rfc822MessageId: '<action-1@alter-ego.local>',
         gmailThreadId: null,
+        inReplyTo: null,
         toAddress: 'recruiter@example.test',
         subject: 'dup',
       }),

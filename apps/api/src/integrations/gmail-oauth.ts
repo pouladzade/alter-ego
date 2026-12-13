@@ -1,4 +1,5 @@
 import type { HttpTransport } from './transport';
+import { PKCE_METHOD } from './pkce';
 
 /** OAuth 2.0 token response (access + optional refresh token). */
 export interface OAuthTokens {
@@ -13,7 +14,12 @@ export interface OAuthTokens {
  * real implementation posts to Google's OAuth endpoints; tests inject a fake.
  */
 export interface TokenClient {
-  exchangeCode(params: { code: string; redirectUri: string }): Promise<OAuthTokens>;
+  exchangeCode(params: {
+    code: string;
+    redirectUri: string;
+    codeVerifier: string;
+    clientSecret?: string;
+  }): Promise<OAuthTokens>;
   refresh(params: { refreshToken: string }): Promise<OAuthTokens>;
 }
 
@@ -25,14 +31,18 @@ export const OAUTH_REDIRECT_URI = 'http://127.0.0.1:3000/oauth2callback';
 
 /**
  * Builds the authorization URL shown to the owner. `scope` is rendered
- * explicitly so consent displays exactly the requested access, and
- * `access_type=offline&prompt=consent` yields a refresh token.
+ * explicitly so consent displays exactly the requested access,
+ * `access_type=offline&prompt=consent` yields a refresh token, and the S256
+ * `code_challenge` (never the verifier) is placed in the URL for PKCE. Only
+ * the challenge leaves the server in a URL, so neither the verifier nor any
+ * token ever lands in browser history.
  */
 export function buildAuthorizationUrl(input: {
   clientId: string;
   redirectUri: string;
   scopes: readonly string[];
   state: string;
+  codeChallenge: string;
 }): string {
   const params = new URLSearchParams({
     client_id: input.clientId,
@@ -42,6 +52,8 @@ export function buildAuthorizationUrl(input: {
     access_type: 'offline',
     prompt: 'consent',
     state: input.state,
+    code_challenge: input.codeChallenge,
+    code_challenge_method: PKCE_METHOD,
   });
   return `${AUTHORIZE_URL}?${params.toString()}`;
 }
@@ -52,23 +64,41 @@ export class HttpTokenClient implements TokenClient {
     private readonly transport: HttpTransport,
     private readonly clientId: string,
     private readonly redirectUri: string,
+    private readonly clientSecret?: string,
   ) {}
 
-  async exchangeCode(params: { code: string; redirectUri: string }): Promise<OAuthTokens> {
-    return this.post({
+  async exchangeCode(params: {
+    code: string;
+    redirectUri: string;
+    codeVerifier: string;
+    clientSecret?: string;
+  }): Promise<OAuthTokens> {
+    const form: Record<string, string> = {
       code: params.code,
       client_id: this.clientId,
       redirect_uri: params.redirectUri,
       grant_type: 'authorization_code',
-    });
+      code_verifier: params.codeVerifier,
+    };
+    // A desktop client secret is optional (Google issues none for PKCE-only
+    // desktop clients); include it only when one was configured.
+    const secret = params.clientSecret ?? this.clientSecret;
+    if (secret) {
+      form.client_secret = secret;
+    }
+    return this.post(form);
   }
 
   async refresh(params: { refreshToken: string }): Promise<OAuthTokens> {
-    return this.post({
+    const form: Record<string, string> = {
       refresh_token: params.refreshToken,
       client_id: this.clientId,
       grant_type: 'refresh_token',
-    });
+    };
+    if (this.clientSecret) {
+      form.client_secret = this.clientSecret;
+    }
+    return this.post(form);
   }
 
   private async post(form: Record<string, string>): Promise<OAuthTokens> {

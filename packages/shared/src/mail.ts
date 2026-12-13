@@ -27,6 +27,7 @@ export type MailConnectionStatus = z.infer<typeof mailConnectionStatusSchema>;
 export const mailConnectionSchema = z.object({
   id: z.string(),
   clientId: z.string(),
+  clientSecret: z.string().nullable(),
   email: z.string().nullable(),
   status: mailConnectionStatusSchema,
   scopesGranted: z.array(z.string()),
@@ -53,6 +54,7 @@ export type MailConnectionStatusView = z.infer<typeof mailConnectionStatusViewSc
 
 export const configureMailInputSchema = z.object({
   clientId: z.string().min(1),
+  clientSecret: z.string().optional(),
 });
 export type ConfigureMailInput = z.infer<typeof configureMailInputSchema>;
 
@@ -109,6 +111,7 @@ export const mailDispatchSchema = z.object({
   connectionId: z.string(),
   rfc822MessageId: z.string(),
   gmailThreadId: z.string().nullable(),
+  inReplyTo: z.string().nullable(),
   toAddress: z.string(),
   subject: z.string(),
   sentMessageId: z.string().nullable(),
@@ -172,3 +175,18 @@ export const createJobSourceInputSchema = z.object({
   location: z.string().optional(),
 });
 export type CreateJobSourceInput = z.infer<typeof createJobSourceInputSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* At-rest secret key lifecycle (owner passphrase)                            */
+/* -------------------------------------------------------------------------- */
+
+export const secretKeyPassphraseInputSchema = z.object({
+  passphrase: z.string().min(1),
+});
+export type SecretKeyPassphraseInput = z.infer<typeof secretKeyPassphraseInputSchema>;
+
+export const secretKeyStatusSchema = z.object({
+  configured: z.boolean(),
+  unlocked: z.boolean(),
+});
+export type SecretKeyStatus = z.infer<typeof secretKeyStatusSchema>;

@@ -55,10 +55,15 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
    embedder only after the model size, quality, and packaging gate is measured.
 
 The Gmail connector + LinkedIn-assisted job source are implemented on
-`feat/v1-gmail` (see [17-gmail-linkedin.md](../17-gmail-linkedin.md)): a
-configuration-gated OAuth desktop flow, encrypted refresh tokens, owner-selected
-imports, exact-payload dispatch with `rfc822msgid` reconciliation, and a
-LinkedIn link/alert handoff. This is synthetic-only; the connector remains
+`feat/v1-gmail` (see [17-gmail-linkedin.md](../17-gmail-linkedin.md)). A
+supervisor review of that branch produced focused hardening fixes, now applied
+and under test: OAuth PKCE (S256) with a short-lived one-time state and optional
+desktop client secret; a passphrase-derived at-rest key with an explicit
+setup/unlock/lock lifecycle (never a raw key beside ciphertext); header-injection
+and UTF-8 Subject hardening with thread + in-reply-to pinned in the approved
+snapshot; `rfc822msgid` reconciliation that keeps absence-of-Sent pending instead
+of treating it as failure; and HTTPS-only LinkedIn links with validated
+job-alert provenance. This is synthetic-only; the connector remains
 configured-but-disconnected until the owner supplies a client id and completes
 OAuth.
 

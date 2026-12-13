@@ -70,18 +70,26 @@ pending owner review ([16](16-operations.md)).
 
 - Gmail and LinkedIn are the owner-selected V1 integration targets.
 - Gmail uses a configuration-gated local OAuth desktop flow with a
-  user-provided client id (no bundled client secret). The requested scopes are
-  the minimal, separate `gmail.readonly` and `gmail.send`; the full
+  user-provided client id. The flow is PKCE (**S256 challenge/verifier**) with
+  a high-entropy `state` bound to a short-lived, one-time server session; an
+  optional desktop client secret is accepted only if issued. The requested
+  scopes are the minimal, separate `gmail.readonly` and `gmail.send`; the full
   `mail.google.com` scope and `gmail.modify` are never requested.
-- Refresh tokens are encrypted at rest with AES-256-GCM behind an owner-only
-  key (0600 `LocalFileKeyProvider`; OS keyring is the production upgrade path).
+- Refresh tokens are encrypted at rest with AES-256-GCM behind a key derived
+  from an owner passphrase (scrypt) with an explicit setup/unlock/lock
+  lifecycle. The key provider stores only a salt + keyed verifier (never the
+  raw key or passphrase), refuses to overwrite an existing key, and validates a
+  wrong passphrase before accepting an unlock. OS keyring remains the
+  production upgrade path.
 - Gmail `send` has no idempotency key, so dispatch records a stable RFC
   Message-ID before the call and reconciles unknown outcomes by searching Sent
-  via `rfc822msgid`; unknown outcomes are never auto-retried.
-- LinkedIn is a job _source_ only (user-pasted links or imported job-alert
-  email); submission is handed off to the owner. No scraping, login, or
-  automated UI submission is implemented, per the LinkedIn User Agreement and
-  Apply Connect policy ([17](17-gmail-linkedin.md)).
+  via `rfc822msgid`. A found message confirms success; the _absence_ of the
+  Message-ID in Sent is not proof of failure, so the action stays
+  `OutcomeUnknown` and is never auto-retried on that basis.
+- LinkedIn is a job _source_ only (user-pasted HTTPS links or imported job-alert
+  email with validated provenance); submission is handed off to the owner. No
+  scraping, login, or automated UI submission is implemented, per the LinkedIn
+  User Agreement and Apply Connect policy ([17](17-gmail-linkedin.md)).
 
 ## Open questions and gates
 

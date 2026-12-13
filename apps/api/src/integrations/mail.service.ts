@@ -1,5 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type {
   Action,
   Approval,
@@ -17,6 +17,7 @@ import {
   AppMetaRepository,
   ApprovalRepository,
   AuditRepository,
+  CaseRepository,
   DraftRepository,
   MailConnectionRepository,
   MailDispatchRepository,
@@ -35,10 +36,16 @@ import {
   OAUTH_REDIRECT_URI,
   type TokenClient,
 } from './gmail-oauth';
+import { generatePkcePair } from './pkce';
 import type { HttpTransport } from './transport';
 import { Redactor } from './redact';
 import { sanitizeHtmlBody } from './sanitize';
-import { buildTextMime, makeMessageId } from './message-id';
+import {
+  assertSafeHeaderValue,
+  buildTextMime,
+  isWellFormedMessageId,
+  makeMessageId,
+} from './message-id';
 import { SecretStore } from './secret-store';
 
 export const MAIL_TRANSPORT = 'MAIL_TRANSPORT';
@@ -53,6 +60,23 @@ export interface MailSendResult {
 function sha256(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
+
+function timingSafeEqualStrings(a: string, b: string): boolean {
+  const ba = Buffer.from(a, 'utf8');
+  const bb = Buffer.from(b, 'utf8');
+  return ba.length === bb.length && timingSafeEqual(ba, bb);
+}
+
+/** A short-lived, one-time OAuth authorization attempt. */
+interface PendingOAuth {
+  state: string;
+  verifier: string;
+  challenge: string;
+  expiresAt: number;
+}
+
+/** How long an OAuth authorization attempt remains valid before it expires. */
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 
 interface ActionContext {
   action: Action;
@@ -84,6 +108,7 @@ export class MailService {
     @Inject(MailDispatchRepository) private readonly dispatches: MailDispatchRepository,
     @Inject(AppMetaRepository) private readonly appMeta: AppMetaRepository,
     @Inject(DraftRepository) private readonly drafts: DraftRepository,
+    @Inject(CaseRepository) private readonly cases: CaseRepository,
     @Inject(ActionRepository) private readonly actions: ActionRepository,
     @Inject(ApprovalRepository) private readonly approvals: ApprovalRepository,
     @Inject(AuditRepository) private readonly audit: AuditRepository,
@@ -112,14 +137,17 @@ export class MailService {
       };
     }
     const authorizing = connection.status === 'authorizing';
-    const authorizationUrl = authorizing
-      ? buildAuthorizationUrl({
-          clientId: connection.clientId,
-          redirectUri: OAUTH_REDIRECT_URI,
-          scopes: GMAIL_REQUIRED_SCOPES,
-          state: this.appMeta.get(`gmail_oauth_state:${connection.id}`) ?? '',
-        })
-      : null;
+    const pending = authorizing ? this.readPending(connection.id) : null;
+    const authorizationUrl =
+      authorizing && pending && !this.isExpired(pending)
+        ? buildAuthorizationUrl({
+            clientId: connection.clientId,
+            redirectUri: OAUTH_REDIRECT_URI,
+            scopes: GMAIL_REQUIRED_SCOPES,
+            state: pending.state,
+            codeChallenge: pending.challenge,
+          })
+        : null;
     return {
       configured: true,
       connected: connection.status === 'connected',
@@ -127,15 +155,31 @@ export class MailService {
       scopes: connection.scopesGranted,
       email: connection.email,
       authorizationUrl,
-      blockedReason: null,
+      blockedReason:
+        authorizing && !authorizationUrl ? 'OAuth authorization expired; reconfigure' : null,
     };
   }
 
-  configure(ctx: AuthorizationContext, clientId: string): MailConnectionStatusView {
+  configure(
+    ctx: AuthorizationContext,
+    clientId: string,
+    clientSecret?: string,
+  ): MailConnectionStatusView {
     requireOwner(ctx);
-    const connection = this.connections.create({ clientId });
-    const state = randomBytes(16).toString('hex');
-    this.appMeta.set(`gmail_oauth_state:${connection.id}`, state);
+    const connection = this.connections.create(
+      clientSecret === undefined ? { clientId } : { clientId, clientSecret },
+    );
+    const pkce = generatePkcePair();
+    const state = randomBytes(32).toString('hex');
+    this.appMeta.set(
+      this.stateKey(connection.id),
+      JSON.stringify({
+        state,
+        verifier: pkce.verifier,
+        challenge: pkce.challenge,
+        expiresAt: Date.now() + OAUTH_STATE_TTL_MS,
+      } satisfies PendingOAuth),
+    );
     this.connections.setStatus(connection.id, 'authorizing');
     this.audit.record({
       actor: 'owner',
@@ -154,14 +198,31 @@ export class MailService {
     if (!connection || connection.status !== 'authorizing') {
       throw validation('no Gmail authorization in progress');
     }
-    const expected = this.appMeta.get(`gmail_oauth_state:${connection.id}`);
-    if (!expected || expected !== state) {
+    const pending = this.readPending(connection.id);
+    if (!pending || this.isExpired(pending)) {
+      this.clearPending(connection.id);
+      throw validation('OAuth state missing or expired');
+    }
+    // Strong state bound to a short-lived, one-time server session. The state
+    // is compared in constant time and consumed exactly once below, so a forged
+    // or replayed state cannot complete the exchange.
+    if (!timingSafeEqualStrings(pending.state, state)) {
       throw validation('OAuth state mismatch');
     }
-    const tokens = await this.tokenClient(connection.clientId).exchangeCode({
-      code,
-      redirectUri: OAUTH_REDIRECT_URI,
-    });
+    // One-time: consume before the token exchange so a replay fails on the
+    // second attempt (the state is already gone).
+    this.clearPending(connection.id);
+
+    const tokens = await this.tokenClient(connection).exchangeCode(
+      connection.clientSecret === null
+        ? { code, redirectUri: OAUTH_REDIRECT_URI, codeVerifier: pending.verifier }
+        : {
+            code,
+            redirectUri: OAUTH_REDIRECT_URI,
+            codeVerifier: pending.verifier,
+            clientSecret: connection.clientSecret,
+          },
+    );
     this.redactor.register(tokens.accessToken);
     if (tokens.refreshToken) {
       this.redactor.register(tokens.refreshToken);
@@ -181,7 +242,10 @@ export class MailService {
       `gmail:${connection.id}`,
       tokens.refreshToken,
     );
-    const profile = await this.apiClient().getProfile();
+    // Use the just-issued access token to fetch the profile, before the
+    // connection is marked connected (getAccessToken requires a connected
+    // connection, so it cannot be used here).
+    const profile = await this.apiClient(() => Promise.resolve(tokens.accessToken)).getProfile();
     this.connections.setConnected(connection.id, {
       email: profile.email,
       scopesGranted: granted,
@@ -255,6 +319,19 @@ export class MailService {
       return existing;
     }
     const message = await this.apiClient().getMessage(input.gmailMessageId);
+    // The fetched message must belong to the thread the owner selected —
+    // otherwise the import would record a thread id that does not match the
+    // message being replied to.
+    if (message.threadId !== input.gmailThreadId) {
+      throw validation(
+        `fetched message thread ${message.threadId} does not match supplied thread ${input.gmailThreadId}`,
+      );
+    }
+    // The sender address becomes the reply recipient; reject header injection.
+    assertSafeHeaderValue(message.from, 'From');
+    if (message.rfc822MessageId && !isWellFormedMessageId(message.rfc822MessageId)) {
+      throw validation('fetched message has a malformed RFC Message-ID');
+    }
     const body = sanitizeHtmlBody(message.body);
     const grant = this.createReadGrant(connection.id, input.gmailMessageId);
     const source: MailImportSource = input.source ?? 'message';
@@ -287,7 +364,9 @@ export class MailService {
   /**
    * Drafts a reply to an imported message. The draft is a versioned
    * `email_reply` draft whose target is the Gmail connection id, so the later
-   * action/approval/dispatch flow scopes grants to that connection.
+   * action/approval/dispatch flow scopes grants to that connection. The case
+   * payload carries the original Gmail thread id and RFC Message-ID so the
+   * reply is threaded and its headers preserved at dispatch.
    */
   draftReply(ctx: AuthorizationContext, importId: string, body: string): Draft {
     requireOwner(ctx);
@@ -299,7 +378,11 @@ export class MailService {
     const caseRecord = this.domains.createCase(ctx, {
       goalId: null,
       domain: 'email',
-      payload: { subject: imported.subject, threadRef: imported.gmailThreadId },
+      payload: {
+        subject: imported.subject,
+        threadRef: imported.gmailThreadId,
+        messageId: imported.rfc822MessageId ?? undefined,
+      },
     });
     return this.domains.createDraft(ctx, caseRecord.id, {
       kind: 'email_reply',
@@ -350,7 +433,8 @@ export class MailService {
     requireOwner(ctx);
     const { action, connection, draft, approval } = this.loadActionContext(actionId);
 
-    const payload = canonicalDraftPayload(draft);
+    const caseRecord = this.cases.getById(draft.caseId);
+    const payload = canonicalDraftPayload(draft, caseRecord?.payload);
     this.authority.verifyDispatch(actionId, payload);
 
     if (approval.snapshot.recipient !== draft.recipient) {
@@ -358,6 +442,18 @@ export class MailService {
     }
     if (approval.snapshot.target !== draft.target) {
       throw approvalMismatch('thread/target changed after approval');
+    }
+
+    // Thread binding comes from the approved case payload. Any change to it is
+    // caught by the payload-hash check above (canonicalDraftPayload includes
+    // threadRef/messageId), but validate the values before they reach MIME.
+    const threadId =
+      typeof caseRecord?.payload.threadRef === 'string' ? caseRecord.payload.threadRef : null;
+    const inReplyTo =
+      typeof caseRecord?.payload.messageId === 'string' ? caseRecord.payload.messageId : null;
+    assertSafeHeaderValue(draft.recipient, 'To');
+    if (inReplyTo && !isWellFormedMessageId(inReplyTo)) {
+      throw approvalMismatch('reply references a malformed RFC Message-ID');
     }
 
     const disclose = this.authority.evaluateDisclose(
@@ -386,22 +482,35 @@ export class MailService {
         actionId,
         connectionId: connection.id,
         rfc822MessageId: makeMessageId(actionId),
-        gmailThreadId: null,
+        gmailThreadId: threadId,
+        inReplyTo,
         toAddress: draft.recipient,
         subject: draft.subject,
       });
     }
 
-    const mime = buildTextMime({
-      from: connection.email ?? 'owner@example.test',
-      to: draft.recipient,
-      subject: draft.subject,
-      body: draft.body,
-      messageId: dispatchRow.rfc822MessageId,
-    });
+    const mime = buildTextMime(
+      inReplyTo === null
+        ? {
+            from: connection.email ?? 'owner@example.test',
+            to: draft.recipient,
+            subject: draft.subject,
+            body: draft.body,
+            messageId: dispatchRow.rfc822MessageId,
+          }
+        : {
+            from: connection.email ?? 'owner@example.test',
+            to: draft.recipient,
+            subject: draft.subject,
+            body: draft.body,
+            messageId: dispatchRow.rfc822MessageId,
+            inReplyTo,
+          },
+    );
 
     try {
-      const sent = await this.apiClient().send(mime, null);
+      // Send bound to the original Gmail thread so the reply threads correctly.
+      const sent = await this.apiClient().send(mime, threadId);
       this.dispatches.markSent(dispatchRow.id, sent.id);
       this.actions.addAttempt({
         actionId,
@@ -456,13 +565,15 @@ export class MailService {
 
   /**
    * Reconciles an unknown-outcome send by searching Sent via `rfc822msgid`.
-   * A found message confirms success; absence confirms failure. Never a blind
-   * retry.
+   * A found message confirms success. Absence of the Message-ID in Sent is NOT
+   * proof the send failed (Sent can lag or be filtered), so the action stays
+   * `OutcomeUnknown` and is never auto-retried on that basis — only positive
+   * Sent evidence (or a definitive pre-send failure) resolves it.
    */
   async reconcile(
     ctx: AuthorizationContext,
     actionId: string,
-  ): Promise<{ outcome: 'confirmed_success' | 'confirmed_failure'; evidence: string }> {
+  ): Promise<{ outcome: 'confirmed_success' | 'still_unknown'; evidence: string }> {
     requireOwner(ctx);
     const action = this.actions.getById(actionId);
     if (!action) {
@@ -482,9 +593,15 @@ export class MailService {
       this.authority.reconcile(actionId, 'confirmed_success', evidence);
       return { outcome: 'confirmed_success', evidence };
     }
-    const evidence = 'no sent message found via rfc822msgid';
-    this.authority.reconcile(actionId, 'confirmed_failure', evidence);
-    return { outcome: 'confirmed_failure', evidence };
+    const evidence = 'no sent message found via rfc822msgid; outcome remains unknown';
+    this.actions.addAttempt({
+      actionId,
+      attemptNo: this.actions.nextAttemptNo(actionId),
+      requestFingerprint: action.payloadHash,
+      result: 'reconcile_unknown',
+      detail: evidence,
+    });
+    return { outcome: 'still_unknown', evidence };
   }
 
   /* ------------------------------ Internals ------------------------------ */
@@ -543,18 +660,57 @@ export class MailService {
     );
   }
 
-  private tokenClient(clientId: string): TokenClient {
+  private tokenClient(connection: MailConnection): TokenClient {
     if (this.tokenClientOverride) {
       return this.tokenClientOverride;
     }
-    return new HttpTokenClient(this.transport, clientId, OAUTH_REDIRECT_URI);
+    return new HttpTokenClient(
+      this.transport,
+      connection.clientId,
+      OAUTH_REDIRECT_URI,
+      connection.clientSecret ?? undefined,
+    );
   }
 
-  private apiClient(): GmailApiClient {
+  private apiClient(tokenProvider?: () => Promise<string>): GmailApiClient {
     if (this.apiClientOverride) {
       return this.apiClientOverride;
     }
-    return new HttpGmailApiClient(this.transport, () => this.getAccessToken());
+    return new HttpGmailApiClient(this.transport, tokenProvider ?? (() => this.getAccessToken()));
+  }
+
+  private stateKey(connectionId: string): string {
+    return `gmail_oauth_state:${connectionId}`;
+  }
+
+  private readPending(connectionId: string): PendingOAuth | null {
+    const raw = this.appMeta.get(this.stateKey(connectionId));
+    if (!raw) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(raw) as PendingOAuth;
+      if (
+        typeof parsed.state !== 'string' ||
+        typeof parsed.verifier !== 'string' ||
+        typeof parsed.challenge !== 'string' ||
+        typeof parsed.expiresAt !== 'number'
+      ) {
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  private clearPending(connectionId: string): void {
+    // appMeta has no delete; overwrite with an empty string so it is gone.
+    this.appMeta.set(this.stateKey(connectionId), '');
+  }
+
+  private isExpired(pending: PendingOAuth): boolean {
+    return Date.now() > pending.expiresAt;
   }
 
   private async getAccessToken(): Promise<string> {
@@ -568,7 +724,7 @@ export class MailService {
     const refreshToken = this.secretStore.open(connection.refreshTokenRef);
     this.redactor.register(refreshToken);
     try {
-      const tokens = await this.tokenClient(connection.clientId).refresh({ refreshToken });
+      const tokens = await this.tokenClient(connection).refresh({ refreshToken });
       this.redactor.register(tokens.accessToken);
       this.accessToken = tokens.accessToken;
       this.accessTokenExpiresAt = tokens.expiresInSeconds

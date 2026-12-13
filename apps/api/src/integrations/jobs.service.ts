@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { CreateJobSourceInput, JobSource } from '@alter-ego/shared';
-import { AuditRepository, JobSourceRepository } from '@alter-ego/storage';
+import { AuditRepository, JobSourceRepository, MailImportRepository } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
 import { notFound, validation } from '../errors';
@@ -20,6 +20,7 @@ import { DomainsService } from '../domains/domains.service';
 export class JobSourceService {
   constructor(
     @Inject(JobSourceRepository) private readonly sources: JobSourceRepository,
+    @Inject(MailImportRepository) private readonly imports: MailImportRepository,
     @Inject(AuditRepository) private readonly audit: AuditRepository,
     private readonly domains: DomainsService,
   ) {}
@@ -33,7 +34,10 @@ export class JobSourceService {
   create(ctx: AuthorizationContext, input: CreateJobSourceInput): JobSource {
     requireOwner(ctx);
     if (input.kind === 'linkedin_link' && !isLinkedInUrl(input.ref)) {
-      throw validation('a linkedin_link source must reference a linkedin.com URL');
+      throw validation('a linkedin_link source must reference an https:// linkedin.com URL');
+    }
+    if (input.kind === 'linkedin_alert' && !this.imports.getById(input.ref)) {
+      throw validation('a linkedin_alert source must reference an imported Gmail message');
     }
     const source = this.sources.create({
       kind: input.kind,
@@ -55,7 +59,8 @@ export class JobSourceService {
   /**
    * Prepares tailored application materials: opens a jobs case and composes a
    * job_application draft. The draft is the owner's to review/approve; nothing
-   * is submitted here.
+   * is submitted here. The draft body never labels the placeholder material as
+   * a submitted or confirmed application.
    */
   prepare(ctx: AuthorizationContext, id: string): JobSource {
     requireOwner(ctx);
@@ -74,7 +79,7 @@ export class JobSourceService {
     this.domains.createDraft(ctx, caseRecord.id, {
       kind: 'job_application',
       subject: `Application: ${source.role}${source.title ? ` at ${source.title}` : ''}`,
-      body: `Prepared application for ${source.role}.\nSource: ${source.ref}\nReview and tailor before submission.`,
+      body: `Draft application materials for ${source.role}.\nSource: ${source.ref}\nReview and tailor before the owner submits; nothing has been submitted.`,
       recipient: 'owner',
       target: source.ref,
     });
@@ -144,11 +149,18 @@ export class JobSourceService {
   }
 }
 
-/** Conservative check that a pasted link points at LinkedIn (no scraping). */
+/**
+ * Conservative check that a pasted link points at an HTTPS LinkedIn URL. HTTP
+ * is rejected outright, and no scraping or automated access is performed — this
+ * is only a provenance guard for the stored link.
+ */
 export function isLinkedInUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return parsed.hostname === 'linkedin.com' || parsed.hostname.endsWith('.linkedin.com');
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'linkedin.com' || parsed.hostname.endsWith('.linkedin.com'))
+    );
   } catch {
     return false;
   }

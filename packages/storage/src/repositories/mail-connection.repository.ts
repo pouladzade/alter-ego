@@ -5,6 +5,7 @@ import { newId } from '../id';
 interface MailConnectionRow {
   id: string;
   client_id: string;
+  client_secret: string | null;
   email: string | null;
   status: MailConnectionStatus;
   scopes_granted: string;
@@ -20,6 +21,7 @@ function toConnection(row: MailConnectionRow): MailConnection {
   return {
     id: row.id,
     clientId: row.client_id,
+    clientSecret: row.client_secret,
     email: row.email,
     status: row.status,
     scopesGranted: JSON.parse(row.scopes_granted) as string[],
@@ -40,15 +42,15 @@ function toConnection(row: MailConnectionRow): MailConnection {
 export class MailConnectionRepository {
   constructor(private readonly db: DatabaseConnection) {}
 
-  create(input: { clientId: string }): MailConnection {
+  create(input: { clientId: string; clientSecret?: string }): MailConnection {
     const id = newId();
     const now = new Date().toISOString();
     this.db
       .prepare(
-        `INSERT INTO mail_connection (id, client_id, status, scopes_granted, created_at, updated_at)
-         VALUES (?, ?, 'disconnected', '[]', ?, ?)`,
+        `INSERT INTO mail_connection (id, client_id, client_secret, status, scopes_granted, created_at, updated_at)
+         VALUES (?, ?, ?, 'disconnected', '[]', ?, ?)`,
       )
-      .run(id, input.clientId, now, now);
+      .run(id, input.clientId, input.clientSecret ?? null, now, now);
     const created = this.getById(id);
     if (!created) {
       throw new Error('failed to create mail connection');

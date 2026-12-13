@@ -8,6 +8,7 @@ interface MailDispatchRow {
   connection_id: string;
   rfc822_message_id: string;
   gmail_thread_id: string | null;
+  in_reply_to: string | null;
   to_address: string;
   subject: string;
   sent_message_id: string | null;
@@ -24,6 +25,7 @@ function toDispatch(row: MailDispatchRow): MailDispatch {
     connectionId: row.connection_id,
     rfc822MessageId: row.rfc822_message_id,
     gmailThreadId: row.gmail_thread_id,
+    inReplyTo: row.in_reply_to,
     toAddress: row.to_address,
     subject: row.subject,
     sentMessageId: row.sent_message_id,
@@ -47,6 +49,7 @@ export class MailDispatchRepository {
     connectionId: string;
     rfc822MessageId: string;
     gmailThreadId: string | null;
+    inReplyTo: string | null;
     toAddress: string;
     subject: string;
   }): MailDispatch {
@@ -56,8 +59,8 @@ export class MailDispatchRepository {
       .prepare(
         `INSERT INTO mail_dispatch (
            id, action_id, connection_id, rfc822_message_id, gmail_thread_id,
-           to_address, subject, status, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'attempting', ?, ?)`,
+           in_reply_to, to_address, subject, status, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'attempting', ?, ?)`,
       )
       .run(
         id,
@@ -65,6 +68,7 @@ export class MailDispatchRepository {
         input.connectionId,
         input.rfc822MessageId,
         input.gmailThreadId,
+        input.inReplyTo,
         input.toAddress,
         input.subject,
         now,

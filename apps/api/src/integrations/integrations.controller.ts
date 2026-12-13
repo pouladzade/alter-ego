@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import type {
   Draft,
   JobSource,
@@ -6,6 +6,7 @@ import type {
   MailConnectionStatusView,
   MailDispatch,
   MailImport,
+  SecretKeyStatus,
 } from '@alter-ego/shared';
 import {
   completeOAuthInputSchema,
@@ -13,12 +14,14 @@ import {
   createJobSourceInputSchema,
   dispatchMailInputSchema,
   importMailInputSchema,
+  secretKeyPassphraseInputSchema,
 } from '@alter-ego/shared';
 import type { AuthenticatedRequest } from '../authorization/authorization-context';
 import { ownerContextFor } from '../authorization/authorization-context';
 import { AppException } from '../errors';
 import { MailService, type MailSendResult } from './mail.service';
 import { JobSourceService } from './jobs.service';
+import { KEY_PROVIDER, type KeyProvider } from './key-provider';
 
 function parse<T>(
   schema: { safeParse: (input: unknown) => { success: boolean; data?: T } },
@@ -36,7 +39,33 @@ export class IntegrationsController {
   constructor(
     private readonly mail: MailService,
     private readonly jobSources: JobSourceService,
+    @Inject(KEY_PROVIDER) private readonly keyProvider: KeyProvider,
   ) {}
+
+  /* --------------------------- At-rest secret key ------------------------- */
+
+  @Get('secret-key/status')
+  secretKeyStatus(): SecretKeyStatus {
+    return { configured: this.keyProvider.isConfigured(), unlocked: this.keyProvider.isUnlocked() };
+  }
+
+  @Post('secret-key/setup')
+  secretKeySetup(@Body() body: unknown): SecretKeyStatus {
+    this.keyProvider.setup(parse(secretKeyPassphraseInputSchema, body).passphrase);
+    return { configured: true, unlocked: true };
+  }
+
+  @Post('secret-key/unlock')
+  secretKeyUnlock(@Body() body: unknown): SecretKeyStatus {
+    this.keyProvider.unlock(parse(secretKeyPassphraseInputSchema, body).passphrase);
+    return { configured: true, unlocked: true };
+  }
+
+  @Post('secret-key/lock')
+  secretKeyLock(): SecretKeyStatus {
+    this.keyProvider.lock();
+    return { configured: this.keyProvider.isConfigured(), unlocked: false };
+  }
 
   /* ------------------------------- Gmail --------------------------------- */
 
@@ -47,9 +76,11 @@ export class IntegrationsController {
 
   @Post('gmail/configure')
   configure(@Req() req: AuthenticatedRequest, @Body() body: unknown): MailConnectionStatusView {
+    const input = parse(configureMailInputSchema, body);
     return this.mail.configure(
       ownerContextFor(req, 'owner-ui gmail configure'),
-      parse(configureMailInputSchema, body).clientId,
+      input.clientId,
+      input.clientSecret,
     );
   }
 
@@ -127,7 +158,7 @@ export class IntegrationsController {
   reconcile(
     @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
-  ): Promise<{ outcome: 'confirmed_success' | 'confirmed_failure'; evidence: string }> {
+  ): Promise<{ outcome: 'confirmed_success' | 'still_unknown'; evidence: string }> {
     return this.mail.reconcile(ownerContextFor(req, 'owner-ui gmail reconcile'), id);
   }
 

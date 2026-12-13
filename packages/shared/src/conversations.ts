@@ -66,6 +66,7 @@ export type JobCasePayload = z.infer<typeof jobCasePayloadSchema>;
 export const emailCasePayloadSchema = z.object({
   subject: z.string(),
   threadRef: z.string().optional(),
+  messageId: z.string().optional(),
   context: z.string().optional(),
 });
 export type EmailCasePayload = z.infer<typeof emailCasePayloadSchema>;
