@@ -1,0 +1,27 @@
+{
+  "name": "@alter-ego/storage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SQLite storage layer: connection, migrations, and typed repositories.",
+  "license": "UNLICENSED",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "sqlite-vec": "0.1.9"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

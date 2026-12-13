@@ -36,20 +36,20 @@ flowchart TD
 
 ## Modules and ownership
 
-| Module | Owns |
-| --- | --- |
-| Identity and knowledge | Entities, claims, relationships, preferences, corrections |
-| Documents | Vault metadata, versions, extraction and ingestion jobs |
-| Retrieval | Authorized exact lookup, text search, vectors, evidence selection |
-| Goals and cases | User objectives, domain-specific case state and links |
-| Conversations | Messages, user questions, task routing, visible summaries |
-| Authority | Grants, approvals, policy evaluation, revocation, disclosure audit |
-| Workflows | Runs, steps, leases, checkpoints, schedules, retry decisions |
-| Actions and outbox | Prepared payloads, dispatch state, confirmation, reconciliation |
-| Agent runtime | Provider adapters, session lifecycle, tool registration, cancellation |
-| Accounts and browser | Browser sessions, account scope, locks, manual handover |
-| Domains | Task definitions, validation, lifecycle rules, UI configuration |
-| Operations | Installation state, health, backup, updates, diagnostics |
+| Module                 | Owns                                                                  |
+| ---------------------- | --------------------------------------------------------------------- |
+| Identity and knowledge | Entities, claims, relationships, preferences, corrections             |
+| Documents              | Vault metadata, versions, extraction and ingestion jobs               |
+| Retrieval              | Authorized exact lookup, text search, vectors, evidence selection     |
+| Goals and cases        | User objectives, domain-specific case state and links                 |
+| Conversations          | Messages, user questions, task routing, visible summaries             |
+| Authority              | Grants, approvals, policy evaluation, revocation, disclosure audit    |
+| Workflows              | Runs, steps, leases, checkpoints, schedules, retry decisions          |
+| Actions and outbox     | Prepared payloads, dispatch state, confirmation, reconciliation       |
+| Agent runtime          | Provider adapters, session lifecycle, tool registration, cancellation |
+| Accounts and browser   | Browser sessions, account scope, locks, manual handover               |
+| Domains                | Task definitions, validation, lifecycle rules, UI configuration       |
+| Operations             | Installation state, health, backup, updates, diagnostics              |
 
 Use a modular monolith first: one codebase with explicit internal interfaces and
 one application-owned SQLite database. Modules call typed services. MCP is an

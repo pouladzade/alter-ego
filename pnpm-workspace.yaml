@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  husky: true
+
+minimumReleaseAgeExclude:
+  - tsx@4.23.16

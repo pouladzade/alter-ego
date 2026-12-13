@@ -1,0 +1,23 @@
+import Database from 'better-sqlite3';
+import { load as loadVec } from 'sqlite-vec';
+
+/** A connected SQLite database opened with the application's pragmas. */
+export type DatabaseConnection = Database.Database;
+
+/**
+ * Opens a database with the application's invariant pragmas: foreign key
+ * enforcement on, WAL journal mode, and a bounded busy timeout. The
+ * application is the single writer; helper processes never open this file.
+ */
+export function openDatabase(path: string): DatabaseConnection {
+  const db = new Database(path);
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
+  return db;
+}
+
+/** Loads the embedded vector search extension (sqlite-vec) into a connection. */
+export function enableVectorExtension(db: DatabaseConnection): void {
+  loadVec(db);
+}

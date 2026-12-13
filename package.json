@@ -1,0 +1,47 @@
+{
+  "name": "alter-ego",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A personal digital representative with shared identity, evidence-backed memory, and controlled authority.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.12.0",
+    "pnpm": ">=9.0.0"
+  },
+  "packageManager": "pnpm@11.9.0",
+  "scripts": {
+    "dev": "pnpm --filter @alter-ego/web build && pnpm --filter @alter-ego/api start:dev",
+    "start": "pnpm --filter @alter-ego/api start",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "docs:check": "node tools/docs-check.mjs",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm format:check && pnpm docs:check",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yaml,yml,css,html}": [
+      "prettier --write"
+    ]
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "husky": "9.1.7",
+    "jsdom": "31.2.0",
+    "lint-staged": "17.7.0",
+    "mermaid": "12.4.1",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0"
+  }
+}

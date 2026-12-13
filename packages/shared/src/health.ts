@@ -1,0 +1,28 @@
+import { z } from 'zod';
+
+export const appVersion = '0.1.0';
+
+export const capabilityStatusSchema = z.object({
+  available: z.boolean(),
+  reason: z.string().optional(),
+});
+
+export const healthReportSchema = z.object({
+  status: z.enum(['ok', 'degraded']),
+  version: z.string(),
+  uptimeSeconds: z.number(),
+  capabilities: z.object({
+    database: capabilityStatusSchema,
+    fullTextSearch: capabilityStatusSchema,
+    vectorSearch: capabilityStatusSchema,
+    provider: capabilityStatusSchema,
+    browser: capabilityStatusSchema,
+  }),
+  setup: z.object({
+    databaseInitialized: z.boolean(),
+    migrationsApplied: z.number(),
+  }),
+});
+
+export type CapabilityStatus = z.infer<typeof capabilityStatusSchema>;
+export type HealthReport = z.infer<typeof healthReportSchema>;

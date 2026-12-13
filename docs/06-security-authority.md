@@ -29,12 +29,12 @@ Honest limits:
 
 Authorization is four independent decisions, evaluated at the moment of use:
 
-| Check | Question | Enforced before |
-| --- | --- | --- |
-| read | May this run read this data? | Retrieval and context assembly |
-| process | May this content enter a model call? | Sending a provider request |
+| Check    | Question                                     | Enforced before                       |
+| -------- | -------------------------------------------- | ------------------------------------- |
+| read     | May this run read this data?                 | Retrieval and context assembly        |
+| process  | May this content enter a model call?         | Sending a provider request            |
 | disclose | May this content be shown to this recipient? | Sending content to any external party |
-| act | May this external effect be performed? | Any dispatch or site interaction |
+| act      | May this external effect be performed?       | Any dispatch or site interaction      |
 
 Cached "was allowed earlier" values are not authority. Every check result is
 written to `audit_log` ([04](04-data-model.md)).
@@ -90,13 +90,13 @@ fingerprint of recipients, target, and content) ([04](04-data-model.md)).
 
 ## Isolation gates (implementation, not prompts)
 
-| Gate | Requirement |
-| --- | --- |
-| Process isolation | Worker and helper processes get their own working directory, a restricted environment, and no default vault access. This scopes configuration and reduces accidental leakage; it is not filesystem isolation. |
+| Gate                 | Requirement                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Process isolation    | Worker and helper processes get their own working directory, a restricted environment, and no default vault access. This scopes configuration and reduces accidental leakage; it is not filesystem isolation.                                                                                                                                                                                                                                                                  |
 | Filesystem isolation | Not an OS sandbox in V1. Two honest mechanisms apply: (a) an enforced no-tool provider mode where the provider runtime has no filesystem tools to invoke, and (b) application-level write routing — writes are limited to designated per-run temp directories and vault writes go through the documents service only. These are process/application boundaries, not OS-level containment; a compromised process that can issue arbitrary syscalls is outside their protection. |
-| Network isolation | Egress is restricted to an allowlist per domain/run (provider endpoints, target sites the task requires). |
-| Tool allowlists | A run can only invoke tools declared by its workflow definition and permitted by its grants. |
-| Browser isolation | Each account uses its own browser profile; cookies and storage never cross accounts ([07](07-agents-workflows.md)). |
+| Network isolation    | Egress is restricted to an allowlist per domain/run (provider endpoints, target sites the task requires).                                                                                                                                                                                                                                                                                                                                                                      |
+| Tool allowlists      | A run can only invoke tools declared by its workflow definition and permitted by its grants.                                                                                                                                                                                                                                                                                                                                                                                   |
+| Browser isolation    | Each account uses its own browser profile; cookies and storage never cross accounts ([07](07-agents-workflows.md)).                                                                                                                                                                                                                                                                                                                                                            |
 
 Each gate ships with a test that demonstrates the restriction holds, and is a
 review checkpoint in [12](12-roadmap-validation.md). Prompt-level "do not" text
