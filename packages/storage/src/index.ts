@@ -24,4 +24,6 @@ export * from './vault/limits';
 export * from './vault/vault-store';
 export * from './extraction/text-extractor';
 export * from './vector/vector-search-adapter';
+export * from './operations/backup';
+export * from './operations/retention';
 export { allMigrations } from './migrations';

@@ -58,6 +58,12 @@ Stage 0 resolved several open proposals:
 | Vitest + Playwright test split                                  | **Resolved** — Vitest adopted for domain/API tests; Playwright deferred.                                       |
 | `verbatimModuleSyntax`                                          | Still proposed; flat ESLint config details resolved.                                                           |
 
+**Resolved during Stage 5 (2026-12-13):** backup encryption uses an optional
+owner passphrase — AES-256-GCM with a scrypt-derived key (random salt recorded
+in the manifest); unencrypted backups are the default inside the owner-only
+data directory. At-rest database/vault encryption remains a separate proposal
+pending owner review ([16](16-operations.md)).
+
 ## Open questions and gates
 
 1. Which provider subscription route supports the required capabilities

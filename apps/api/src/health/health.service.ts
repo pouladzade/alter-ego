@@ -38,6 +38,8 @@ export class HealthService {
         },
         provider: { available: false, reason: 'provider adapter not implemented' },
         browser: { available: false, reason: 'browser automation not implemented' },
+        backup: { available: true },
+        retention: { available: true },
       },
       setup: {
         databaseInitialized: database.available,

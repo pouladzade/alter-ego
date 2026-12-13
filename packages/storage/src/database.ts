@@ -17,6 +17,11 @@ export function openDatabase(path: string): DatabaseConnection {
   return db;
 }
 
+/** Opens a database read-only (used to inspect consistent backup snapshots). */
+export function openDatabaseReadonly(path: string): DatabaseConnection {
+  return new Database(path, { readonly: true });
+}
+
 /** Loads the embedded vector search extension (sqlite-vec) into a connection. */
 export function enableVectorExtension(db: DatabaseConnection): void {
   loadVec(db);

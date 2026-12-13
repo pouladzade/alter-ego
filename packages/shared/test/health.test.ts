@@ -14,6 +14,8 @@ describe('healthReportSchema', () => {
         embedding: { available: false, reason: 'no local embedder' },
         provider: { available: false, reason: 'not implemented' },
         browser: { available: false, reason: 'not implemented' },
+        backup: { available: true },
+        retention: { available: true },
       },
       setup: { databaseInitialized: true, migrationsApplied: 1 },
     };

@@ -52,17 +52,35 @@ Last updated **2026-12-13**. Current focus and next steps. Canonical:
 
 ## Current task
 
-**Stage 3 — Conversations and first domain**: implemented and verified; the
-supervisor has not yet reviewed. No merge/push until review.
+**Stage 5 — Installer and operations**: implemented on branch `feat/v1-operations`
+(this change), not yet reviewed. No merge/push until review.
+
+- Consistent database + vault **backup/restore** with active version pinning
+  (`backup_pin`), a `manifest.json` with per-file SHA-256 hashes, an optional
+  passphrase (AES-256-GCM + scrypt), and restore that verifies hashes and rejects
+  a mismatched database/vault pair. A synthetic restore exercise passes
+  (`packages/storage/test/backup-restore.test.ts`).
+- **Retention** reclaims tombstoned vault blobs after a grace period while
+  respecting active backup pins, and tombstoning now also invalidates passage
+  embeddings (derived search-index propagation).
+- **Installer/launcher** (`tools/install.sh`, `tools/launch.sh`) bundle a pinned
+  Node LTS locally and provide one-command supervised start; an **operations
+  CLI** (`pnpm ops backup|restore|verify|retention|doctor`) wraps the library.
+- Health/diagnostics extended with honest `backup`/`retention` capability
+  status. `pnpm check` is green; 86 tests pass (35 storage).
+
+**Honest limits:** no provider/browser helper in V1 (Stage 4 blocked); the
+installer has not been exercised end-to-end on a clean target in CI, so no
+global-installation or clean-target claim is made.
 
 ## Next tasks (in stage order)
 
-1. Finish Stage 1: backup/restore script and a passing restore exercise (release
-   gate in [`../11-installation-operations.md`](../11-installation-operations.md)).
+1. Finish Stage 1: backup/restore implemented and exercised (see above).
 2. Stage 2 — Authority: implemented, awaiting supervisor review.
 3. Stage 3 — Conversations and first domain: implemented, awaiting supervisor review.
 4. Stage 4 — Provider and browser integration (blocked by provider adapter gate).
-5. Stage 5 — Installer and operations.
+5. Stage 5 — Installer and operations: implemented (this change), awaiting review;
+   clean-target validation remains.
 
 Full stage/gate detail: [`../12-roadmap-validation.md`](../12-roadmap-validation.md).
 

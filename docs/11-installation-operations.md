@@ -3,6 +3,12 @@
 Specification established 2026-12-12; reviewed 2026-12-13. Intended behavior,
 not an implemented product feature.
 
+**Implementation status (2026-12-13):** the installer, launcher, operations
+CLI, backup/restore, and retention described below are implemented for
+Linux-first V1 in [16 — Operations implementation](16-operations.md), which
+also records the honest limits that remain (no provider/browser helper, install
+script not yet validated on a clean target).
+
 ## Installer and launch
 
 - One installer sets up the application and a supported Node.js LTS runtime
