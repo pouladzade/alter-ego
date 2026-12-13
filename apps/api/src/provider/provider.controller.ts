@@ -97,7 +97,7 @@ export class ProviderController {
     return this.provider.grantCaseAccess(
       ownerContextFor(req, 'owner-ui provider grant case access'),
       input.caseId,
-      { subjectEntityIds: input.subjectEntityIds ?? [] },
+      { claimIds: input.claimIds ?? [] },
     );
   }
 }

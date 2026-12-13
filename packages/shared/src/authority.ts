@@ -11,6 +11,7 @@ export type GranteeKind = z.infer<typeof granteeKindSchema>;
 /** The kind of resource a grant or approval scopes. */
 export const resourceKindSchema = z.enum([
   'subject',
+  'claim',
   'case',
   'document',
   'account',

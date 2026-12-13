@@ -1,4 +1,14 @@
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
+import type { Dirent } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { resolveDataDir } from '@alter-ego/storage';
@@ -100,6 +110,54 @@ export function ensureIsolatedCodexHome(dir: string): string {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   chmodSync(dir, 0o700);
   return dir;
+}
+
+/** A config file name that could enable MCP servers, apps, or extra permissions. */
+function isConfigFileName(name: string): boolean {
+  return (
+    name.endsWith('.toml') ||
+    name === 'config.json' ||
+    name === 'mcp.json' ||
+    name === 'settings.json'
+  );
+}
+
+/**
+ * Recursively finds unexpected config files inside the isolated Codex home.
+ * The isolated home is persistent and owner-writable, so it could later acquire
+ * a `config.toml` (or MCP/app config) that would be inherited by every launch.
+ * Any such file — or any `mcp` config directory — is reported so the caller can
+ * fail closed before starting the app-server, even for a preflight. `auth.json`
+ * (written by owner-initiated login) is the only expected config-ish file and is
+ * never flagged. Only relative entry paths are returned; file contents are
+ * never read or logged.
+ */
+export function unexpectedIsolatedHomeConfigFiles(dir: string): string[] {
+  const unexpected: string[] = [];
+  const walk = (current: string, rel: string): void => {
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (entry.name === 'mcp') {
+          unexpected.push(childRel);
+          continue;
+        }
+        walk(path.join(current, entry.name), childRel);
+        continue;
+      }
+      if (entry.isFile() && entry.name !== 'auth.json' && isConfigFileName(entry.name)) {
+        unexpected.push(childRel);
+      }
+    }
+  };
+  walk(dir, '');
+  return unexpected;
 }
 
 /** Recursively removes a run-scoped directory; used to wipe context/runtime. */

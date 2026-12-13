@@ -56,6 +56,36 @@ names without starting untrusted MCP. With an empty isolated home there is no
 inherited config, so no untrusted MCP server can start — including during the
 preflight probe.
 
+### Effective config verification (fail-closed)
+
+Because the isolated home is persistent and owner-writable, it could later
+acquire a `config.toml` (MCP servers, apps, or extra permissions). Before any
+app-server starts — even for the preflight probe — the adapter fails closed if
+the isolated home contains an unexpected config file (`config.toml`,
+`config.json`, `mcp.json`, `settings.json`, or any `*.toml`, or any `mcp`
+directory). `auth.json` (owner-initiated login) is the only expected file.
+
+Once started, the adapter reads the effective config via `config/read` and
+verifies it reflects the narrow isolation before any personal context is
+written: no enabled MCP servers, `apps`/`browser_use`/`computer_use` and
+`web_search` all disabled, the freshly generated `default_permissions` profile
+active, and network off. Any required field the config does not expose is
+reported as **isolation unproven** and the run is blocked; the adapter never
+assumes a capability is disabled just because the field is absent. Reasons never
+include config values or credentials. The filesystem boundary is verified
+separately from `thread/start` (effective `sandboxType` and the single writable
+root), not from `config/read`.
+
+### Deny-root collapse
+
+The isolated Codex home lives under the app data dir, which lives under the
+owner home in a normal install. Denying a parent and then explicitly denying a
+descendant (home → data dir → isolated home) can make bwrap fail, so the adapter
+emits only the **minimal deny roots**: the owner home, the data dir (only when
+outside the home), and the isolated home (only when outside the data dir). A
+covered child stays denied because its ancestor remains in the set — the home
+and app-data denies are never weakened.
+
 The **effective** sandbox is `workspaceWrite`: the write grant to the
 binary-only runtime directory makes the thread writable even though the config
 sandbox mode is `read-only`. This is reported honestly (`effectiveSandboxMode`)
@@ -82,15 +112,25 @@ writable root is the per-run runtime directory.
 Context is assembled against a **stable case-scoped principal** (`case:<caseId>`).
 Before ANY case data or memory enters the provider prompt/context, the principal
 must hold current `read` + `process` grants **on the case itself**; otherwise the
-run is persisted as blocked and zero case data is sent. Only claims granted
-(`read` + `process` on their subject) to that principal are then included —
-there is **no implicit global memory** and no implicit owner memory.
+run is persisted as blocked and zero case data is sent.
+
+Memory is **claim-granular**, not subject-granular. A claim is included only when
+the principal holds current `read` + `process` grants **on that specific claim
+ID** (`resourceKind = claim`, `resourceId = claim.id`). A subject-level grant no
+longer unlocks any claim, so two claims on the same owner subject stay
+independent: granting one never exposes the other (for example, granting a
+`job_title` claim never exposes a `health` claim on the same owner). There is
+**no implicit global memory** and no implicit owner memory.
 
 An owner API/UI path grants this access:
-`POST /api/provider/grant-case-access` creates `read` + `process` grants on the
-case (case processing) and, for each selected subject entity, on that subject
-(selected memory). Without a grant the provider receives no case fields or
-claims. Direct owner chat text remains explicit input, but no implicit memory is
+`POST /api/provider/grant-case-access` accepts a `caseId` and a list of
+`claimIds`. It creates `read` + `process` grants on the case (case processing)
+and, for each selected claim, on that claim (selected memory). Each selected
+claim is validated to exist, belong to the owner subject, and be current
+(accepted, not superseded, not expired); an invalid or foreign claim is
+rejected. The UI shows a claim selection list so the owner chooses exactly which
+claims to share. Without a grant the provider receives no case fields or claims.
+Direct owner chat text remains explicit input, but no implicit memory is
 attached.
 
 Candidate memory claims proposed by the provider are stored as `candidate_claim`
@@ -106,8 +146,9 @@ this truthfully.
   terminal state (`queued`/`running`/`completed`/`failed`/`cancelled`), blocked
   reason, and error.
 - `provider_usage` records audited model/token usage per run. Usage is recorded
-  only when a `usage` object with both token counts was actually observed;
-  otherwise it is null and never fabricated.
+  only when the model name and both token counts were actually observed;
+  otherwise it is null and never fabricated (no `model='unknown'` /
+  zero-token placeholders).
 - Cancellation aborts the in-flight turn (propagating `AbortSignal`, sending
   `turn/interrupt`, and failing closed on timeout). A cancelled run is marked
   `cancelled`, never assumed successful. A turn that times out or loses the
@@ -138,3 +179,7 @@ and `claimIds`).
 - The live smoke test (`provider.live.spec.ts`) is opt-in
   (`ALTER_EGO_LIVE_PROVIDER_TEST=1`) because it makes a real ChatGPT turn, and
   uses only a synthetic marker.
+- The exact `config/read` field mapping (key names for `mcp_servers`, feature
+  flags, profile, and network) has not been confirmed against a live account:
+  until the opt-in live smoke (owner login) verifies it, an unexposed field
+  correctly keeps the provider `blocked` rather than claiming isolation.

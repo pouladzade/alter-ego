@@ -92,14 +92,14 @@ function grantCaseProcessing(fixture: Fixture, caseId: string): Grant[] {
   return grants;
 }
 
-function grantSubjectMemory(fixture: Fixture, caseId: string, subjectId: string): void {
+function grantClaimMemory(fixture: Fixture, caseId: string, claimId: string): void {
   for (const perm of ['read', 'process'] as const) {
     fixture.grants.create({
       granteeKind: 'case',
       granteeId: caseId,
       perm,
-      resourceKind: 'subject',
-      resourceId: subjectId,
+      resourceKind: 'claim',
+      resourceId: claimId,
       purpose: 'test',
       caseId,
     });
@@ -109,8 +109,7 @@ function grantSubjectMemory(fixture: Fixture, caseId: string, subjectId: string)
 describe('ProviderService', () => {
   it('creates a draft and case activity from a bounded draft run with granted case + memory', async () => {
     const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
-    const owner = fixture.entities.ensureOwner();
-    makeAcceptedClaim(fixture, 'name', 'Ada');
+    const claimId = makeAcceptedClaim(fixture, 'name', 'Ada');
     const caseRecord = fixture.cases.create({
       goalId: null,
       domain: 'jobs',
@@ -118,7 +117,7 @@ describe('ProviderService', () => {
       payload: { role: 'engineer', location: 'remote' },
     });
     grantCaseProcessing(fixture, caseRecord.id);
-    grantSubjectMemory(fixture, caseRecord.id, owner.id);
+    grantClaimMemory(fixture, caseRecord.id, claimId);
 
     const { run, draft } = await fixture.service.runDraft(OWNER_CTX, caseRecord.id);
 
@@ -135,7 +134,7 @@ describe('ProviderService', () => {
     expect(fixture.cases.getById(caseRecord.id)?.state).toBe('drafting');
   });
 
-  it('does not include memory without a subject grant (no implicit global memory)', async () => {
+  it('does not include memory without a claim grant (no implicit global memory)', async () => {
     const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
     makeAcceptedClaim(fixture, 'secret', 'should-not-leak');
     const caseRecord = fixture.cases.create({
@@ -151,6 +150,26 @@ describe('ProviderService', () => {
     expect(draft).not.toBeNull();
     expect(draft?.body).not.toContain('should-not-leak');
     expect(draft?.body).toContain('case.jobs');
+  });
+
+  it('does not leak a sibling claim on the same subject when only one claim is granted', async () => {
+    const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
+    const grantedId = makeAcceptedClaim(fixture, 'job_title', 'Engineer');
+    makeAcceptedClaim(fixture, 'health', 'sensitive-health-value');
+    const caseRecord = fixture.cases.create({
+      goalId: null,
+      domain: 'jobs',
+      schemaVersion: 1,
+      payload: { role: 'engineer', location: 'remote' },
+    });
+    grantCaseProcessing(fixture, caseRecord.id);
+    grantClaimMemory(fixture, caseRecord.id, grantedId);
+
+    const { draft } = await fixture.service.runDraft(OWNER_CTX, caseRecord.id);
+
+    expect(draft).not.toBeNull();
+    expect(draft?.body).toContain('job_title: Engineer');
+    expect(draft?.body).not.toContain('sensitive-health-value');
   });
 
   it('blocks a run with zero case data when the case processing grant is absent', async () => {
@@ -175,7 +194,7 @@ describe('ProviderService', () => {
 
   it('blocks a run when the case processing grant is revoked', async () => {
     const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
-    const owner = fixture.entities.ensureOwner();
+    const claimId = makeAcceptedClaim(fixture, 'name', 'Ada');
     const caseRecord = fixture.cases.create({
       goalId: null,
       domain: 'jobs',
@@ -183,7 +202,7 @@ describe('ProviderService', () => {
       payload: { role: 'engineer', location: 'remote' },
     });
     const grants = grantCaseProcessing(fixture, caseRecord.id);
-    grantSubjectMemory(fixture, caseRecord.id, owner.id);
+    grantClaimMemory(fixture, caseRecord.id, claimId);
     for (const grant of grants) {
       fixture.grants.revoke(grant.id, 'test revoke');
     }
@@ -224,9 +243,9 @@ describe('ProviderService', () => {
     expect(draft).toBeNull();
   });
 
-  it('grants case processing and selected memory through the owner API path', () => {
+  it('grants case processing and selected claim memory through the owner API path', () => {
     const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
-    const owner = fixture.entities.ensureOwner();
+    const claimId = makeAcceptedClaim(fixture, 'name', 'Ada');
     const caseRecord = fixture.cases.create({
       goalId: null,
       domain: 'jobs',
@@ -235,18 +254,45 @@ describe('ProviderService', () => {
     });
 
     const created = fixture.service.grantCaseAccess(OWNER_CTX, caseRecord.id, {
-      subjectEntityIds: [owner.id],
+      claimIds: [claimId],
     });
 
     expect(created.length).toBe(4);
     const caseGrants = created.filter(
       (g) => g.resourceKind === 'case' && g.resourceId === caseRecord.id,
     );
-    const subjectGrants = created.filter(
-      (g) => g.resourceKind === 'subject' && g.resourceId === owner.id,
+    const claimGrants = created.filter(
+      (g) => g.resourceKind === 'claim' && g.resourceId === claimId,
     );
     expect(caseGrants.map((g) => g.perm).sort()).toEqual(['process', 'read']);
-    expect(subjectGrants.map((g) => g.perm).sort()).toEqual(['process', 'read']);
+    expect(claimGrants.map((g) => g.perm).sort()).toEqual(['process', 'read']);
+  });
+
+  it('rejects a selected claim that does not belong to the owner subject', () => {
+    const fixture = makeFixture(new FakeProviderAdapter({ availability: 'available' }));
+    const stranger = fixture.entities.create('person');
+    const foreignClaim = fixture.claims.create(
+      {
+        subjectEntityId: stranger.id,
+        field: 'name',
+        valueType: 'text',
+        value: 'Stranger',
+        sourceKind: 'owner_stated',
+      },
+      'accepted',
+    );
+    const caseRecord = fixture.cases.create({
+      goalId: null,
+      domain: 'jobs',
+      schemaVersion: 1,
+      payload: { role: 'engineer', location: 'remote' },
+    });
+
+    expect(() =>
+      fixture.service.grantCaseAccess(OWNER_CTX, caseRecord.id, {
+        claimIds: [foreignClaim.id],
+      }),
+    ).toThrow(/does not belong to the owner subject/);
   });
 
   it('requires owner acceptance before a candidate claim becomes memory', async () => {

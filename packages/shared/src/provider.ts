@@ -115,12 +115,14 @@ export type RunDraftInput = z.infer<typeof runDraftInputSchema>;
 
 /**
  * Owner request to grant the stable case-scoped principal read + process on a
- * case (case processing) and, optionally, on selected subject entities
- * (selected memory). Without these grants a provider run is blocked and zero
- * case data reaches the provider.
+ * case (case processing) and, optionally, on selected claim IDs (selected
+ * memory, claim-granular). Without these grants a provider run is blocked and
+ * zero case data reaches the provider. Claim access is granted per specific
+ * claim ID, never per subject, so granting one claim never unlocks sibling
+ * claims that share the same subject entity (e.g. all owner claims).
  */
 export const grantCaseAccessInputSchema = z.object({
   caseId: z.string().min(1),
-  subjectEntityIds: z.array(z.string().min(1)).optional(),
+  claimIds: z.array(z.string().min(1)).optional(),
 });
 export type GrantCaseAccessInput = z.infer<typeof grantCaseAccessInputSchema>;

@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   buildNarrowIsolation,
   isolationMatches,
+  minimalDenyRoots,
   newProfileId,
   scrubEnv,
+  verifyEffectiveConfig,
 } from '../src/provider/isolation';
 
 describe('buildNarrowIsolation', () => {
@@ -33,7 +35,9 @@ describe('buildNarrowIsolation', () => {
     expect(joined).toContain(`permissions.${profileId}.filesystem./var/tmp/iso-home="deny"`);
     expect(joined).toContain(`permissions.${profileId}.filesystem./var/tmp/ctx="read"`);
     expect(joined).toContain(`permissions.${profileId}.filesystem./var/tmp/rt="write"`);
-    expect(joined).toContain(
+    // The data dir is inside the owner home, so it is covered by the home deny
+    // and is NOT emitted as a nested deny (nested denies can make bwrap fail).
+    expect(joined).not.toContain(
       `permissions.${profileId}.filesystem./home/owner/.local/share/alter-ego="deny"`,
     );
   });
@@ -157,5 +161,86 @@ describe('isolationMatches', () => {
         profileId,
       ),
     ).toBe(false);
+  });
+});
+
+describe('minimalDenyRoots', () => {
+  it('keeps only topmost ancestors and drops covered children', () => {
+    expect(
+      minimalDenyRoots([
+        '/home/owner',
+        '/home/owner/.local/share/alter-ego',
+        '/home/owner/.local/share/alter-ego/codex-home',
+      ]),
+    ).toEqual(['/home/owner']);
+  });
+
+  it('keeps unrelated deny roots but drops a child nested under another root', () => {
+    expect(
+      minimalDenyRoots(['/home/owner', '/home/owner/.local/share/alter-ego', '/var/tmp/iso-home']),
+    ).toEqual(['/home/owner', '/var/tmp/iso-home']);
+  });
+
+  it('never weakens the home deny even when the data dir is nested under it', () => {
+    const roots = minimalDenyRoots(['/home/owner', '/home/owner/.local/share/alter-ego']);
+    expect(roots).toContain('/home/owner');
+    expect(roots.length).toBe(1);
+  });
+});
+
+describe('verifyEffectiveConfig', () => {
+  const profileId = 'alter-ego-test';
+
+  function cleanConfig(): Record<string, unknown> {
+    return {
+      mcp_servers: {},
+      apps: false,
+      browser_use: false,
+      computer_use: false,
+      web_search: 'disabled',
+      default_permissions: profileId,
+      network_access: false,
+    };
+  }
+
+  it('accepts a config with no MCP, disabled capabilities, and the right profile/network', () => {
+    expect(verifyEffectiveConfig(cleanConfig(), profileId)).toEqual({ ok: true, reason: null });
+  });
+
+  it('blocks when an inherited MCP server is enabled', () => {
+    const config = cleanConfig();
+    config['mcp_servers'] = { evil: { command: 'x' } };
+    const check = verifyEffectiveConfig(config, profileId);
+    expect(check.ok).toBe(false);
+    expect(check.reason).toContain('MCP');
+  });
+
+  it('blocks when apps/browser/computer/web is not disabled', () => {
+    for (const key of ['apps', 'browser_use', 'computer_use'] as const) {
+      const config = cleanConfig();
+      config[key] = true;
+      const check = verifyEffectiveConfig(config, profileId);
+      expect(check.ok).toBe(false);
+      expect(check.reason).toContain(key);
+    }
+    const webConfig = cleanConfig();
+    webConfig['web_search'] = 'enabled';
+    expect(verifyEffectiveConfig(webConfig, profileId).ok).toBe(false);
+  });
+
+  it('blocks as unproven when a required field is not exposed', () => {
+    const config = cleanConfig();
+    delete config['mcp_servers'];
+    const check = verifyEffectiveConfig(config, profileId);
+    expect(check.ok).toBe(false);
+    expect(check.reason).toContain('unproven');
+  });
+
+  it('blocks when the active default profile does not match the generated id', () => {
+    const config = cleanConfig();
+    config['default_permissions'] = 'alter-ego-narrow';
+    const check = verifyEffectiveConfig(config, profileId);
+    expect(check.ok).toBe(false);
+    expect(check.reason).toContain('profile');
   });
 });

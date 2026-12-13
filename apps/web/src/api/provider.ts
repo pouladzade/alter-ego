@@ -43,6 +43,6 @@ export function runDraft(caseId: string): Promise<{ run: ProviderRun; draft: Dra
   return postJson<{ run: ProviderRun; draft: Draft | null }>('/api/provider/draft', { caseId });
 }
 
-export function grantCaseAccess(caseId: string, subjectEntityIds: string[] = []): Promise<Grant[]> {
-  return postJson<Grant[]>('/api/provider/grant-case-access', { caseId, subjectEntityIds });
+export function grantCaseAccess(caseId: string, claimIds: string[] = []): Promise<Grant[]> {
+  return postJson<Grant[]>('/api/provider/grant-case-access', { caseId, claimIds });
 }

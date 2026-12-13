@@ -9,6 +9,7 @@ import {
   isolatedCodexHome,
   prepareContextDir,
   prepareRuntime,
+  unexpectedIsolatedHomeConfigFiles,
   wipeDir,
 } from '../src/provider/runtime';
 
@@ -84,5 +85,37 @@ describe('runtime preparation', () => {
     // It is persistent: a second call does not recreate or wipe it.
     expect(ensureIsolatedCodexHome(dir)).toBe(dir);
     expect(dirExists(dir)).toBe(true);
+  });
+});
+
+describe('unexpectedIsolatedHomeConfigFiles', () => {
+  it('accepts an empty home or one containing only auth.json', () => {
+    const empty = path.join(root, 'home-empty');
+    mkdirSync(empty, { recursive: true });
+    expect(unexpectedIsolatedHomeConfigFiles(empty)).toEqual([]);
+
+    const authed = path.join(root, 'home-authed');
+    mkdirSync(authed, { recursive: true });
+    writeFileSync(path.join(authed, 'auth.json'), '{"access_token":"secret"}');
+    expect(unexpectedIsolatedHomeConfigFiles(authed)).toEqual([]);
+  });
+
+  it('flags an inherited config.toml, config.json, or MCP directory', () => {
+    const dir = path.join(root, 'home-config');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, 'config.toml'), 'model = "gpt"');
+    expect(unexpectedIsolatedHomeConfigFiles(dir)).toContain('config.toml');
+
+    const mcpDir = path.join(root, 'home-mcp');
+    mkdirSync(path.join(mcpDir, 'mcp'), { recursive: true });
+    writeFileSync(path.join(mcpDir, 'mcp', 'server.json'), '{}');
+    expect(unexpectedIsolatedHomeConfigFiles(mcpDir)).toEqual(['mcp']);
+  });
+
+  it('flags a config file nested in a subdirectory', () => {
+    const dir = path.join(root, 'home-nested');
+    mkdirSync(path.join(dir, 'sub'), { recursive: true });
+    writeFileSync(path.join(dir, 'sub', 'config.toml'), 'model = "gpt"');
+    expect(unexpectedIsolatedHomeConfigFiles(dir)).toEqual(['sub/config.toml']);
   });
 });

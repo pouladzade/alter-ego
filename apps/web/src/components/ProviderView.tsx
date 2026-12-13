@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { CandidateClaim, ProviderRun, ProviderStatus, ProviderUsage } from '@alter-ego/shared';
+import type {
+  CandidateClaim,
+  Claim,
+  ProviderRun,
+  ProviderStatus,
+  ProviderUsage,
+} from '@alter-ego/shared';
 import {
   cancelProviderRun,
   decideCandidateClaim,
@@ -12,7 +18,7 @@ import {
   runDraft,
 } from '../api/provider';
 import { listCases } from '../api/domains';
-import { getOwner } from '../api/knowledge';
+import { listCurrent } from '../api/knowledge';
 
 /**
  * Honest provider status: availability (available / blocked / unavailable),
@@ -26,22 +32,26 @@ export function ProviderView() {
   const [claims, setClaims] = useState<CandidateClaim[]>([]);
   const [cases, setCases] = useState<{ id: string; domain: string }[]>([]);
   const [caseId, setCaseId] = useState('');
+  const [ownerClaims, setOwnerClaims] = useState<Claim[]>([]);
+  const [selectedClaimIds, setSelectedClaimIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [s, r, u, c, cs] = await Promise.all([
+      const [s, r, u, c, cs, cl] = await Promise.all([
         fetchProviderStatus(),
         listProviderRuns(),
         listProviderUsage(),
         listCandidateClaims(),
         listCases(),
+        listCurrent(),
       ]);
       setStatus(s);
       setRuns(r);
       setUsage(u);
       setClaims(c);
       setCases(cs.map((x) => ({ id: x.id, domain: x.domain })));
+      setOwnerClaims(cl);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -74,12 +84,23 @@ export function ProviderView() {
   async function onGrant() {
     if (!caseId) return;
     try {
-      const owner = await getOwner();
-      await grantCaseAccess(caseId, [owner.id]);
+      await grantCaseAccess(caseId, Array.from(selectedClaimIds));
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
+  }
+
+  function toggleClaim(id: string) {
+    setSelectedClaimIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
   }
 
   async function onCancel(id: string) {
@@ -141,9 +162,32 @@ export function ProviderView() {
             Run bounded draft
           </button>
           <button type="button" disabled={!caseId} onClick={() => void onGrant()}>
-            Grant case processing + owner memory
+            Grant case processing + selected claims
           </button>
         </div>
+        <p className="muted">
+          Select the specific claims to authorize for this case. Claim access is claim-granular:
+          only checked claims are shared with the provider; unselected claims stay hidden even when
+          they belong to the same owner subject.
+        </p>
+        {ownerClaims.length === 0 ? (
+          <p className="muted">No current owner claims to select.</p>
+        ) : (
+          <ul className="grant-list">
+            {ownerClaims.map((claim) => (
+              <li key={claim.id}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selectedClaimIds.has(claim.id)}
+                    onChange={() => toggleClaim(claim.id)}
+                  />{' '}
+                  {claim.field}: {claim.value}
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="panel">

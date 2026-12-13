@@ -335,6 +335,19 @@ export class CodexAppServerClient {
     return { type: typeof type === 'string' ? type : null };
   }
 
+  /**
+   * Reads the effective Codex config. Returns the raw result (or null when the
+   * method errors or returns nothing); callers verify it with
+   * `verifyEffectiveConfig` and fail closed on any unproven or unsafe field.
+   */
+  async configRead(timeoutMs = 60000): Promise<unknown> {
+    const response = await this.request('config/read', {}, timeoutMs);
+    if (response.hasError) {
+      return null;
+    }
+    return response.result;
+  }
+
   async threadStart(params: JsonRecord, timeoutMs = 60000): Promise<ThreadStartResult | null> {
     const response = await this.request('thread/start', params, timeoutMs);
     if (response.hasError || !isRecord(response.result)) {

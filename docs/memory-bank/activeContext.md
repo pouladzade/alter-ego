@@ -45,10 +45,17 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
    (no inherited config/MCP/auth) and requires a stable case-scoped
    `read` + `process` grant before any case data or memory enters the provider
    context (blocked run + zero case data otherwise, with an owner API/UI grant
-   path). The JSON-RPC client rejects initialize errors, never fabricates
-   completion on exit/timeout, and records usage only when observed. Automatic
-   memory extraction is not implemented and is reported truthfully.
-   Browser/email dispatch remain disabled.
+   path). Memory authorization is **claim-granular** (`resourceKind = claim` on
+   the specific claim ID): the owner grants per-claim access and a subject-level
+   grant no longer unlocks sibling claims on the same subject. The adapter fails
+   closed on unexpected config files in the isolated home, verifies the
+   effective `config/read` (MCP/apps/browser/computer/web/network/profile,
+   blocking as unproven on missing fields), and collapses nested filesystem
+   denies to minimal roots. The JSON-RPC client rejects initialize errors, never
+   fabricates completion on exit/timeout, and records usage only when the model
+   and both token counts were observed. Automatic memory extraction is not
+   implemented and is reported truthfully. Browser/email dispatch remain
+   disabled.
 2. Publish the operations branch after supervisor review and green CI. The
    installer has now been exercised on a clean linux-x64 target; remaining
    targets are unmeasured.

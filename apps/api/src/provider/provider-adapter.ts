@@ -7,7 +7,14 @@ import {
   type JsonRpcTransport,
   type ThreadStartResult,
 } from './codex-app-server';
-import { buildNarrowIsolation, homeDir, isolationMatches, type IsolationSpec } from './isolation';
+import {
+  buildNarrowIsolation,
+  homeDir,
+  isolationMatches,
+  verifyEffectiveConfig,
+  type EffectiveConfigCheck,
+  type IsolationSpec,
+} from './isolation';
 import {
   discoverCodexSource,
   ensureIsolatedCodexHome,
@@ -15,6 +22,7 @@ import {
   prepareContextDir,
   prepareRuntime,
   scratchRoot,
+  unexpectedIsolatedHomeConfigFiles,
   wipeDir,
 } from './runtime';
 
@@ -110,6 +118,35 @@ function readContextPrompt(contextDir: string, task: string): string {
 }
 
 /**
+ * Derives audited usage from an app-server turn. Usage is recorded only when the
+ * model name AND both token counts were actually observed; any missing field
+ * yields null so partial usage is never fabricated as `model='unknown'` with
+ * zero token counts.
+ */
+export function modelUsageFromTurn(turn: {
+  model: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+}): ModelUsage | null {
+  if (turn.model === null || turn.inputTokens === null || turn.outputTokens === null) {
+    return null;
+  }
+  return { model: turn.model, inputTokens: turn.inputTokens, outputTokens: turn.outputTokens };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Extracts the effective config object from a `config/read` result payload. */
+function effectiveConfigPayload(raw: unknown): unknown {
+  if (isRecord(raw) && raw['config'] !== undefined) {
+    return raw['config'];
+  }
+  return raw;
+}
+
+/**
  * A Codex app-server-backed provider adapter. Every call uses a fresh,
  * owner-only runtime and context directory, denies the owner home directory and
  * the app data dir, disables network/apps/browser/computer/MCP, and fails
@@ -155,6 +192,7 @@ export class CodexProviderAdapter implements ProviderAdapter {
       runtime = prepareRuntime(this.sourceDir, this.scratch);
       contextDir = prepareContextDir(this.scratch);
       const isolatedHome = ensureIsolatedCodexHome(isolatedCodexHome());
+      this.assertIsolatedHomeClean(isolatedHome);
       const { args, env } = buildNarrowIsolation(
         this.buildSpec(runtime.runtimeDir, contextDir, isolatedHome),
       );
@@ -212,6 +250,7 @@ export class CodexProviderAdapter implements ProviderAdapter {
       runtime = prepareRuntime(this.sourceDir, this.scratch);
       contextDir = prepareContextDir(this.scratch);
       const isolatedHome = ensureIsolatedCodexHome(isolatedCodexHome());
+      this.assertIsolatedHomeClean(isolatedHome);
       const spec = this.buildSpec(runtime.runtimeDir, contextDir, isolatedHome);
       const { args, env, profileId } = buildNarrowIsolation(spec);
       client = new CodexAppServerClient(
@@ -228,6 +267,17 @@ export class CodexProviderAdapter implements ProviderAdapter {
           isolationReproduced: false,
           effectiveSandboxMode: null,
           reason: `account.type=${account?.type ?? 'unknown'} (require chatgpt)`,
+        };
+      }
+      const configCheck = await this.verifyConfig(client, profileId);
+      if (!configCheck.ok) {
+        return {
+          authMode: mode,
+          authenticated: true,
+          accountType: 'chatgpt',
+          isolationReproduced: false,
+          effectiveSandboxMode: null,
+          reason: configCheck.reason,
         };
       }
       const thread = await client.threadStart({
@@ -294,6 +344,7 @@ export class CodexProviderAdapter implements ProviderAdapter {
       runtime = prepareRuntime(this.sourceDir, this.scratch);
       contextDir = prepareContextDir(this.scratch);
       const isolatedHome = ensureIsolatedCodexHome(isolatedCodexHome());
+      this.assertIsolatedHomeClean(isolatedHome);
       const spec = this.buildSpec(runtime.runtimeDir, contextDir, isolatedHome);
       const { args, env, profileId } = buildNarrowIsolation(spec);
       client = new CodexAppServerClient(
@@ -305,6 +356,13 @@ export class CodexProviderAdapter implements ProviderAdapter {
       if (account?.type !== 'chatgpt') {
         throw new Error(
           `provider blocked: account.type=${account?.type ?? 'unknown'} (require chatgpt)`,
+        );
+      }
+
+      const configCheck = await this.verifyConfig(client, profileId);
+      if (!configCheck.ok) {
+        throw new Error(
+          `provider blocked: ${configCheck.reason ?? 'effective config verification failed'}`,
         );
       }
 
@@ -345,13 +403,7 @@ export class CodexProviderAdapter implements ProviderAdapter {
         throw new Error(`provider error: ${turn.error}`);
       }
 
-      const usage: ModelUsage | null = turn.usageObserved
-        ? {
-            model: turn.model ?? 'unknown',
-            inputTokens: turn.inputTokens ?? 0,
-            outputTokens: turn.outputTokens ?? 0,
-          }
-        : null;
+      const usage: ModelUsage | null = modelUsageFromTurn(turn);
 
       return { text: turn.agentText.trim(), usage, candidateClaims: [] };
     } finally {
@@ -375,6 +427,25 @@ export class CodexProviderAdapter implements ProviderAdapter {
       isolatedHome,
       dataDir: process.env.ALTER_EGO_DATA_DIR ?? null,
     };
+  }
+
+  /** Fails closed if the isolated Codex home has acquired unexpected config files. */
+  private assertIsolatedHomeClean(isolatedHome: string): void {
+    const unexpected = unexpectedIsolatedHomeConfigFiles(isolatedHome);
+    if (unexpected.length > 0) {
+      throw new Error(
+        `provider blocked: isolated Codex home contains unexpected config files (${unexpected.join(', ')})`,
+      );
+    }
+  }
+
+  /** Verifies the effective config reflects the narrow isolation; returns the check. */
+  private async verifyConfig(
+    client: CodexAppServerClient,
+    profileId: string,
+  ): Promise<EffectiveConfigCheck> {
+    const config = effectiveConfigPayload(await client.configRead());
+    return verifyEffectiveConfig(config, profileId);
   }
 
   private verifyIsolation(

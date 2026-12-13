@@ -19,7 +19,7 @@ import {
 } from '@alter-ego/storage';
 import type { AuthorizationContext, Grantee } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
-import { notFound, unsupported } from '../errors';
+import { notFound, permissionDenied, unsupported, validation } from '../errors';
 import { AuthorityService } from '../authority/authority.service';
 import {
   ProviderCancelledError,
@@ -401,8 +401,11 @@ export class ProviderService {
    * principal (`case:<caseId>`). Before ANY case data or memory enters the
    * prompt/context, the principal must hold current `read` + `process` grants on
    * the case itself; otherwise the run is reported blocked and zero case data is
-   * produced. Only claims granted (read + process on their subject) to that
-   * principal are included — there is no implicit global memory.
+   * produced. Only claims granted (read + process on their specific claim ID) to
+   * that principal are included — there is no implicit global memory, and no
+   * subject-level grant unlocks a claim: authorization is claim-granular, so
+   * sibling claims on the same subject entity stay hidden unless each was
+   * individually granted.
    */
   private assembleContext(caseRecord: Case): AssembledContext {
     const owner = this.entities.ensureOwner();
@@ -433,16 +436,11 @@ export class ProviderService {
     const claimIds: string[] = [];
 
     for (const claim of this.claims.listCurrent(owner.id)) {
-      const read = this.authority.evaluateRead(
-        principal,
-        'subject',
-        claim.subjectEntityId,
-        'provider context',
-      );
+      const read = this.authority.evaluateRead(principal, 'claim', claim.id, 'provider context');
       const process = this.authority.evaluateProcess(
         principal,
-        'subject',
-        claim.subjectEntityId,
+        'claim',
+        claim.id,
         'provider context',
       );
       if (read.allowed && process.allowed) {
@@ -466,19 +464,23 @@ export class ProviderService {
 
   /**
    * Owner-only: grants the stable case-scoped principal `read` + `process` on
-   * the case (case processing) and, for each selected subject entity, on that
-   * subject (selected memory). Without these grants a run is blocked and zero
-   * case data reaches the provider.
+   * the case (case processing) and, for each selected claim ID, on that claim
+   * (selected memory). Claim access is claim-granular: each selected ID must
+   * exist, belong to the owner subject, and be current (accepted, not
+   * superseded, not expired); a broad subject grant no longer unlocks any
+   * claim. Without these grants a run is blocked and zero case data reaches the
+   * provider.
    */
   grantCaseAccess(
     ctx: AuthorizationContext,
     caseId: string,
-    options: { subjectEntityIds: string[] },
+    options: { claimIds: string[] },
   ): Grant[] {
     requireOwner(ctx);
     if (!this.cases.getById(caseId)) {
       throw notFound('case', caseId);
     }
+    const owner = this.entities.ensureOwner();
     const grants: Grant[] = [];
     for (const perm of ['read', 'process'] as const) {
       grants.push(
@@ -493,15 +495,29 @@ export class ProviderService {
         }),
       );
     }
-    for (const subjectEntityId of options.subjectEntityIds) {
+    for (const claimId of options.claimIds) {
+      const claim = this.claims.getById(claimId);
+      if (!claim) {
+        throw notFound('claim', claimId);
+      }
+      if (claim.subjectEntityId !== owner.id) {
+        throw permissionDenied(`claim ${claimId} does not belong to the owner subject`);
+      }
+      if (claim.reviewState !== 'accepted' || claim.supersededAt !== null) {
+        throw validation(`claim ${claimId} is not current (accepted and not superseded)`);
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      if (claim.validTo !== null && claim.validTo < today) {
+        throw validation(`claim ${claimId} is expired`);
+      }
       for (const perm of ['read', 'process'] as const) {
         grants.push(
           this.authority.createGrant(ctx, {
             granteeKind: 'case',
             granteeId: caseId,
             perm,
-            resourceKind: 'subject',
-            resourceId: subjectEntityId,
+            resourceKind: 'claim',
+            resourceId: claimId,
             purpose: 'provider selected memory',
             caseId,
           }),
