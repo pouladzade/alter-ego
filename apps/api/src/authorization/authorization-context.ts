@@ -1,27 +1,56 @@
+import type { Request } from 'express';
+import type { GranteeKind } from '@alter-ego/shared';
 import { permissionDenied } from '../errors';
 
 /**
  * An explicit authorization context carried by every service contract that
- * reads memory or documents.
+ * reads memory, documents, or dispatches effects.
  *
- * Stage 1 has a single principal (the local owner). Full grants (per-worker
- * read/process/disclose/act) arrive in Stage 2; until then only the owner
- * principal is authorized, and model adapters are never given unrestricted
- * document search — there is no adapter-facing search surface in Stage 1.
+ * Stage 2 replaces the Stage 1 `ownerContext()` constant with a context derived
+ * from the authenticated request: the owner principal is established by a
+ * validated session cookie, never by a hardcoded value or a caller-supplied
+ * principal.
  */
 export type Principal = 'owner' | 'worker';
+
+export interface Grantee {
+  readonly kind: GranteeKind;
+  readonly id: string;
+}
 
 export interface AuthorizationContext {
   readonly principal: Principal;
   readonly purpose: string;
+  readonly grantee: Grantee;
 }
 
-export function ownerContext(purpose: string): AuthorizationContext {
-  return { principal: 'owner', purpose };
+/** Request augmentation populated by the owner session guard. */
+export interface AuthenticatedRequest extends Request {
+  ownerSession?: { sessionId: string; csrfTokenHash: string };
+}
+
+/**
+ * Builds the owner authorization context from a request the session guard has
+ * already authenticated. Throws if the guard did not run (defense in depth):
+ * no caller can mint an owner context without a validated session.
+ */
+export function ownerContextFor(
+  request: AuthenticatedRequest,
+  purpose: string,
+): AuthorizationContext {
+  if (!request.ownerSession) {
+    throw permissionDenied('unauthenticated request');
+  }
+  return { principal: 'owner', purpose, grantee: { kind: 'owner', id: 'owner' } };
+}
+
+/** Builds a worker context from an explicit grantee identity (used by services). */
+export function workerContext(grantee: Grantee, purpose: string): AuthorizationContext {
+  return { principal: 'worker', purpose, grantee };
 }
 
 export function requireOwner(ctx: AuthorizationContext): void {
   if (ctx.principal !== 'owner') {
-    throw permissionDenied('only the owner principal is authorized in Stage 1');
+    throw permissionDenied('only the owner principal may perform this operation');
   }
 }

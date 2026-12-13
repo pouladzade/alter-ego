@@ -5,6 +5,10 @@ export type ErrorCode =
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'PERMISSION_DENIED'
+  | 'STALE_GRANT'
+  | 'APPROVAL_MISMATCH'
+  | 'AUTH_FAILURE'
+  | 'LEASE_CONFLICT'
   | 'UNSUPPORTED_CAPABILITY'
   | 'PAYLOAD_TOO_LARGE';
 
@@ -29,6 +33,22 @@ export function validation(message: string): AppException {
 
 export function permissionDenied(message: string): AppException {
   return new AppException('PERMISSION_DENIED', message, 403);
+}
+
+export function staleGrant(message: string): AppException {
+  return new AppException('STALE_GRANT', message, 403);
+}
+
+export function approvalMismatch(message: string): AppException {
+  return new AppException('APPROVAL_MISMATCH', message, 409);
+}
+
+export function leaseConflict(message: string): AppException {
+  return new AppException('LEASE_CONFLICT', message, 409);
+}
+
+export function authFailure(message: string): AppException {
+  return new AppException('AUTH_FAILURE', message, 401);
 }
 
 export function unsupported(message: string): AppException {

@@ -1,6 +1,28 @@
-/** Minimal JSON client over the application API. */
+let csrfToken: string | null = null;
+
+/** Stores the session-bound CSRF token returned by setup/sign-in/csrf. */
+export function setCsrfToken(token: string): void {
+  csrfToken = token;
+}
+
+export function clearCsrfToken(): void {
+  csrfToken = null;
+}
+
+/** Minimal JSON client over the application API, with credentials and CSRF. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, init);
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const isUnsafe = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
+  const headers = new Headers(init?.headers);
+  if (isUnsafe && csrfToken) {
+    headers.set('X-CSRF-Token', csrfToken);
+  }
+  const res = await fetch(path, {
+    ...init,
+    method,
+    headers,
+    credentials: 'same-origin',
+  });
   if (!res.ok) {
     throw new Error(`request failed (${res.status})${await errorDetail(res)}`);
   }

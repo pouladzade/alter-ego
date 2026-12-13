@@ -10,6 +10,7 @@ import type {
   SupersedeClaimInput,
 } from '@alter-ego/shared';
 import {
+  ActionRepository,
   ClaimRepository,
   EntityRepository,
   EvidenceRepository,
@@ -34,6 +35,7 @@ export class KnowledgeService {
     @Inject(RelationshipRepository) private readonly relationships: RelationshipRepository,
     @Inject(EvidenceRepository) private readonly evidence: EvidenceRepository,
     @Inject(VaultRepository) private readonly vault: VaultRepository,
+    @Inject(ActionRepository) private readonly actions: ActionRepository,
   ) {}
 
   getOwner(ctx: AuthorizationContext): Entity {
@@ -101,7 +103,11 @@ export class KnowledgeService {
     if (claim.reviewState === 'superseded') {
       throw validation(`claim already superseded: ${id}`);
     }
-    return this.claims.supersede(id, input);
+    const result = this.claims.supersede(id, input);
+    // Invalidate any draft that assumed the superseded value, so approvals and
+    // dispatch fail on stale assumptions (draft invalidation on supersession).
+    this.actions.invalidateDependenciesForClaim(id);
+    return result;
   }
 
   createRelationship(

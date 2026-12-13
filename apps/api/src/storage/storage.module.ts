@@ -1,5 +1,5 @@
 import { Global, Module } from '@nestjs/common';
-import { mkdirSync } from 'node:fs';
+import { chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseConnection } from '@alter-ego/storage';
 import {
@@ -7,6 +7,7 @@ import {
   runMigrations,
   allMigrations,
   resolveDataDir,
+  ensureDataDirPermissions,
   VaultStore,
   EntityRepository,
   ClaimRepository,
@@ -14,6 +15,13 @@ import {
   EvidenceRepository,
   VaultRepository,
   SearchRepository,
+  OwnerCredentialRepository,
+  OwnerSessionRepository,
+  GrantRepository,
+  ApprovalRepository,
+  AuditRepository,
+  ActionRepository,
+  WorkflowRepository,
   UnavailableVectorSearchAdapter,
 } from '@alter-ego/storage';
 
@@ -36,8 +44,11 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       provide: DATABASE,
       useFactory: (): DatabaseConnection => {
         const dir = resolveDataDir();
-        mkdirSync(dir, { recursive: true });
-        const db = openDatabase(join(dir, 'alter-ego.sqlite'));
+        ensureDataDirPermissions(dir);
+        const dbPath = join(dir, 'alter-ego.sqlite');
+        const db = openDatabase(dbPath);
+        // Owner-only permissions on the database file itself.
+        chmodSync(dbPath, 0o600);
         runMigrations(db, allMigrations);
         return db;
       },
@@ -83,6 +94,43 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       inject: [DATABASE],
     },
     {
+      provide: OwnerCredentialRepository,
+      useFactory: (db: DatabaseConnection): OwnerCredentialRepository =>
+        new OwnerCredentialRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: OwnerSessionRepository,
+      useFactory: (db: DatabaseConnection): OwnerSessionRepository =>
+        new OwnerSessionRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: GrantRepository,
+      useFactory: (db: DatabaseConnection): GrantRepository => new GrantRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: ApprovalRepository,
+      useFactory: (db: DatabaseConnection): ApprovalRepository => new ApprovalRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: AuditRepository,
+      useFactory: (db: DatabaseConnection): AuditRepository => new AuditRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: ActionRepository,
+      useFactory: (db: DatabaseConnection): ActionRepository => new ActionRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: WorkflowRepository,
+      useFactory: (db: DatabaseConnection): WorkflowRepository => new WorkflowRepository(db),
+      inject: [DATABASE],
+    },
+    {
       provide: 'VectorSearchAdapter',
       useValue: new UnavailableVectorSearchAdapter(),
     },
@@ -96,6 +144,13 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     EvidenceRepository,
     VaultRepository,
     SearchRepository,
+    OwnerCredentialRepository,
+    OwnerSessionRepository,
+    GrantRepository,
+    ApprovalRepository,
+    AuditRepository,
+    ActionRepository,
+    WorkflowRepository,
     'VectorSearchAdapter',
   ],
 })

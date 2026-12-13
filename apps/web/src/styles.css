@@ -249,6 +249,87 @@ button {
   margin-bottom: 1rem;
 }
 
+.auth-panel {
+  max-width: 420px;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.auth-panel form {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.auth-panel input {
+  flex: 1;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.signout {
+  margin-left: auto;
+}
+
+.grant-form {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+
+.grant-form input,
+.grant-form select {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.grant-list,
+.approval-list,
+.audit-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.grant-list li,
+.approval-list li,
+.audit-list li {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.grant-list li.revoked,
+.approval-list li.rejected {
+  opacity: 0.65;
+}
+
+.actions {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.denied {
+  color: var(--unavailable);
+}
+
 @media (max-width: 640px) {
   .layout {
     grid-template-columns: 1fr;

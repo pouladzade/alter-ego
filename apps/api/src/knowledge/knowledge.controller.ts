@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import type { Claim, ClaimEvidence, Entity } from '@alter-ego/shared';
 import {
   createClaimInputSchema,
@@ -7,7 +7,8 @@ import {
   supersedeClaimInputSchema,
 } from '@alter-ego/shared';
 import type { Relationship } from '@alter-ego/storage';
-import { ownerContext } from '../authorization/authorization-context';
+import type { AuthenticatedRequest } from '../authorization/authorization-context';
+import { ownerContextFor } from '../authorization/authorization-context';
 import { AppException } from '../errors';
 import { KnowledgeService } from './knowledge.service';
 
@@ -27,67 +28,72 @@ export class KnowledgeController {
   constructor(private readonly knowledge: KnowledgeService) {}
 
   @Get('owner')
-  owner(): Entity {
-    return this.knowledge.getOwner(ownerContext('owner-ui'));
+  owner(@Req() req: AuthenticatedRequest): Entity {
+    return this.knowledge.getOwner(ownerContextFor(req, 'owner-ui'));
   }
 
   @Get('entities')
-  entities(): Entity[] {
-    return this.knowledge.listEntities(ownerContext('owner-ui'));
+  entities(@Req() req: AuthenticatedRequest): Entity[] {
+    return this.knowledge.listEntities(ownerContextFor(req, 'owner-ui'));
   }
 
   @Post('entities')
-  createEntity(@Body() body: { kind: unknown }): Entity {
+  createEntity(@Req() req: AuthenticatedRequest, @Body() body: { kind: unknown }): Entity {
     const kind = parse(entityKindSchema, body.kind);
-    return this.knowledge.createEntity(ownerContext('owner-ui'), kind);
+    return this.knowledge.createEntity(ownerContextFor(req, 'owner-ui'), kind);
   }
 
   @Get('claims')
-  claims(@Query('subjectEntityId') subjectEntityId?: string): Claim[] {
-    return this.knowledge.listClaims(ownerContext('owner-ui'), subjectEntityId);
+  claims(
+    @Req() req: AuthenticatedRequest,
+    @Query('subjectEntityId') subjectEntityId?: string,
+  ): Claim[] {
+    return this.knowledge.listClaims(ownerContextFor(req, 'owner-ui'), subjectEntityId);
   }
 
   @Get('claims/current')
   current(
+    @Req() req: AuthenticatedRequest,
     @Query('subjectEntityId') subjectEntityId?: string,
     @Query('field') field?: string,
   ): Claim[] {
-    return this.knowledge.listCurrent(ownerContext('owner-ui'), subjectEntityId, field);
+    return this.knowledge.listCurrent(ownerContextFor(req, 'owner-ui'), subjectEntityId, field);
   }
 
   @Post('claims')
-  createClaim(@Body() body: unknown): Claim {
+  createClaim(@Req() req: AuthenticatedRequest, @Body() body: unknown): Claim {
     return this.knowledge.createClaim(
-      ownerContext('owner-ui'),
+      ownerContextFor(req, 'owner-ui'),
       parse(createClaimInputSchema, body),
     );
   }
 
   @Post('claims/:id/decide')
-  decide(@Param('id') id: string, @Body() body: unknown): Claim {
+  decide(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown): Claim {
     return this.knowledge.decideClaim(
-      ownerContext('owner-ui'),
+      ownerContextFor(req, 'owner-ui'),
       id,
       parse(decideClaimInputSchema, body).decision,
     );
   }
 
   @Post('claims/:id/supersede')
-  supersede(@Param('id') id: string, @Body() body: unknown) {
+  supersede(@Req() req: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
     return this.knowledge.supersedeClaim(
-      ownerContext('owner-ui'),
+      ownerContextFor(req, 'owner-ui'),
       id,
       parse(supersedeClaimInputSchema, body),
     );
   }
 
   @Get('claims/:id/evidence')
-  evidence(@Param('id') id: string): ClaimEvidence[] {
-    return this.knowledge.getEvidence(ownerContext('owner-ui'), id);
+  evidence(@Req() req: AuthenticatedRequest, @Param('id') id: string): ClaimEvidence[] {
+    return this.knowledge.getEvidence(ownerContextFor(req, 'owner-ui'), id);
   }
 
   @Post('relationships')
   createRelationship(
+    @Req() req: AuthenticatedRequest,
     @Body()
     body: {
       subjectEntityId: unknown;
@@ -104,7 +110,7 @@ export class KnowledgeController {
     ) {
       throw new AppException('VALIDATION', 'invalid request body', 400);
     }
-    return this.knowledge.createRelationship(ownerContext('owner-ui'), {
+    return this.knowledge.createRelationship(ownerContextFor(req, 'owner-ui'), {
       subjectEntityId: body.subjectEntityId,
       objectEntityId: body.objectEntityId,
       relType: body.relType,
@@ -114,6 +120,7 @@ export class KnowledgeController {
 
   @Post('claims/:id/evidence')
   linkEvidence(
+    @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() body: { evidenceItemId: unknown; role: unknown },
   ): void {
@@ -123,7 +130,7 @@ export class KnowledgeController {
     ) {
       throw new AppException('VALIDATION', 'invalid request body', 400);
     }
-    this.knowledge.linkEvidence(ownerContext('owner-ui'), {
+    this.knowledge.linkEvidence(ownerContextFor(req, 'owner-ui'), {
       claimId: id,
       evidenceItemId: body.evidenceItemId,
       role: body.role,
@@ -132,6 +139,7 @@ export class KnowledgeController {
 
   @Post('claims/:id/evidence/passage')
   linkPassageEvidence(
+    @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() body: { passageId: unknown; role: unknown },
   ): void {
@@ -141,7 +149,7 @@ export class KnowledgeController {
     ) {
       throw new AppException('VALIDATION', 'invalid request body', 400);
     }
-    this.knowledge.linkPassageEvidence(ownerContext('owner-ui'), {
+    this.knowledge.linkPassageEvidence(ownerContextFor(req, 'owner-ui'), {
       claimId: id,
       passageId: body.passageId,
       role: body.role,

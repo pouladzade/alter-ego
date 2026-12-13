@@ -29,6 +29,23 @@ FTS5 retrieval with citations, and a truthful vector boundary. The
 backup/restore script + exercise is still pending, so Stage 1 is not marked
 complete.
 
+Stage 2 progress (2026-12-13, same branch): the local owner authentication
+boundary and the authority core are implemented. First-launch setup requires
+an owner passphrase (scrypt-hashed, stored as a hash+salt only); all sensitive
+routes require a validated, hashed session cookie with `SameSite=Strict`;
+state-changing routes additionally require a session-bound CSRF token and a
+loopback origin check; the service refuses to bind to a non-loopback host.
+Grants are scoped (grantee kind/id, permission, resource kind/id, purpose,
+validity) and evaluated fresh at the moment of use with deny-by-default worker
+access; approvals bind an immutable SHA-256 snapshot; actions have a
+transaction-safe state machine, a unique idempotency key, and lease fencing;
+every decision is audited. External dispatch is intentionally reported as an
+unavailable capability — no real effect is performed. Tests cover
+unauthenticated denial, CSRF/origin failures, all four permission decisions,
+revocation, expiry, payload mismatch, invalid transitions, audit, and draft
+invalidation on claim supersession. The isolation gates for external
+dispatch/browser remain Stage 4 work.
+
 ## Validation gates (evidence before dependent work)
 
 | Gate                               | Evidence required                                                                                                                                                | Blocks                              |
