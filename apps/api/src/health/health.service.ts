@@ -32,6 +32,10 @@ export class HealthService {
         database: { available: database.available, reason: database.reason },
         fullTextSearch,
         vectorSearch,
+        embedding: {
+          available: false,
+          reason: 'no pinned local embedding model adopted (embedder Gate unresolved)',
+        },
         provider: { available: false, reason: 'provider adapter not implemented' },
         browser: { available: false, reason: 'browser automation not implemented' },
       },
@@ -52,8 +56,11 @@ export class HealthService {
       mkdirSync(dir, { recursive: true });
       const db = openDatabase(join(dir, 'alter-ego.sqlite'));
       try {
-        const migrationsApplied = runMigrations(db, allMigrations);
-        return { available: true, migrationsApplied };
+        runMigrations(db, allMigrations);
+        const row = db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as {
+          n: number;
+        };
+        return { available: true, migrationsApplied: row.n };
       } finally {
         db.close();
       }

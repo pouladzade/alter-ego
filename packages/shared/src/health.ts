@@ -15,6 +15,7 @@ export const healthReportSchema = z.object({
     database: capabilityStatusSchema,
     fullTextSearch: capabilityStatusSchema,
     vectorSearch: capabilityStatusSchema,
+    embedding: capabilityStatusSchema,
     provider: capabilityStatusSchema,
     browser: capabilityStatusSchema,
   }),

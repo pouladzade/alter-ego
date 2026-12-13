@@ -18,12 +18,14 @@
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",
+    "multer": "2.5.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },
   "devDependencies": {
     "@nestjs/testing": "12.6.3",
     "@types/express": "5.0.6",
+    "@types/multer": "^2.3.0",
     "@types/node": "22.20.8",
     "@types/supertest": "7.2.1",
     "supertest": "7.3.2",

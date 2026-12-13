@@ -1,0 +1,330 @@
+import type {
+  DocumentSummary,
+  VaultFile,
+  VaultFileDetail,
+  VaultFileVersion,
+} from '@alter-ego/shared';
+import type { DatabaseConnection } from '../database';
+import { newId } from '../id';
+
+interface VaultFileRow {
+  id: string;
+  relative_path: string;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+interface VaultFileVersionRow {
+  id: string;
+  vault_file_id: string;
+  version_no: number;
+  content_hash: string;
+  mime_type: string;
+  size_bytes: number;
+  origin: 'uploaded' | 'downloaded' | 'generated';
+  source_url: string | null;
+  created_at: string;
+}
+
+function toVaultFile(row: VaultFileRow): VaultFile {
+  return {
+    id: row.id,
+    relativePath: row.relative_path,
+    createdAt: row.created_at,
+    deletedAt: row.deleted_at,
+  };
+}
+
+function toVersion(row: VaultFileVersionRow): VaultFileVersion {
+  return {
+    id: row.id,
+    vaultFileId: row.vault_file_id,
+    versionNo: row.version_no,
+    contentHash: row.content_hash,
+    mimeType: row.mime_type,
+    sizeBytes: row.size_bytes,
+    origin: row.origin,
+    sourceUrl: row.source_url,
+    createdAt: row.created_at,
+  };
+}
+
+export interface AddVersionInput {
+  contentHash: string;
+  mimeType: string;
+  sizeBytes: number;
+  origin: 'uploaded' | 'downloaded' | 'generated';
+  sourceUrl?: string | null;
+}
+
+/** Typed access to vault files, versions, documents, pages, passages, and ingestion jobs. */
+export class VaultRepository {
+  constructor(private readonly db: DatabaseConnection) {}
+
+  createVaultFile(relativePath: string): VaultFile {
+    const id = newId();
+    this.db
+      .prepare('INSERT INTO vault_file (id, relative_path, created_at) VALUES (?, ?, ?)')
+      .run(id, relativePath, new Date().toISOString());
+    return toVaultFile(
+      this.db.prepare('SELECT * FROM vault_file WHERE id = ?').get(id) as VaultFileRow,
+    );
+  }
+
+  getVaultFileByPath(relativePath: string): VaultFile | null {
+    const row = this.db
+      .prepare('SELECT * FROM vault_file WHERE relative_path = ?')
+      .get(relativePath) as VaultFileRow | undefined;
+    return row ? toVaultFile(row) : null;
+  }
+
+  getVaultFileById(id: string): VaultFile | null {
+    const row = this.db.prepare('SELECT * FROM vault_file WHERE id = ?').get(id) as
+      VaultFileRow | undefined;
+    return row ? toVaultFile(row) : null;
+  }
+
+  listFiles(): VaultFile[] {
+    const rows = this.db
+      .prepare('SELECT * FROM vault_file WHERE deleted_at IS NULL ORDER BY relative_path')
+      .all() as VaultFileRow[];
+    return rows.map(toVaultFile);
+  }
+
+  addVersion(vaultFileId: string, input: AddVersionInput): VaultFileVersion {
+    const existing = this.db
+      .prepare(
+        'SELECT COALESCE(MAX(version_no), 0) AS max_no FROM vault_file_version WHERE vault_file_id = ?',
+      )
+      .get(vaultFileId) as { max_no: number };
+    const versionNo = existing.max_no + 1;
+    const id = newId();
+    this.db
+      .prepare(
+        `INSERT INTO vault_file_version (
+           id, vault_file_id, version_no, content_hash, mime_type, size_bytes, origin, source_url, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        vaultFileId,
+        versionNo,
+        input.contentHash,
+        input.mimeType,
+        input.sizeBytes,
+        input.origin,
+        input.sourceUrl ?? null,
+        new Date().toISOString(),
+      );
+    return toVersion(
+      this.db
+        .prepare('SELECT * FROM vault_file_version WHERE id = ?')
+        .get(id) as VaultFileVersionRow,
+    );
+  }
+
+  getVersionById(id: string): VaultFileVersion | null {
+    const row = this.db.prepare('SELECT * FROM vault_file_version WHERE id = ?').get(id) as
+      VaultFileVersionRow | undefined;
+    return row ? toVersion(row) : null;
+  }
+
+  getVaultFileDetail(id: string): VaultFileDetail | null {
+    const file = this.getVaultFileById(id);
+    if (!file) {
+      return null;
+    }
+    const versions = this.db
+      .prepare('SELECT * FROM vault_file_version WHERE vault_file_id = ? ORDER BY version_no')
+      .all(id) as VaultFileVersionRow[];
+    return { ...file, versions: versions.map(toVersion) };
+  }
+
+  createDocument(vaultFileVersionId: string, mimeType: string): string {
+    const id = newId();
+    this.db
+      .prepare(
+        'INSERT INTO document (id, vault_file_version_id, mime_type, created_at) VALUES (?, ?, ?, ?)',
+      )
+      .run(id, vaultFileVersionId, mimeType, new Date().toISOString());
+    return id;
+  }
+
+  addPage(documentId: string, pageNo: number, textHash: string): string {
+    const id = newId();
+    this.db
+      .prepare(
+        'INSERT INTO document_page (id, document_id, page_no, text_hash) VALUES (?, ?, ?, ?)',
+      )
+      .run(id, documentId, pageNo, textHash);
+    return id;
+  }
+
+  addPassage(input: {
+    documentId: string;
+    vaultFileVersionId: string;
+    pageNo: number;
+    startOffset: number;
+    endOffset: number;
+    text: string;
+    textHash: string;
+  }): { id: string; rowid: number } {
+    const id = newId();
+    const info = this.db
+      .prepare(
+        `INSERT INTO passage (
+           id, document_id, vault_file_version_id, page_no, start_offset, end_offset, text, text_hash
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        input.documentId,
+        input.vaultFileVersionId,
+        input.pageNo,
+        input.startOffset,
+        input.endOffset,
+        input.text,
+        input.textHash,
+      );
+    return { id, rowid: Number(info.lastInsertRowid) };
+  }
+
+  createIngestionJob(vaultFileVersionId: string): string {
+    const id = newId();
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO ingestion_job (id, vault_file_version_id, state, created_at, updated_at)
+         VALUES (?, ?, 'running', ?, ?)`,
+      )
+      .run(id, vaultFileVersionId, now, now);
+    return id;
+  }
+
+  updateIngestionJob(
+    id: string,
+    state: 'completed' | 'failed',
+    errorMessage: string | null = null,
+  ): void {
+    this.db
+      .prepare('UPDATE ingestion_job SET state = ?, error_message = ?, updated_at = ? WHERE id = ?')
+      .run(state, errorMessage, new Date().toISOString(), id);
+  }
+
+  getDocumentByVersion(vaultFileVersionId: string): DocumentSummary | null {
+    const row = this.db
+      .prepare(
+        `SELECT d.id, d.vault_file_version_id, vfv.vault_file_id, vf.relative_path, d.mime_type,
+                vfv.version_no, d.created_at,
+                (SELECT COUNT(*) FROM document_page dp WHERE dp.document_id = d.id) AS page_count,
+                (SELECT COUNT(*) FROM passage p WHERE p.document_id = d.id) AS passage_count
+         FROM document d
+         JOIN vault_file_version vfv ON vfv.id = d.vault_file_version_id
+         JOIN vault_file vf ON vf.id = vfv.vault_file_id
+         WHERE d.vault_file_version_id = ?`,
+      )
+      .get(vaultFileVersionId) as
+      | {
+          id: string;
+          vault_file_version_id: string;
+          vault_file_id: string;
+          relative_path: string;
+          mime_type: string;
+          version_no: number;
+          created_at: string;
+          page_count: number;
+          passage_count: number;
+        }
+      | undefined;
+    if (!row) {
+      return null;
+    }
+    return {
+      id: row.id,
+      vaultFileVersionId: row.vault_file_version_id,
+      vaultFileId: row.vault_file_id,
+      relativePath: row.relative_path,
+      mimeType: row.mime_type,
+      versionNo: row.version_no,
+      pageCount: row.page_count,
+      passageCount: row.passage_count,
+      createdAt: row.created_at,
+    };
+  }
+
+  listDocuments(): DocumentSummary[] {
+    const rows = this.db
+      .prepare(
+        `SELECT d.id, d.vault_file_version_id, vfv.vault_file_id, vf.relative_path, d.mime_type,
+                vfv.version_no, d.created_at,
+                (SELECT COUNT(*) FROM document_page dp WHERE dp.document_id = d.id) AS page_count,
+                (SELECT COUNT(*) FROM passage p WHERE p.document_id = d.id) AS passage_count
+         FROM document d
+         JOIN vault_file_version vfv ON vfv.id = d.vault_file_version_id
+         JOIN vault_file vf ON vf.id = vfv.vault_file_id
+         WHERE vf.deleted_at IS NULL
+         ORDER BY vf.relative_path, vfv.version_no`,
+      )
+      .all() as Array<{
+      id: string;
+      vault_file_version_id: string;
+      vault_file_id: string;
+      relative_path: string;
+      mime_type: string;
+      version_no: number;
+      created_at: string;
+      page_count: number;
+      passage_count: number;
+    }>;
+    return rows.map((row) => ({
+      id: row.id,
+      vaultFileVersionId: row.vault_file_version_id,
+      vaultFileId: row.vault_file_id,
+      relativePath: row.relative_path,
+      mimeType: row.mime_type,
+      versionNo: row.version_no,
+      pageCount: row.page_count,
+      passageCount: row.passage_count,
+      createdAt: row.created_at,
+    }));
+  }
+
+  getPassage(passageId: string): { id: string; text: string; textHash: string } | null {
+    const row = this.db
+      .prepare('SELECT id, text, text_hash FROM passage WHERE id = ?')
+      .get(passageId) as { id: string; text: string; text_hash: string } | undefined;
+    return row ? { id: row.id, text: row.text, textHash: row.text_hash } : null;
+  }
+
+  /**
+   * Tombstones a vault file and invalidates its passages (so they are filtered
+   * out of search immediately), removing their FTS rows in the same transaction.
+   * Physical blob removal is a separate, retention-policy-governed step.
+   */
+  tombstoneFile(vaultFileId: string): VaultFile | null {
+    const file = this.getVaultFileById(vaultFileId);
+    if (!file || file.deletedAt !== null) {
+      return null;
+    }
+    const now = new Date().toISOString();
+    const run = this.db.transaction(() => {
+      this.db.prepare('UPDATE vault_file SET deleted_at = ? WHERE id = ?').run(now, vaultFileId);
+      this.db
+        .prepare(
+          `UPDATE passage SET invalidated_at = ?
+           WHERE vault_file_version_id IN (SELECT id FROM vault_file_version WHERE vault_file_id = ?)
+             AND invalidated_at IS NULL`,
+        )
+        .run(now, vaultFileId);
+      this.db
+        .prepare(
+          `INSERT INTO passage_fts (passage_fts, rowid, text)
+           SELECT 'delete', rowid, text FROM passage
+           WHERE vault_file_version_id IN (SELECT id FROM vault_file_version WHERE vault_file_id = ?)`,
+        )
+        .run(vaultFileId);
+    });
+    run();
+    return this.getVaultFileById(vaultFileId);
+  }
+}

@@ -41,10 +41,15 @@ Do not call a scaffold or simulated provider a finished V1.
 ## Current repository
 
 Path: `/home/mcmurphy/projects/alter-ego`.
-Fresh reviewed documentation commit: `e3e73dc`.
-Branches: `main` baseline, `docs/bootstrap`, active `chore/v1-foundations`.
-At checkpoint the foundation changes are uncommitted and Cline is writing files.
+Fresh reviewed documentation commit: `e3e73dc`; foundations commit `ee4de75`.
+Branches: `main` baseline, `docs/bootstrap`, `chore/v1-foundations` (foundations),
+and `feat/v1-memory-core` (Stage 1 memory core, uncommitted at this checkpoint).
 No remote is configured/pushed by this session. Preserve `.vscode/` settings.
+Stage 1 memory core (on `feat/v1-memory-core`): migrations `002-memory-core`,
+typed repositories, content-addressed vault, text/PDF extraction (`unpdf`),
+FTS5 search with citations, truthful vector-adapter boundary, owner-UI
+endpoints + React Memory/Documents views. `pnpm check` green; 31 tests pass.
+Backup/restore remains the outstanding Stage 1 item.
 The 15 numbered design docs exist; architecture review corrections were applied.
 Initial doc pass checked 146 relative links and rendered 8 Mermaid diagrams;
 these are historical checks, not proof of subsequent changes or app correctness.

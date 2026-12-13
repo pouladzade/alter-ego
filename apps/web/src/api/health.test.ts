@@ -15,6 +15,7 @@ describe('fetchHealth', () => {
         database: { available: true },
         fullTextSearch: { available: true },
         vectorSearch: { available: true },
+        embedding: { available: false, reason: 'no local embedder' },
         provider: { available: false, reason: 'provider adapter not implemented' },
         browser: { available: false, reason: 'browser automation not implemented' },
       },
