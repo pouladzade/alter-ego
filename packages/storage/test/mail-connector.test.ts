@@ -10,7 +10,6 @@ import {
   SecretRepository,
   MailImportRepository,
   MailDispatchRepository,
-  JobSourceRepository,
 } from '../src';
 import type { DatabaseConnection } from '../src';
 
@@ -150,34 +149,5 @@ describe('mail dispatch', () => {
         subject: 'dup',
       }),
     ).toThrow();
-  });
-});
-
-describe('job source (LinkedIn handoff)', () => {
-  it('records attempted vs confirmed truthfully and separately', () => {
-    const sources = new JobSourceRepository(db);
-    const source = sources.create({
-      kind: 'linkedin_link',
-      ref: 'https://www.linkedin.com/jobs/view/123',
-      title: 'Backend Engineer',
-      role: 'backend engineer',
-    });
-    expect(source.status).toBe('pending_review');
-    expect(source.attemptedAt).toBeNull();
-    expect(source.confirmedAt).toBeNull();
-
-    const prepared = sources.markPrepared(source.id);
-    expect(prepared?.status).toBe('prepared');
-    expect(prepared?.attemptedAt).not.toBeNull();
-
-    const handedOff = sources.markHandedOff(source.id);
-    expect(handedOff?.status).toBe('handed_off');
-    expect(handedOff?.handedOffAt).not.toBeNull();
-    // Hand-off records an attempt, never a confirmation.
-    expect(handedOff?.confirmedAt).toBeNull();
-
-    const confirmed = sources.markConfirmed(source.id);
-    expect(confirmed?.status).toBe('confirmed');
-    expect(confirmed?.confirmedAt).not.toBeNull();
   });
 });

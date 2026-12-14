@@ -2,8 +2,12 @@
 
 Specification established 2026-12-12; implemented 2026-12-13; local web UI
 completion slice (secret-key panel, mailbox search & select, full reply
-pipeline) implemented 2026-12-14. This document describes the V1 Gmail
-connector and the LinkedIn-assisted job source, the owner-selected V1 targets.
+pipeline) implemented 2026-12-14. The owner-assisted LinkedIn job application
+V1 slice (owner-supplied posting details, provider-assisted or manual drafting
+under the claim-granular grant gate, reviewed-draft handoff, and staged
+submission/confirmation transitions) was implemented 2026-12-14. This document
+describes the V1 Gmail connector and the LinkedIn-assisted job source, the
+owner-selected V1 targets.
 
 ## Scope
 
@@ -12,8 +16,10 @@ connector and the LinkedIn-assisted job source, the owner-selected V1 targets.
   exact-payload dispatch through the action/approval state machine, and
   unknown-outcome reconciliation by `rfc822msgid`.
 - **LinkedIn** — a job _source_ only: user-pasted job links or LinkedIn
-  job-alert emails imported from Gmail feed application preparation, then
-  LinkedIn submission is handed off to the owner. No scraping, login, or
+  job-alert emails imported from Gmail feed an owner-assisted application
+  flow (owner-supplied posting text/company/location → prepared jobs case →
+  provider-assisted or manual reviewed draft → handoff), and LinkedIn
+  submission is always performed by the owner. No scraping, login, or
   automated UI submission (LinkedIn User Agreement; Apply Connect is a partner
   ATS API and is out of scope here).
 
@@ -165,17 +171,52 @@ or calling raw APIs:
   Dispatch rows show attempt status, the stable RFC Message-ID, the sent
   message id, and any redacted error.
 
-## LinkedIn-assisted job source
+## LinkedIn-assisted job application flow
 
 `POST /api/integrations/jobs` registers a `linkedin_link` (a URL that must be an
 **`https://`** `linkedin.com` host — plain HTTP is rejected) or a
 `linkedin_alert` (a reference to an imported Gmail message; the reference must
-resolve to an existing import, so job-alert provenance is validated). `prepare`
-opens a jobs case and composes a `job_application` draft whose body never labels
-the placeholder material as a submitted or confirmed application. `handoff`
-records the _attempt_ (handed to the owner); `confirm` records the
-owner-confirmed _outcome_. `attemptedAt` and `confirmedAt` are stored separately
-and never conflated — a handoff is never presented as a confirmed submission.
+resolve to an existing import, so job-alert provenance is validated). The owner
+must also supply the **actual job posting text plus company and location**;
+these are persisted on the source row (migration `009-jobs-application-assist`)
+so preparation always works from real owner-provided material — no generic
+placeholder is ever presented as prepared application material.
+
+`POST /api/integrations/jobs/:id/prepare` opens a jobs case whose payload
+carries the owner-provided role, company, location, posting text, and the
+source link. It composes **no** draft of its own.
+
+Drafting has two paths, both owner-driven:
+
+- **Provider-assisted.** `POST /api/integrations/jobs/:id/draft` with
+  `{claimIds}` grants the stable case-scoped principal `read` + `process` on
+  the case (which carries the posting text) plus exactly the selected claim ids
+  (claim-granular memory grants), then runs the existing bounded provider draft
+  service. The prompt instructs the provider to use the posting text and the
+  authorized context only and never to invent applicant facts. An
+  unavailable/blocked provider produces **no draft**; the run's `blockedReason`
+  is reported truthfully and the owner is offered the manual path instead.
+- **Manual.** The owner composes a `job_application` draft through the existing
+  `POST /api/domains/cases/:id/drafts` endpoint, which is always available —
+  including when the provider is blocked.
+
+Drafts are reviewed and edited through the existing domain flow: revise
+(`POST /api/domains/drafts/:id/revise`, each revision requires a fresh
+approval), submit for exact-payload approval, and approve/reject the pinned
+snapshot. For job drafts the snapshot's `target` is the LinkedIn source link,
+so the approved material always carries its provenance.
+
+`POST /api/integrations/jobs/:id/handoff` is valid only from `prepared` and
+only when the case has a **reviewed (approved, non-stale) `job_application`
+draft** — the owner receives the usable reviewed draft and the source link, and
+performs the LinkedIn submission themselves. `POST .../submitted` records the
+owner's report that they submitted; `POST .../confirm` records the
+owner-confirmed outcome. Every stage is a separate guarded transition with its
+own timestamp — `preparedAt`, `handedOffAt`, `submittedAt`, `confirmedAt` — and
+invalid transitions are rejected: a handoff can never jump straight to
+confirmed, a submission report requires a prior handoff, and a second prepare,
+handoff, or submission report is refused. `POST .../abandon` is valid only
+before the owner submitted.
 
 ## Honest limits
 
@@ -185,6 +226,10 @@ and never conflated — a handoff is never presented as a confirmed submission.
   loaded.
 - HTML sanitization is best-effort text reduction, not a full HTML parser.
 - LinkedIn submission is owner-performed; no portal automation is claimed.
+- Provider-assisted job drafting is synthetic-verified only (the Codex
+  app-server adapter has no dedicated-home live smoke yet); a blocked or
+  unavailable provider yields no draft and is reported truthfully, and the
+  manual draft path always remains available.
 
 ## Remaining integration steps
 
@@ -198,3 +243,5 @@ and never conflated — a handoff is never presented as a confirmed submission.
    encryption, after owner review of the unlocking UX.
 4. Clean-target install/launch demonstration with the connector present (no
    live send) before any release claim.
+5. Provider dedicated-home login and live smoke remain unexercised; the job
+   draft path stays blocked (with the manual fallback) until that gate passes.

@@ -536,11 +536,20 @@ export class ProviderService {
 
   private draftPrompt(caseRecord: Case): string {
     if (caseRecord.domain === 'jobs') {
-      const payload = caseRecord.payload as { role?: string; location?: string; company?: string };
+      const payload = caseRecord.payload as {
+        role?: string;
+        location?: string;
+        company?: string;
+        postingText?: string;
+      };
+      const posting =
+        typeof payload.postingText === 'string' && payload.postingText.length > 0
+          ? `\n\nJob posting text (authorized case context):\n${payload.postingText}`
+          : '';
       return (
-        `Draft a concise job application message for the role "${payload.role ?? ''}" ` +
-        `in "${payload.location ?? ''}". Use only the authorized context provided; do not invent ` +
-        `facts about the applicant.`
+        `Draft a tailored job application message for the role "${payload.role ?? ''}" at ` +
+        `"${payload.company ?? ''}" in "${payload.location ?? ''}". Use the job posting and ` +
+        `the authorized context provided; do not invent facts about the applicant.${posting}`
       );
     }
     const payload = caseRecord.payload as { subject?: string; context?: string };
@@ -557,10 +566,25 @@ export class ProviderService {
     claimIds: string[],
   ): Draft {
     const kind = caseRecord.domain === 'jobs' ? 'job_application' : 'email_reply';
+    const jobsPayload = caseRecord.payload as {
+      role?: string;
+      company?: string;
+      sourceRef?: string;
+    };
     const subject =
       caseRecord.domain === 'jobs'
-        ? `Application: ${String((caseRecord.payload as { role?: string }).role ?? '')}`
+        ? `Application: ${String(jobsPayload.role ?? '')}${
+            typeof jobsPayload.company === 'string' && jobsPayload.company.length > 0
+              ? ` at ${jobsPayload.company}`
+              : ''
+          }`
         : String((caseRecord.payload as { subject?: string }).subject ?? '');
+    // For jobs cases the approved snapshot pins the LinkedIn source link the
+    // case was opened from; there is still no dispatch path.
+    const target =
+      caseRecord.domain === 'jobs' && typeof jobsPayload.sourceRef === 'string'
+        ? jobsPayload.sourceRef
+        : 'synthetic (no dispatch)';
     const draft = this.drafts.create({
       caseId: caseRecord.id,
       domain: caseRecord.domain,
@@ -569,7 +593,7 @@ export class ProviderService {
       subject,
       body,
       recipient: 'owner',
-      target: 'synthetic (no dispatch)',
+      target,
       revision: this.drafts.nextRevision(caseRecord.id),
       assumptions: claimIds,
     });

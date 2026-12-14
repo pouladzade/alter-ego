@@ -113,3 +113,37 @@ The **Gmail UI completion slice** is implemented on
 V1 is **not complete**. There is no live provider login/smoke, browser, or mail
 dispatch yet, and the Gmail connector is synthetic-only. See
 [`progress.md`](progress.md) for stage and validation-gate status.
+
+## LinkedIn-assisted job application V1 slice (2026-12-14)
+
+On `feat/v1-gmail-linkedin-ready` (synthetic tests only, no live account):
+
+- The misleading `attemptedAt`/`preparing` job-source semantics are gone.
+  Migration `009-jobs-application-assist` rebuilds `job_source` with
+  owner-supplied `posting_text`/`company`/`location` and separate stage
+  timestamps (`prepared_at`, `handed_off_at`, `submitted_at`, `confirmed_at`,
+  `abandoned_at`), mapping legacy rows (details recovered from the linked case
+  payload where present).
+- `prepare` opens a jobs case whose payload carries the real posting text,
+  company, location, and source link — it composes no placeholder draft.
+  `POST /api/integrations/jobs/:id/draft` generates a tailored
+  `job_application` draft through the existing provider draft service under
+  the claim-granular grant gate (owner-selected profile facts only, prompt
+  forbids invented applicant facts); a blocked/unavailable provider yields no
+  draft and is reported truthfully, and the manual compose path (existing
+  domains draft endpoint) is always available. Provider job drafts pin the
+  LinkedIn source link as their `target` in the approved snapshot.
+- Strict staged transitions, each guarded in SQL and validated in the service:
+  `prepared` → `handed_off` (requires a reviewed, approved, non-stale draft) →
+  `submitted_by_owner` → `confirmed`; `abandoned` only before submission.
+  Invalid transitions (double prepare, handoff without a reviewed draft,
+  confirm straight after handoff, abandon after submission) are rejected and
+  tested at both the repository and service levels.
+- The Mail & Jobs UI covers the whole slice: registration with posting
+  text/company/location (alert sources are chosen from imported messages),
+  prepare, provider generation with claim checkboxes and truthful blocked
+  status, inline manual compose, draft revise/submit/approve review path, and
+  handoff → submitted → confirmed/abandon controls.
+
+Owner activation gates remain: provider dedicated-home login/live smoke, Gmail
+OAuth activation, and any live account use are unperformed.

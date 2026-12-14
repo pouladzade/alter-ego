@@ -154,7 +154,6 @@ export type JobSourceKind = z.infer<typeof jobSourceKindSchema>;
 
 export const jobSourceStatusSchema = z.enum([
   'pending_review',
-  'preparing',
   'prepared',
   'handed_off',
   'submitted_by_owner',
@@ -165,8 +164,12 @@ export type JobSourceStatus = z.infer<typeof jobSourceStatusSchema>;
 
 /**
  * A job opportunity the owner pasted as a LinkedIn link or that arrived as a
- * LinkedIn job-alert email imported from Gmail. Submission is handed off to the
- * owner; `attemptedAt` vs `confirmedAt` are recorded truthfully and separately.
+ * LinkedIn job-alert email imported from Gmail. LinkedIn is a source only:
+ * preparation produces real owner-provided details (posting text, company,
+ * location) and a reviewed application draft; submission is handed off to the
+ * owner. Each lifecycle stage has its own timestamp — `preparedAt`,
+ * `handedOffAt`, `submittedAt` (owner-reported), and `confirmedAt` are never
+ * conflated, and each transition is only valid from the previous stage.
  */
 export const jobSourceSchema = z.object({
   id: z.string(),
@@ -174,24 +177,48 @@ export const jobSourceSchema = z.object({
   ref: z.string(),
   title: z.string().nullable(),
   role: z.string(),
+  company: z.string(),
+  location: z.string(),
+  postingText: z.string(),
   caseId: z.string().nullable(),
   status: jobSourceStatusSchema,
-  attemptedAt: z.string().nullable(),
+  preparedAt: z.string().nullable(),
   handedOffAt: z.string().nullable(),
+  submittedAt: z.string().nullable(),
   confirmedAt: z.string().nullable(),
+  abandonedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
 export type JobSource = z.infer<typeof jobSourceSchema>;
 
+/**
+ * Registration requires the actual job posting text plus company and location,
+ * so preparation never fabricates material: no generic placeholder is ever
+ * presented as prepared application material.
+ */
 export const createJobSourceInputSchema = z.object({
   kind: jobSourceKindSchema,
   ref: z.string().min(1),
   title: z.string().nullable().optional(),
   role: z.string().min(1),
-  location: z.string().optional(),
+  company: z.string().min(1),
+  location: z.string().min(1),
+  postingText: z.string().min(1),
 });
 export type CreateJobSourceInput = z.infer<typeof createJobSourceInputSchema>;
+
+/**
+ * Owner-selected profile facts for provider-assisted draft generation. Access
+ * is claim-granular: only the listed claim ids (plus the case itself, which
+ * carries the owner-provided posting text) are granted to the provider run;
+ * an empty list means no memory facts are shared. The provider is never asked
+ * to invent applicant facts.
+ */
+export const generateJobDraftInputSchema = z.object({
+  claimIds: z.array(z.string().min(1)),
+});
+export type GenerateJobDraftInput = z.infer<typeof generateJobDraftInputSchema>;
 
 /* -------------------------------------------------------------------------- */
 /* At-rest secret key lifecycle (owner passphrase)                            */

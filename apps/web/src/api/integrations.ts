@@ -6,6 +6,7 @@ import type {
   MailDispatch,
   MailImport,
   MailSearchHit,
+  ProviderRun,
   SecretKeyStatus,
 } from '@alter-ego/shared';
 import { getJson, postJson } from './client';
@@ -100,12 +101,24 @@ export function createJobSource(input: {
   ref: string;
   title?: string;
   role: string;
+  company: string;
+  location: string;
+  postingText: string;
 }): Promise<JobSource> {
   return postJson<JobSource>('/api/integrations/jobs', input);
 }
 
 export function prepareJobSource(id: string): Promise<JobSource> {
   return postJson<JobSource>(`/api/integrations/jobs/${id}/prepare`, {});
+}
+
+export function generateJobDraft(
+  id: string,
+  claimIds: string[],
+): Promise<{ run: ProviderRun; draft: Draft | null }> {
+  return postJson<{ run: ProviderRun; draft: Draft | null }>(`/api/integrations/jobs/${id}/draft`, {
+    claimIds,
+  });
 }
 
 export function handOffJobSource(id: string): Promise<JobSource> {
@@ -118,4 +131,8 @@ export function markJobSubmitted(id: string): Promise<JobSource> {
 
 export function confirmJobSource(id: string): Promise<JobSource> {
   return postJson<JobSource>(`/api/integrations/jobs/${id}/confirm`, {});
+}
+
+export function abandonJobSource(id: string): Promise<JobSource> {
+  return postJson<JobSource>(`/api/integrations/jobs/${id}/abandon`, {});
 }

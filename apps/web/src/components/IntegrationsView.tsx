@@ -2,17 +2,22 @@ import { useCallback, useEffect, useState } from 'react';
 import type {
   Action,
   Approval,
+  Claim,
   Draft,
   JobSource,
   MailConnectionStatusView,
   MailDispatch,
   MailImport,
   MailSearchHit,
+  ProviderStatus,
   SecretKeyStatus,
 } from '@alter-ego/shared';
 import { listActions, listApprovals } from '../api/authority';
-import { decideApproval, listDrafts, submitDraft } from '../api/domains';
+import { createDraft, decideApproval, listDrafts, reviseDraft, submitDraft } from '../api/domains';
+import { listCurrent } from '../api/knowledge';
+import { fetchProviderStatus } from '../api/provider';
 import {
+  abandonJobSource,
   authorizeSend,
   configureMail,
   confirmJobSource,
@@ -21,12 +26,14 @@ import {
   draftReply,
   fetchMailStatus,
   fetchSecretKeyStatus,
+  generateJobDraft,
   handOffJobSource,
   importMessage,
   listDispatches,
   listImports,
   listJobSources,
   lockSecretKey,
+  markJobSubmitted,
   prepareJobSource,
   reconcileMail,
   revokeMail,
@@ -42,6 +49,13 @@ import {
  * drafting, exact-payload approval, explicit act/disclose authorization,
  * dispatch, and unknown-outcome reconciliation. Nothing is sent automatically
  * and no live account is ever required for the UI to be exercised.
+ *
+ * The LinkedIn side is an owner-assisted application flow: the owner registers
+ * a source with the real posting text plus company/location, prepares it,
+ * generates a tailored draft through the provider under the claim-granular
+ * grant gate (or composes a manual draft when the provider is truthfully
+ * blocked), reviews/approves the exact payload, and only then hands off —
+ * LinkedIn submission itself is always owner-performed.
  */
 export function IntegrationsView() {
   const [mail, setMail] = useState<MailConnectionStatusView | null>(null);
@@ -52,11 +66,13 @@ export function IntegrationsView() {
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [dispatches, setDispatches] = useState<MailDispatch[]>([]);
   const [jobs, setJobs] = useState<JobSource[]>([]);
+  const [claims, setClaims] = useState<Claim[]>([]);
+  const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [m, k, im, dr, ac, ap, di, j] = await Promise.all([
+      const [m, k, im, dr, ac, ap, di, j, cl, ps] = await Promise.all([
         fetchMailStatus(),
         fetchSecretKeyStatus(),
         listImports(),
@@ -65,6 +81,8 @@ export function IntegrationsView() {
         listApprovals(),
         listDispatches(),
         listJobSources(),
+        listCurrent(),
+        fetchProviderStatus(),
       ]);
       setMail(m);
       setKey(k);
@@ -74,6 +92,8 @@ export function IntegrationsView() {
       setApprovals(ap);
       setDispatches(di);
       setJobs(j);
+      setClaims(cl);
+      setProviderStatus(ps);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -97,7 +117,15 @@ export function IntegrationsView() {
         dispatches={dispatches}
         onChanged={() => void refresh()}
       />
-      <JobPanel jobs={jobs} onChanged={() => void refresh()} />
+      <JobPanel
+        jobs={jobs}
+        imports={imports}
+        drafts={drafts}
+        approvals={approvals}
+        claims={claims}
+        providerStatus={providerStatus}
+        onChanged={() => void refresh()}
+      />
     </div>
   );
 }
@@ -640,11 +668,59 @@ function ReplyPipelinePanel({
   );
 }
 
-function JobPanel({ jobs, onChanged }: { jobs: JobSource[]; onChanged: () => void }) {
+/**
+ * Owner-assisted LinkedIn job application flow. The owner registers a source
+ * with the real posting text plus company/location, prepares it (opens the
+ * jobs case), then either generates a tailored draft through the provider with
+ * claim-granular selected profile facts (a blocked/unavailable provider is
+ * shown truthfully) or composes a manual draft. Drafts go through the same
+ * review path as every other draft: revise, submit, approve the exact payload
+ * (whose target pins the source link). Only a prepared source with a reviewed
+ * draft can be handed off; submission and outcome are separate owner-reported
+ * steps. No scraping, login, or automated submission exists.
+ */
+function JobPanel({
+  jobs,
+  imports,
+  drafts,
+  approvals,
+  claims,
+  providerStatus,
+  onChanged,
+}: {
+  jobs: JobSource[];
+  imports: MailImport[];
+  drafts: Draft[];
+  approvals: Approval[];
+  claims: Claim[];
+  providerStatus: ProviderStatus | null;
+  onChanged: () => void;
+}) {
   const [kind, setKind] = useState<'linkedin_link' | 'linkedin_alert'>('linkedin_link');
   const [ref, setRef] = useState('');
   const [title, setTitle] = useState('');
   const [role, setRole] = useState('');
+  const [company, setCompany] = useState('');
+  const [location, setLocation] = useState('');
+  const [postingText, setPostingText] = useState('');
+  const [selectedClaimIds, setSelectedClaimIds] = useState<ReadonlySet<string>>(new Set());
+  const [manualSubject, setManualSubject] = useState('');
+  const [manualBody, setManualBody] = useState('');
+  const [editDraftId, setEditDraftId] = useState('');
+  const [editBody, setEditBody] = useState('');
+  const [lastDraftResult, setLastDraftResult] = useState<Record<string, string>>({});
+
+  function toggleClaim(id: string) {
+    setSelectedClaimIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
 
   async function onCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -654,7 +730,10 @@ function JobPanel({ jobs, onChanged }: { jobs: JobSource[]; onChanged: () => voi
         ref: string;
         title?: string;
         role: string;
-      } = { kind, ref, role };
+        company: string;
+        location: string;
+        postingText: string;
+      } = { kind, ref, role, company, location, postingText };
       if (title) {
         input.title = title;
       }
@@ -662,63 +741,415 @@ function JobPanel({ jobs, onChanged }: { jobs: JobSource[]; onChanged: () => voi
       setRef('');
       setTitle('');
       setRole('');
+      setCompany('');
+      setLocation('');
+      setPostingText('');
       onChanged();
     } catch (err) {
       alert(err instanceof Error ? err.message : String(err));
     }
   }
 
+  async function onPrepare(id: string) {
+    try {
+      await prepareJobSource(id);
+      onChanged();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function onGenerate(id: string) {
+    try {
+      const result = await generateJobDraft(id, Array.from(selectedClaimIds));
+      if (result.draft === null) {
+        const reason = result.run.blockedReason ?? result.run.error ?? 'run failed';
+        setLastDraftResult((prev) => ({
+          ...prev,
+          [id]: `provider produced no draft: ${reason}. Compose a manual draft below.`,
+        }));
+      } else {
+        setLastDraftResult((prev) => ({ ...prev, [id]: '' }));
+      }
+      setSelectedClaimIds(new Set());
+      onChanged();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function onComposeManual(caseId: string, refUrl: string) {
+    try {
+      await createDraft(caseId, {
+        kind: 'job_application',
+        subject: manualSubject,
+        body: manualBody,
+        recipient: 'owner',
+        target: refUrl,
+      });
+      setManualSubject('');
+      setManualBody('');
+      onChanged();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function onSaveRevision(draft: Draft) {
+    try {
+      await reviseDraft(draft.id, {
+        subject: draft.subject,
+        body: editBody,
+        recipient: draft.recipient,
+        target: draft.target,
+      });
+      setEditDraftId('');
+      setEditBody('');
+      onChanged();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async function onTransition(action: (id: string) => Promise<JobSource>, id: string) {
+    try {
+      await action(id);
+      onChanged();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  const approvalById = new Map<string, Approval>();
+  for (const approval of approvals) {
+    approvalById.set(approval.id, approval);
+  }
+  const providerAvailable = providerStatus?.availability === 'available';
+
   return (
     <div className="panel">
-      <h3>LinkedIn job sources</h3>
+      <h3>LinkedIn job sources (owner-assisted applications)</h3>
       <p className="muted">
-        Paste a LinkedIn job link or register a LinkedIn job-alert email imported from Gmail. We
-        prepare materials and hand LinkedIn submission off to you — no scraping, login, or
-        automation. Attempted vs confirmed is recorded truthfully.
+        Paste a LinkedIn job link or choose an imported job-alert message, together with the actual
+        posting text and company/location. You prepare the source, generate a tailored draft with
+        selected profile facts (or compose one yourself), review and approve the exact payload, and
+        then hand LinkedIn submission off to yourself — nothing is scraped, logged into, or
+        submitted automatically.
       </p>
       <form className="claim-form" onSubmit={(e) => void onCreate(e)}>
         <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
           <option value="linkedin_link">linkedin_link</option>
           <option value="linkedin_alert">linkedin_alert</option>
         </select>
+        {kind === 'linkedin_link' ? (
+          <input
+            placeholder="https://www.linkedin.com/jobs/view/…"
+            value={ref}
+            onChange={(e) => setRef(e.target.value)}
+            required
+          />
+        ) : (
+          <select value={ref} onChange={(e) => setRef(e.target.value)} required>
+            <option value="">select an imported message (job alert)</option>
+            {imports.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.subject} — {m.fromAddress}
+              </option>
+            ))}
+          </select>
+        )}
         <input
-          placeholder={kind === 'linkedin_link' ? 'LinkedIn URL' : 'imported mail id'}
-          value={ref}
-          onChange={(e) => setRef(e.target.value)}
+          placeholder="role (e.g. backend engineer)"
+          value={role}
+          onChange={(e) => setRole(e.target.value)}
           required
         />
-        <input placeholder="title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input placeholder="role" value={role} onChange={(e) => setRole(e.target.value)} required />
+        <input
+          placeholder="company"
+          value={company}
+          onChange={(e) => setCompany(e.target.value)}
+          required
+        />
+        <input
+          placeholder="location"
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          required
+        />
+        <input
+          placeholder="title (optional)"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+        <textarea
+          placeholder="actual job posting text (paste it from LinkedIn)"
+          value={postingText}
+          onChange={(e) => setPostingText(e.target.value)}
+          rows={4}
+          required
+        />
         <button type="submit">Add source</button>
       </form>
       <ul className="grant-list">
-        {jobs.map((j) => (
-          <li key={j.id}>
-            <strong>{j.role}</strong> <span className={`review-state ${j.status}`}>{j.status}</span>
-            <div className="muted">
-              {j.kind} · {j.ref} · attempted {j.attemptedAt ?? 'no'} · confirmed{' '}
-              {j.confirmedAt ?? 'no'}
-            </div>
-            <div className="actions">
+        {jobs.map((j) => {
+          const alertImport =
+            j.kind === 'linkedin_alert' ? imports.find((m) => m.id === j.ref) : null;
+          const caseDrafts = j.caseId
+            ? drafts.filter((d) => d.caseId === j.caseId && d.kind === 'job_application')
+            : [];
+          return (
+            <li key={j.id}>
+              <strong>
+                {j.role} at {j.company}
+              </strong>{' '}
+              <span className={`review-state ${j.status}`}>{j.status}</span>
+              <div className="muted">
+                {j.location} · {j.kind} ·{' '}
+                {j.kind === 'linkedin_link' ? (
+                  <a href={j.ref} target="_blank" rel="noopener noreferrer">
+                    {j.ref}
+                  </a>
+                ) : alertImport ? (
+                  `alert: ${alertImport.subject}`
+                ) : (
+                  j.ref
+                )}
+              </div>
+              <div className="muted">posting: {j.postingText.slice(0, 160)}</div>
+              <div className="muted">
+                prepared {j.preparedAt ?? 'no'} · handed off {j.handedOffAt ?? 'no'} · submitted{' '}
+                {j.submittedAt ?? 'no'} · confirmed {j.confirmedAt ?? 'no'}
+                {j.abandonedAt ? ` · abandoned ${j.abandonedAt}` : ''}
+              </div>
               {j.status === 'pending_review' && (
-                <button type="button" onClick={() => void prepareJobSource(j.id).then(onChanged)}>
-                  prepare
-                </button>
+                <div className="actions">
+                  <button type="button" onClick={() => void onPrepare(j.id)}>
+                    prepare application
+                  </button>
+                </div>
               )}
               {j.status === 'prepared' && (
-                <button type="button" onClick={() => void handOffJobSource(j.id).then(onChanged)}>
-                  hand off to owner
-                </button>
+                <div className="evidence-panel">
+                  <p className="muted">
+                    The source is prepared (case opened with your posting text and source link).
+                    Generate a tailored draft with the provider using only the profile facts you
+                    select, or compose a manual draft below. No placeholder material exists.
+                  </p>
+                  {providerStatus && !providerAvailable && (
+                    <p className="denied">
+                      provider {providerStatus.availability}: {providerStatus.reason ?? 'no reason'}{' '}
+                      — provider-assisted drafting is unavailable; compose a manual draft instead.
+                    </p>
+                  )}
+                  {!providerStatus && (
+                    <p className="muted">
+                      provider status unknown — provider-assisted drafting is not offered; compose a
+                      manual draft.
+                    </p>
+                  )}
+                  {providerAvailable && (
+                    <div>
+                      <p className="muted">
+                        Select the profile facts to share with the provider (claim-granular: only
+                        checked facts are authorized; the provider is told not to invent anything).
+                      </p>
+                      {claims.length === 0 ? (
+                        <p className="muted">No current owner claims to select.</p>
+                      ) : (
+                        <ul className="grant-list">
+                          {claims.map((claim) => (
+                            <li key={claim.id}>
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={selectedClaimIds.has(claim.id)}
+                                  onChange={() => toggleClaim(claim.id)}
+                                />{' '}
+                                {claim.field}: {claim.value}
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <div className="actions">
+                        <button type="button" onClick={() => void onGenerate(j.id)}>
+                          Generate tailored draft
+                        </button>
+                      </div>
+                      {lastDraftResult[j.id] && <p className="muted">{lastDraftResult[j.id]}</p>}
+                    </div>
+                  )}
+                  <form
+                    className="claim-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (j.caseId) {
+                        void onComposeManual(j.caseId, j.ref).catch((err: unknown) =>
+                          alert(err instanceof Error ? err.message : String(err)),
+                        );
+                      }
+                    }}
+                  >
+                    <input
+                      placeholder={`subject (e.g. Application: ${j.role} at ${j.company})`}
+                      value={manualSubject}
+                      onChange={(e) => setManualSubject(e.target.value)}
+                      required
+                    />
+                    <textarea
+                      placeholder="manual application draft body"
+                      value={manualBody}
+                      onChange={(e) => setManualBody(e.target.value)}
+                      rows={4}
+                      required
+                    />
+                    <button type="submit" disabled={!j.caseId}>
+                      Compose manual draft
+                    </button>
+                  </form>
+                </div>
+              )}
+              {caseDrafts.length > 0 && (
+                <ul className="grant-list">
+                  {caseDrafts.map((draft) => {
+                    const approval = draft.approvalId
+                      ? (approvalById.get(draft.approvalId) ?? null)
+                      : null;
+                    return (
+                      <li key={draft.id}>
+                        <strong>
+                          {draft.kind} v{draft.revision} — {draft.subject}
+                        </strong>{' '}
+                        <span className={`review-state ${draft.status}`}>{draft.status}</span>
+                        {draft.stale && <span className="denied"> · stale assumptions</span>}
+                        <div className="muted">body: {draft.body}</div>
+                        <div className="muted">target (source link): {draft.target}</div>
+                        {draft.status === 'editing' && (
+                          <div className="actions">
+                            <button
+                              type="button"
+                              onClick={() => void submitDraft(draft.id).then(onChanged)}
+                            >
+                              submit for approval
+                            </button>
+                            {editDraftId === draft.id ? (
+                              <>
+                                <textarea
+                                  value={editBody}
+                                  onChange={(e) => setEditBody(e.target.value)}
+                                  rows={4}
+                                  required
+                                />
+                                <button type="button" onClick={() => void onSaveRevision(draft)}>
+                                  save revision
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditDraftId('');
+                                    setEditBody('');
+                                  }}
+                                >
+                                  cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditDraftId(draft.id);
+                                  setEditBody(draft.body);
+                                }}
+                              >
+                                edit
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {draft.status === 'awaiting_approval' && approval && (
+                          <div className="evidence-panel">
+                            <div className="muted">
+                              Exact payload for approval — recipient {approval.snapshot.recipient} ·
+                              target {approval.snapshot.target} · version{' '}
+                              {approval.snapshot.version} · payload hash{' '}
+                              {approval.snapshot.payloadHash.slice(0, 12)}…
+                            </div>
+                            {approval.decision === 'pending' && (
+                              <div className="actions">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void decideApproval(approval.id, 'approved').then(onChanged)
+                                  }
+                                >
+                                  Approve exact payload
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void decideApproval(approval.id, 'rejected').then(onChanged)
+                                  }
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            )}
+                            {approval.decision !== 'pending' && (
+                              <div className="muted">approval decision: {approval.decision}</div>
+                            )}
+                          </div>
+                        )}
+                        {draft.status === 'approved' && !draft.stale && j.status === 'prepared' && (
+                          <div className="actions">
+                            <button
+                              type="button"
+                              onClick={() => void onTransition(handOffJobSource, j.id)}
+                            >
+                              hand off to owner (reviewed draft + source link)
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
               {j.status === 'handed_off' && (
-                <button type="button" onClick={() => void confirmJobSource(j.id).then(onChanged)}>
-                  owner confirms submission
-                </button>
+                <div className="actions">
+                  <span className="muted">
+                    Handed off with a reviewed draft — submit on LinkedIn yourself, then report it.
+                  </span>
+                  <button type="button" onClick={() => void onTransition(markJobSubmitted, j.id)}>
+                    I submitted on LinkedIn
+                  </button>
+                </div>
               )}
-            </div>
-          </li>
-        ))}
+              {j.status === 'submitted_by_owner' && (
+                <div className="actions">
+                  <button type="button" onClick={() => void onTransition(confirmJobSource, j.id)}>
+                    confirm outcome
+                  </button>
+                </div>
+              )}
+              {j.status === 'confirmed' && <span className="ok">confirmed ✓</span>}
+              {(j.status === 'pending_review' ||
+                j.status === 'prepared' ||
+                j.status === 'handed_off') && (
+                <div className="actions">
+                  <button type="button" onClick={() => void onTransition(abandonJobSource, j.id)}>
+                    abandon
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
+      {jobs.length === 0 && (
+        <p className="muted">
+          No job sources yet. Add a LinkedIn link or an imported job alert above.
+        </p>
+      )}
     </div>
   );
 }

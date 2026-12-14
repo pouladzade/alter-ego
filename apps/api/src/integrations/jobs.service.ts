@@ -1,20 +1,34 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { CreateJobSourceInput, JobSource } from '@alter-ego/shared';
-import { AuditRepository, JobSourceRepository, MailImportRepository } from '@alter-ego/storage';
+import type { CreateJobSourceInput, Draft, JobSource, ProviderRun } from '@alter-ego/shared';
+import {
+  AuditRepository,
+  DraftRepository,
+  JobSourceRepository,
+  MailImportRepository,
+} from '@alter-ego/storage';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
 import { notFound, validation } from '../errors';
 import { DomainsService } from '../domains/domains.service';
+import { ProviderService } from '../provider/provider.service';
 
 /**
- * LinkedIn-assisted job source. Per the LinkedIn User Agreement and Apply
- * Connect policy, this module performs NO scraping, login, or automated UI
- * submission. It accepts a user-pasted LinkedIn job link or a LinkedIn
- * job-alert email imported from Gmail, prepares tailored application materials
- * (a jobs case + job_application draft), and hands LinkedIn submission off to
- * the owner. `attemptedAt` vs `confirmedAt` are recorded truthfully and
- * separately — an attempted handoff is never presented as a confirmed
- * submission.
+ * LinkedIn-assisted job application flow. Per the LinkedIn User Agreement and
+ * Apply Connect policy, this module performs NO scraping, login, or automated
+ * UI submission — LinkedIn is a job *source* only.
+ *
+ * The owner registers a source with the actual job posting text plus
+ * company/location, prepares it (opens a jobs case carrying those real
+ * details), then either generates a tailored `job_application` draft through
+ * the provider under the claim-granular grant gate (selected profile facts
+ * only — the provider is never asked to invent applicant facts) or composes a
+ * manual draft when the provider is blocked/unavailable. The owner reviews and
+ * edits the draft and approves the exact payload. Handoff then gives the owner
+ * the reviewed draft and the source link. Every stage is a separate, guarded
+ * transition with its own timestamp: prepared → handed_off →
+ * submitted_by_owner → confirmed. No generic placeholder is ever presented as
+ * prepared application material, and a handoff can never jump straight to a
+ * confirmed outcome.
  */
 @Injectable()
 export class JobSourceService {
@@ -22,7 +36,9 @@ export class JobSourceService {
     @Inject(JobSourceRepository) private readonly sources: JobSourceRepository,
     @Inject(MailImportRepository) private readonly imports: MailImportRepository,
     @Inject(AuditRepository) private readonly audit: AuditRepository,
+    @Inject(DraftRepository) private readonly drafts: DraftRepository,
     private readonly domains: DomainsService,
+    private readonly provider: ProviderService,
   ) {}
 
   list(ctx: AuthorizationContext): JobSource[] {
@@ -30,7 +46,11 @@ export class JobSourceService {
     return this.sources.list();
   }
 
-  /** Registers a user-pasted LinkedIn link or an imported LinkedIn job alert. */
+  /**
+   * Registers a user-pasted LinkedIn link or an imported LinkedIn job alert
+   * together with the actual posting text, company, and location the owner
+   * supplied. Preparation can only work from these owner-provided details.
+   */
   create(ctx: AuthorizationContext, input: CreateJobSourceInput): JobSource {
     requireOwner(ctx);
     if (input.kind === 'linkedin_link' && !isLinkedInUrl(input.ref)) {
@@ -44,6 +64,9 @@ export class JobSourceService {
       ref: input.ref,
       title: input.title ?? null,
       role: input.role,
+      company: input.company,
+      location: input.location,
+      postingText: input.postingText,
     });
     this.audit.record({
       actor: 'owner',
@@ -51,50 +74,109 @@ export class JobSourceService {
       decision: 'allow',
       targetType: 'job_source',
       targetId: source.id,
-      reason: `${input.kind} for role ${input.role}`,
+      reason: `${input.kind} for role ${input.role} at ${input.company} (${input.location})`,
     });
     return source;
   }
 
   /**
-   * Prepares tailored application materials: opens a jobs case and composes a
-   * job_application draft. The draft is the owner's to review/approve; nothing
-   * is submitted here. The draft body never labels the placeholder material as
-   * a submitted or confirmed application.
+   * Prepares real application material: opens a jobs case whose payload carries
+   * the owner-provided posting text, company, location, and source link. No
+   * placeholder body is composed here — a draft exists only after the owner
+   * generates one (provider-assisted) or composes one (manual).
    */
   prepare(ctx: AuthorizationContext, id: string): JobSource {
     requireOwner(ctx);
-    const source = this.sources.getById(id);
-    if (!source) {
-      throw notFound('job source', id);
-    }
-    if (source.caseId) {
-      return source;
+    const source = this.requireSource(id);
+    if (source.status !== 'pending_review') {
+      throw validation(
+        `cannot prepare a job source in status ${source.status} (only pending_review sources can be prepared)`,
+      );
     }
     const caseRecord = this.domains.createCase(ctx, {
       goalId: null,
       domain: 'jobs',
-      payload: { role: source.role, location: 'see source' },
-    });
-    this.domains.createDraft(ctx, caseRecord.id, {
-      kind: 'job_application',
-      subject: `Application: ${source.role}${source.title ? ` at ${source.title}` : ''}`,
-      body: `Draft application materials for ${source.role}.\nSource: ${source.ref}\nReview and tailor before the owner submits; nothing has been submitted.`,
-      recipient: 'owner',
-      target: source.ref,
+      payload: {
+        role: source.role,
+        location: source.location,
+        company: source.company,
+        postingText: source.postingText,
+        sourceRef: source.ref,
+      },
     });
     this.sources.linkCase(id, caseRecord.id);
-    this.sources.markPrepared(id);
-    return this.sources.getById(id) as JobSource;
+    const updated = this.sources.markPrepared(id);
+    if (!updated) {
+      throw validation(`cannot prepare a job source in status ${source.status}`);
+    }
+    this.audit.record({
+      actor: 'owner',
+      action: 'job_source.prepared',
+      decision: 'allow',
+      targetType: 'job_source',
+      targetId: id,
+      reason: `jobs case ${caseRecord.id} opened with owner-provided posting details`,
+    });
+    return updated;
   }
 
-  /** Hands LinkedIn submission off to the owner (records the attempt). */
+  /**
+   * Generates a tailored application draft from the owner-provided posting text
+   * and the profile facts the owner just selected. Access is claim-granular:
+   * `grantCaseAccess` grants the case (which carries the posting text) plus
+   * exactly the selected claim ids to the stable case-scoped principal; the
+   * provider run is blocked with zero case data otherwise, and the prompt never
+   * asks the provider to invent applicant facts. When the provider is
+   * unavailable or blocked, the run reports the truthful reason and no draft is
+   * produced — the owner composes a manual draft instead.
+   */
+  async generateDraft(
+    ctx: AuthorizationContext,
+    id: string,
+    claimIds: string[],
+  ): Promise<{ run: ProviderRun; draft: Draft | null }> {
+    requireOwner(ctx);
+    const source = this.requireSource(id);
+    if (source.status !== 'prepared') {
+      throw validation(
+        `cannot generate a draft for a job source in status ${source.status} (prepare it first)`,
+      );
+    }
+    if (!source.caseId) {
+      throw validation('job source has no case; prepare it first');
+    }
+    this.provider.grantCaseAccess(ctx, source.caseId, { claimIds });
+    return this.provider.runDraft(ctx, source.caseId);
+  }
+
+  /**
+   * Hands LinkedIn submission off to the owner. Valid only from `prepared` and
+   * only when the case has a reviewed (approved, non-stale) `job_application`
+   * draft — the owner must review and approve the exact payload before the
+   * handoff gives them a usable draft and the source link.
+   */
   handOff(ctx: AuthorizationContext, id: string): JobSource {
     requireOwner(ctx);
-    this.requireSource(id);
+    const source = this.requireSource(id);
+    if (source.status !== 'prepared') {
+      throw validation(
+        `cannot hand off a job source in status ${source.status} (only prepared sources can be handed off)`,
+      );
+    }
+    if (!source.caseId) {
+      throw validation('job source has no case; prepare it first');
+    }
+    const reviewed = this.drafts
+      .listByCase(source.caseId)
+      .some((d) => d.kind === 'job_application' && d.status === 'approved' && !d.stale);
+    if (!reviewed) {
+      throw validation(
+        'handoff requires a reviewed application draft: compose or generate a job_application draft, then submit it for approval and approve the exact payload',
+      );
+    }
     const updated = this.sources.markHandedOff(id);
     if (!updated) {
-      throw notFound('job source', id);
+      throw validation(`cannot hand off a job source in status ${source.status}`);
     }
     this.audit.record({
       actor: 'owner',
@@ -102,32 +184,50 @@ export class JobSourceService {
       decision: 'allow',
       targetType: 'job_source',
       targetId: id,
-      reason: 'LinkedIn submission handed to owner (attempted, not automated)',
+      reason: 'LinkedIn submission handed to owner with a reviewed draft (not automated)',
     });
     return updated;
   }
 
-  /** The owner reports they submitted on LinkedIn themselves. */
+  /** The owner reports they submitted on LinkedIn themselves (only from handed_off). */
   markSubmitted(ctx: AuthorizationContext, id: string): JobSource {
     requireOwner(ctx);
-    this.requireSource(id);
+    const source = this.requireSource(id);
+    if (source.status !== 'handed_off') {
+      throw validation(
+        `cannot report a submission for a job source in status ${source.status} (only handed_off sources can be reported submitted)`,
+      );
+    }
     const updated = this.sources.markSubmittedByOwner(id);
     if (!updated) {
-      throw notFound('job source', id);
+      throw validation(`cannot report a submission for a job source in status ${source.status}`);
     }
+    this.audit.record({
+      actor: 'owner',
+      action: 'job_source.submitted_by_owner',
+      decision: 'allow',
+      targetType: 'job_source',
+      targetId: id,
+      reason: 'owner reported they submitted on LinkedIn',
+    });
     return updated;
   }
 
-  /** The owner confirms the submission outcome (attempted → confirmed). */
+  /**
+   * The owner confirms the submission outcome. Valid only from
+   * `submitted_by_owner` — a handoff can never jump straight to confirmed.
+   */
   confirm(ctx: AuthorizationContext, id: string): JobSource {
     requireOwner(ctx);
     const source = this.requireSource(id);
-    if (source.attemptedAt === null) {
-      throw validation('cannot confirm a job source that was never attempted');
+    if (source.status !== 'submitted_by_owner') {
+      throw validation(
+        `cannot confirm a job source in status ${source.status} (only owner-reported submissions can be confirmed)`,
+      );
     }
     const updated = this.sources.markConfirmed(id);
     if (!updated) {
-      throw notFound('job source', id);
+      throw validation(`cannot confirm a job source in status ${source.status}`);
     }
     this.audit.record({
       actor: 'owner',
@@ -136,6 +236,34 @@ export class JobSourceService {
       targetType: 'job_source',
       targetId: id,
       reason: 'owner confirmed LinkedIn submission outcome',
+    });
+    return updated;
+  }
+
+  /** Abandons a source before the owner submitted (terminal). */
+  abandon(ctx: AuthorizationContext, id: string): JobSource {
+    requireOwner(ctx);
+    const source = this.requireSource(id);
+    if (
+      source.status !== 'pending_review' &&
+      source.status !== 'prepared' &&
+      source.status !== 'handed_off'
+    ) {
+      throw validation(
+        `cannot abandon a job source in status ${source.status} (only pending_review, prepared, or handed_off sources can be abandoned)`,
+      );
+    }
+    const updated = this.sources.markAbandoned(id);
+    if (!updated) {
+      throw validation(`cannot abandon a job source in status ${source.status}`);
+    }
+    this.audit.record({
+      actor: 'owner',
+      action: 'job_source.abandoned',
+      decision: 'allow',
+      targetType: 'job_source',
+      targetId: id,
+      reason: 'owner abandoned this job source',
     });
     return updated;
   }

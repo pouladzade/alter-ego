@@ -2,13 +2,20 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { listApprovals, listActions } from './authority';
 import { listDrafts, submitDraft, decideApproval } from './domains';
 import {
+  abandonJobSource,
   authorizeSend,
+  confirmJobSource,
+  createJobSource,
   dispatchMail,
   draftReply,
   fetchSecretKeyStatus,
+  generateJobDraft,
+  handOffJobSource,
   importMessage,
   listDispatches,
   lockSecretKey,
+  markJobSubmitted,
+  prepareJobSource,
   reconcileMail,
   searchMail,
   setupSecretKey,
@@ -184,5 +191,77 @@ describe('integrations API client (Gmail completion slice)', () => {
     expect(calls[9]?.path).toBe('/api/integrations/gmail/actions/a1/reconcile');
     expect(calls[9]?.body).toEqual({});
     expect(reconciled.outcome).toBe('still_unknown');
+  });
+
+  it('drives the owner-assisted job flow: register with real posting details → prepare → generate → handoff → submitted → confirm', async () => {
+    const source = {
+      id: 'j1',
+      kind: 'linkedin_link',
+      ref: 'https://www.linkedin.com/jobs/view/1',
+      title: null,
+      role: 'backend engineer',
+      company: 'Acme Corp',
+      location: 'Remote',
+      postingText: 'We seek a backend engineer.',
+      caseId: null,
+      status: 'pending_review',
+      preparedAt: null,
+      handedOffAt: null,
+      submittedAt: null,
+      confirmedAt: null,
+      abandonedAt: null,
+      createdAt: '',
+      updatedAt: '',
+    };
+
+    // Registration carries the owner-provided posting text, company, location.
+    stubFetch(source);
+    await createJobSource({
+      kind: 'linkedin_link',
+      ref: 'https://www.linkedin.com/jobs/view/1',
+      role: 'backend engineer',
+      company: 'Acme Corp',
+      location: 'Remote',
+      postingText: 'We seek a backend engineer.',
+    });
+    expect(calls[0]?.path).toBe('/api/integrations/jobs');
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.body).toEqual({
+      kind: 'linkedin_link',
+      ref: 'https://www.linkedin.com/jobs/view/1',
+      role: 'backend engineer',
+      company: 'Acme Corp',
+      location: 'Remote',
+      postingText: 'We seek a backend engineer.',
+    });
+
+    // Prepare opens the case (no placeholder draft is produced).
+    stubFetch({ ...source, status: 'prepared', caseId: 'c1', preparedAt: 't1' });
+    await prepareJobSource('j1');
+    expect(calls[1]?.path).toBe('/api/integrations/jobs/j1/prepare');
+
+    // Provider-assisted generation with selected claim ids only.
+    stubFetch({ run: { state: 'completed' }, draft: null });
+    await generateJobDraft('j1', ['claim-1']);
+    expect(calls[2]?.path).toBe('/api/integrations/jobs/j1/draft');
+    expect(calls[2]?.body).toEqual({ claimIds: ['claim-1'] });
+
+    // Handoff, owner-reported submission, and confirmation are separate steps.
+    stubFetch({ ...source, status: 'handed_off', handedOffAt: 't2' });
+    await handOffJobSource('j1');
+    expect(calls[3]?.path).toBe('/api/integrations/jobs/j1/handoff');
+
+    stubFetch({ ...source, status: 'submitted_by_owner', submittedAt: 't3' });
+    await markJobSubmitted('j1');
+    expect(calls[4]?.path).toBe('/api/integrations/jobs/j1/submitted');
+
+    stubFetch({ ...source, status: 'confirmed', confirmedAt: 't4' });
+    await confirmJobSource('j1');
+    expect(calls[5]?.path).toBe('/api/integrations/jobs/j1/confirm');
+
+    // Abandon is its own endpoint (valid only before submission).
+    stubFetch({ ...source, status: 'abandoned', abandonedAt: 't5' });
+    await abandonJobSource('j1');
+    expect(calls[6]?.path).toBe('/api/integrations/jobs/j1/abandon');
   });
 });

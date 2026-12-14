@@ -8,11 +8,16 @@ interface JobSourceRow {
   ref: string;
   title: string | null;
   role: string;
+  company: string;
+  location: string;
+  posting_text: string;
   case_id: string | null;
   status: JobSourceStatus;
-  attempted_at: string | null;
+  prepared_at: string | null;
   handed_off_at: string | null;
+  submitted_at: string | null;
   confirmed_at: string | null;
+  abandoned_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -24,20 +29,28 @@ function toJobSource(row: JobSourceRow): JobSource {
     ref: row.ref,
     title: row.title,
     role: row.role,
+    company: row.company,
+    location: row.location,
+    postingText: row.posting_text,
     caseId: row.case_id,
     status: row.status,
-    attemptedAt: row.attempted_at,
+    preparedAt: row.prepared_at,
     handedOffAt: row.handed_off_at,
+    submittedAt: row.submitted_at,
     confirmedAt: row.confirmed_at,
+    abandonedAt: row.abandoned_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 
 /**
- * LinkedIn-assisted job opportunities. `attempted_at` records when the
- * application was handed to the owner (an attempted submission, never an
- * automated one); `confirmed_at` records only the owner-confirmed outcome.
+ * LinkedIn-assisted job opportunities. The owner supplies the real posting text
+ * plus company/location; preparation produces actual material (case + reviewed
+ * draft), and each lifecycle stage carries its own timestamp. Every transition
+ * method guards on the previous stage in the UPDATE itself, so an invalid
+ * transition changes nothing and returns null — the service reports it as a
+ * validation error.
  */
 export class JobSourceRepository {
   constructor(private readonly db: DatabaseConnection) {}
@@ -47,15 +60,31 @@ export class JobSourceRepository {
     ref: string;
     title: string | null;
     role: string;
+    company: string;
+    location: string;
+    postingText: string;
   }): JobSource {
     const id = newId();
     const now = new Date().toISOString();
     this.db
       .prepare(
-        `INSERT INTO job_source (id, kind, ref, title, role, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'pending_review', ?, ?)`,
+        `INSERT INTO job_source (
+           id, kind, ref, title, role, company, location, posting_text,
+           status, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', ?, ?)`,
       )
-      .run(id, input.kind, input.ref, input.title, input.role, now, now);
+      .run(
+        id,
+        input.kind,
+        input.ref,
+        input.title,
+        input.role,
+        input.company,
+        input.location,
+        input.postingText,
+        now,
+        now,
+      );
     const created = this.getById(id);
     if (!created) {
       throw new Error('failed to create job source');
@@ -76,57 +105,69 @@ export class JobSourceRepository {
     return rows.map(toJobSource);
   }
 
-  setStatus(id: string, status: JobSourceStatus): JobSource | null {
-    this.db
-      .prepare('UPDATE job_source SET status = ?, updated_at = ? WHERE id = ?')
-      .run(status, new Date().toISOString(), id);
-    return this.getById(id);
-  }
-
   linkCase(id: string, caseId: string): JobSource | null {
     this.db
-      .prepare('UPDATE job_source SET case_id = ?, updated_at = ? WHERE id = ?')
+      .prepare('UPDATE job_source SET case_id = ?, updated_at = ? WHERE id = ? AND case_id IS NULL')
       .run(caseId, new Date().toISOString(), id);
     return this.getById(id);
   }
 
-  /** Records that preparation/application material is ready (attempted). */
+  /** Records that preparation finished (case opened, real material exists). */
   markPrepared(id: string): JobSource | null {
-    this.db
-      .prepare('UPDATE job_source SET status = ?, attempted_at = ?, updated_at = ? WHERE id = ?')
-      .run('prepared', new Date().toISOString(), new Date().toISOString(), id);
-    return this.getById(id);
-  }
-
-  /** Records hand-off of LinkedIn submission to the owner. */
-  markHandedOff(id: string): JobSource | null {
-    this.db
+    const now = new Date().toISOString();
+    const result = this.db
       .prepare(
-        'UPDATE job_source SET status = ?, handed_off_at = ?, attempted_at = COALESCE(attempted_at, ?), updated_at = ? WHERE id = ?',
+        "UPDATE job_source SET status = 'prepared', prepared_at = ?, updated_at = ? WHERE id = ? AND status = 'pending_review'",
       )
-      .run(
-        'handed_off',
-        new Date().toISOString(),
-        new Date().toISOString(),
-        new Date().toISOString(),
-        id,
-      );
-    return this.getById(id);
+      .run(now, now, id);
+    return result.changes === 1 ? this.getById(id) : null;
   }
 
-  /** Records the owner's report that they submitted on LinkedIn. */
+  /** Records hand-off to the owner (only from prepared). */
+  markHandedOff(id: string): JobSource | null {
+    const now = new Date().toISOString();
+    const result = this.db
+      .prepare(
+        "UPDATE job_source SET status = 'handed_off', handed_off_at = ?, updated_at = ? WHERE id = ? AND status = 'prepared'",
+      )
+      .run(now, now, id);
+    return result.changes === 1 ? this.getById(id) : null;
+  }
+
+  /** Records the owner's report that they submitted on LinkedIn (only from handed_off). */
   markSubmittedByOwner(id: string): JobSource | null {
-    this.db
-      .prepare('UPDATE job_source SET status = ?, updated_at = ? WHERE id = ?')
-      .run('submitted_by_owner', new Date().toISOString(), id);
-    return this.getById(id);
+    const now = new Date().toISOString();
+    const result = this.db
+      .prepare(
+        "UPDATE job_source SET status = 'submitted_by_owner', submitted_at = ?, updated_at = ? WHERE id = ? AND status = 'handed_off'",
+      )
+      .run(now, now, id);
+    return result.changes === 1 ? this.getById(id) : null;
   }
 
-  /** Records a confirmed outcome (owner confirmed the submission succeeded). */
+  /**
+   * Records a confirmed outcome. Only valid from `submitted_by_owner` — a
+   * handoff can never jump straight to confirmed.
+   */
   markConfirmed(id: string): JobSource | null {
-    this.db
-      .prepare('UPDATE job_source SET status = ?, confirmed_at = ?, updated_at = ? WHERE id = ?')
-      .run('confirmed', new Date().toISOString(), new Date().toISOString(), id);
-    return this.getById(id);
+    const now = new Date().toISOString();
+    const result = this.db
+      .prepare(
+        "UPDATE job_source SET status = 'confirmed', confirmed_at = ?, updated_at = ? WHERE id = ? AND status = 'submitted_by_owner'",
+      )
+      .run(now, now, id);
+    return result.changes === 1 ? this.getById(id) : null;
+  }
+
+  /** Abandons a source before the owner submitted (terminal). */
+  markAbandoned(id: string): JobSource | null {
+    const now = new Date().toISOString();
+    const result = this.db
+      .prepare(
+        `UPDATE job_source SET status = 'abandoned', abandoned_at = ?, updated_at = ?
+         WHERE id = ? AND status IN ('pending_review','prepared','handed_off')`,
+      )
+      .run(now, now, id);
+    return result.changes === 1 ? this.getById(id) : null;
   }
 }

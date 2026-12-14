@@ -100,7 +100,15 @@ Test evidence: `pnpm check` green — 233 tests passed, 1 skipped
   incoming-only never confirms).
 - **LinkedIn** — job _source_ only (user-pasted links / imported alerts);
   submission is handed off to the owner. No scraping, login, or automated
-  submission.
+  submission. The owner-assisted job application V1 slice (2026-12-14) adds:
+  owner-supplied posting text/company/location persisted via migration
+  `009-jobs-application-assist`, a prepare step that opens a jobs case with
+  those real details (no placeholder draft), provider-assisted or manual
+  `job_application` drafting under the claim-granular grant gate, a
+  review/edit/approve path that pins the source link in the approved
+  snapshot, and strict staged transitions `prepared` → `handed_off` →
+  `submitted_by_owner` → `confirmed` (each with its own timestamp; invalid
+  transitions rejected and tested).
 
 ## Open gates and blockers
 
