@@ -53,21 +53,21 @@ Vitest tests, ESLint/Prettier/Husky/commitlint. pnpm modular monolith:
 
 ## Repository and git state (verified 2026-12-14)
 
-Working directory: `/home/mcmurphy/projects/alter-ego-gmail`. Remote `origin` =
-`git@github.com:pouladzade/alter-ego.git` (owner-authorized NEW PRIVATE repo).
-At the start of Gmail integration, `main` was at merge commit `19265c3`
-(PR #6) and contained the reviewed stages through provider execution. Check
-GitHub for the current PR #7 merge state:
+Current feature worktree: `/home/mcmurphy/projects/alter-ego-v1-ready`.
+Remote `origin` = `git@github.com:pouladzade/alter-ego.git` (private repo).
+`main` was at merge commit `41710c4` (PR #7) when PR #8 was opened. GitHub is
+authoritative for its current merge state:
 
-| PR  | Branch                          | Head subject                                    | Status                             |
-| --- | ------------------------------- | ----------------------------------------------- | ---------------------------------- |
-| #1  | `chore/v1-foundations`          | chore: establish v1 application foundations     | Merged                             |
-| #2  | `feat/v1-memory-core`           | feat: implement stage 1 memory core             | Merged                             |
-| #3  | `feat/v1-authority`             | feat: implement stage 2 authority               | Merged                             |
-| #4  | `feat/v1-conversations-domains` | feat: implement stage 3 conversations + domain  | Merged                             |
-| #5  | `feat/v1-operations`            | feat: implement installer, backup/restore       | Merged                             |
-| #6  | `feat/v1-provider`              | feat: implement stage 4A provider execution     | Merged                             |
-| #7  | `feat/v1-gmail`                 | feat: add Gmail connector + LinkedIn job source | Draft at integration; check GitHub |
+| PR  | Branch                          | Head subject                                        | Status                     |
+| --- | ------------------------------- | --------------------------------------------------- | -------------------------- |
+| #1  | `chore/v1-foundations`          | chore: establish v1 application foundations         | Merged                     |
+| #2  | `feat/v1-memory-core`           | feat: implement stage 1 memory core                 | Merged                     |
+| #3  | `feat/v1-authority`             | feat: implement stage 2 authority                   | Merged                     |
+| #4  | `feat/v1-conversations-domains` | feat: implement stage 3 conversations + domain      | Merged                     |
+| #5  | `feat/v1-operations`            | feat: implement installer, backup/restore           | Merged                     |
+| #6  | `feat/v1-provider`              | feat: implement stage 4A provider execution         | Merged                     |
+| #7  | `feat/v1-gmail`                 | feat: add Gmail connector + LinkedIn job source     | Merged                     |
+| #8  | `feat/v1-gmail-linkedin-ready`  | feat: complete owner-assisted Gmail and LinkedIn V1 | Open; CI passed 2026-12-14 |
 
 `feat/v1-gmail` (PR #7) began from the pre-provider baseline and merged
 `origin/main` into the feature branch, preserving its already-pushed history.
@@ -88,7 +88,7 @@ The branch was synthetically verified with both provider and Gmail code.
 Test evidence: `pnpm check` green — 258 tests passed, 1 skipped
 (storage 61, api 185, shared 2, web 10).
 
-## The latest work: Gmail connector + LinkedIn (PR #7)
+## The latest work: Gmail connector + LinkedIn (PRs #7 and #8)
 
 - **Gmail** — configuration-gated local OAuth desktop flow (PKCE S256, one-time
   state, loopback callback `http://127.0.0.1:3000/oauth2callback`), minimal
@@ -144,8 +144,8 @@ Test evidence: `pnpm check` green — 258 tests passed, 1 skipped
 
 ## What remains (next actions, in priority order)
 
-1. Check PR #7 merge and CI status; the connector is synthetic-only until owner
-   OAuth activation and live validation.
+1. Review and merge PR #8; its self-hosted CI passed. The connector is
+   synthetic-only until owner OAuth activation and live validation.
 2. Provider dedicated-home login + live smoke (no live send).
 3. Browser/email action adapters + reconciliation on synthetic fixtures.
 4. Embedder choice measurement; then vector search adoption.
@@ -153,7 +153,7 @@ Test evidence: `pnpm check` green — 258 tests passed, 1 skipped
 ## How to verify any claim
 
 - `pnpm check` — lint, typecheck, test, build, format, docs (green as of this
-  write: 233 tests passed, 1 skipped).
+  write: 258 tests passed, 1 opt-in live test skipped; PR #8 CI also passed).
 - `pnpm --filter @alter-ego/storage test` — storage/migration/backup evidence.
 - `pnpm ops doctor` — live diagnostics and honest capability status.
 - `git log --oneline` per branch — commits are the durable evidence.
