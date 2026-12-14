@@ -83,6 +83,109 @@ validated job-alert provenance. This is synthetic-only; the connector remains
 configured-but-disconnected until the owner supplies a client id and completes
 OAuth.
 
+The **Gmail UI completion slice** is implemented on
+`feat/v1-gmail-linkedin-ready` (synthetic tests only, no live account):
+
+- Mailbox search (`GET /api/integrations/gmail/search`) now returns
+  `{id, threadId, subject, from, date}` hits — the real client fetches bounded
+  per-message metadata — so the owner selects a recognizable message instead of
+  copying raw Gmail message/thread ids. The raw-id import form was removed from
+  the UI.
+- The Mail & Jobs view covers the whole local slice: secret-key
+  setup/unlock/lock panel (password fields, booleans only in responses; setup
+  refuses replacement, wrong unlock passphrase is a typed 401 and leaves state
+  unchanged), connection panel, mailbox search & owner-selected import, and a
+  reply pipeline (draft → submit → exact-payload approve/reject inline →
+  explicit act+disclose authorize → dispatch → reconcile of unknown outcomes).
+  Nothing auto-sends; a dispatch without a connected account is blocked
+  truthfully and leaves the action unchanged.
+- Fixed a pre-existing UI gap: after a page reload the in-memory CSRF token was
+  lost and every POST failed with 403 "missing CSRF token"; the app now
+  re-fetches the session-bound token from `/api/auth/csrf` once the session is
+  confirmed.
+- Verified: `pnpm check` green; a live browser session exercised secret-key
+  setup/lock/wrong-passphrase/unlock, connection configuration with PKCE
+  authorization URL, the reply pipeline through approve/authorize with scoped
+  act+disclose grants, and the truthful no-connection dispatch block (zero
+  dispatch rows, action left in `Approved`). Success/reconcile paths are
+  covered by the synthetic e2e suite with the fake Gmail client.
+
 V1 is **not complete**. There is no live provider login/smoke, browser, or mail
 dispatch yet, and the Gmail connector is synthetic-only. See
 [`progress.md`](progress.md) for stage and validation-gate status.
+
+## LinkedIn-assisted job application V1 slice (2026-12-14)
+
+On `feat/v1-gmail-linkedin-ready` (synthetic tests only, no live account):
+
+- The misleading `attemptedAt`/`preparing` job-source semantics are gone.
+  Migration `009-jobs-application-assist` rebuilds `job_source` with
+  owner-supplied `posting_text`/`company`/`location` and separate stage
+  timestamps (`prepared_at`, `handed_off_at`, `submitted_at`, `confirmed_at`,
+  `abandoned_at`), mapping legacy rows (details recovered from the linked case
+  payload where present).
+- `prepare` opens a jobs case whose payload carries the real posting text,
+  company, location, and source link — it composes no placeholder draft.
+  `POST /api/integrations/jobs/:id/draft` generates a tailored
+  `job_application` draft through the existing provider draft service under
+  the claim-granular grant gate (owner-selected profile facts only, prompt
+  forbids invented applicant facts); a blocked/unavailable provider yields no
+  draft and is reported truthfully, and the manual compose path (existing
+  domains draft endpoint) is always available. Provider job drafts pin the
+  LinkedIn source link as their `target` in the approved snapshot.
+- Strict staged transitions, each guarded in SQL and validated in the service:
+  `prepared` → `handed_off` (requires a reviewed, approved, non-stale draft) →
+  `submitted_by_owner` → `confirmed`; `abandoned` only before submission.
+  Invalid transitions (double prepare, handoff without a reviewed draft,
+  confirm straight after handoff, abandon after submission) are rejected and
+  tested at both the repository and service levels.
+- The Mail & Jobs UI covers the whole slice: registration with posting
+  text/company/location (alert sources are chosen from imported messages),
+  prepare, provider generation with claim checkboxes and truthful blocked
+  status, inline manual compose, draft revise/submit/approve review path, and
+  handoff → submitted → confirmed/abandon controls.
+
+### Supervisor review fixes (2026-12-14)
+
+Applied to `feat/v1-gmail-linkedin-ready` after the review findings:
+
+- **Per-run context filtering.** `ProviderService.runDraft` accepts the
+  selected claim ids for job runs; `assembleContext` then includes EXACTLY the
+  selected claims (each with a fresh read + process grant check, any failure
+  blocks the whole run) instead of every previously granted claim. Generic
+  provider routes (chat, `POST /api/provider/draft` without a selection) keep
+  the previous behavior. Tested with two successive `generateDraft` runs
+  selecting different claims — the first selection's claim is absent from the
+  second provider request (asserted on the adapter request itself and the
+  draft).
+- **Handoff requires the latest revision.** `handOff` checks
+  `drafts.latestByCase(...)`: kind `job_application`, status `approved`, not
+  stale. An older approved revision no longer counts while a newer `editing`
+  revision exists (tested: revise after approve blocks handoff; approving the
+  latest unblocks it).
+- **Alert sources carry a pasted job URL.** `job_source.job_url` (migration
+  `009`, in place — unpublished) stores an owner-pasted HTTPS `linkedin.com`
+  URL required for `linkedin_alert` sources (validated by the same
+  `isLinkedInUrl` guard; the imported-message provenance stays in `ref`).
+  `prepare` pins `jobUrl ?? ref` as the case `sourceRef`, so the approved
+  draft target and the UI handoff link are clickable for alert sources too.
+  Legacy rows recover `job_url` from the case payload only when it is a valid
+  HTTPS LinkedIn URL.
+- **Posting text bounded + untrusted.** `postingText` is capped at 20,000
+  characters in both the registration schema and the jobs case-payload schema
+  (UI textarea `maxLength` matches), and the provider prompt labels the
+  posting text as untrusted owner-supplied data that must never be treated as
+  instructions.
+- **Owner setup guide.** New `docs/19-google-cloud-setup.md` (Google Cloud
+  personal-mode Desktop OAuth client, Gmail API enablement, the two requested
+  scopes, local connection, dedicated Codex-home login; current official
+  Google links; explicitly states no real accounts were connected in
+  development). Linked from the docs index, `18-gmail-linkedin.md`, and the
+  Mail & Jobs UI (the API serves `docs/` under `/docs` so the link resolves —
+  verified in a live browser session).
+- **Approval UI thread display.** The reply pipeline approval step now fetches
+  cases and shows the pinned Gmail thread id and in-reply-to RFC Message-ID
+  alongside recipient, subject, and body before the owner approves.
+
+Owner activation gates remain: provider dedicated-home login/live smoke, Gmail
+OAuth activation, and any live account use are unperformed.

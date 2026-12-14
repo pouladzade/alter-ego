@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { JOB_POSTING_TEXT_MAX } from './mail';
 
 /* -------------------------------------------------------------------------- */
 /* Goals                                                                      */
@@ -60,6 +61,13 @@ export const jobCasePayloadSchema = z.object({
   location: z.string(),
   company: z.string().optional(),
   exclusions: z.array(z.string()).optional(),
+  /**
+   * Owner-provided job posting text; the only posting content authorized to a
+   * draft run. Bounded so a pasted posting cannot blow up the case payload.
+   */
+  postingText: z.string().max(JOB_POSTING_TEXT_MAX).optional(),
+  /** The LinkedIn source link this case was opened from (pinned in approved drafts). */
+  sourceRef: z.string().optional(),
 });
 export type JobCasePayload = z.infer<typeof jobCasePayloadSchema>;
 

@@ -77,6 +77,14 @@ async function bootstrap(): Promise<void> {
     app.useStaticAssets(webDist, { index: 'index.html' });
   }
 
+  // Serve the repository docs (owner guides) under /docs so the local UI can
+  // link them (e.g. the Google Cloud setup guide). Markdown is served as-is;
+  // this is reference material, never application data.
+  const docsDir = resolve(__dirname, '../../../docs');
+  if (existsSync(docsDir)) {
+    app.useStaticAssets(docsDir, { prefix: '/docs/', index: false });
+  }
+
   const host = resolveHost(process.env.HOST);
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port, host);

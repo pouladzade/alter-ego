@@ -6,6 +6,8 @@ import type {
   MailConnectionStatusView,
   MailDispatch,
   MailImport,
+  MailSearchHit,
+  ProviderRun,
   SecretKeyStatus,
 } from '@alter-ego/shared';
 import {
@@ -13,6 +15,7 @@ import {
   configureMailInputSchema,
   createJobSourceInputSchema,
   dispatchMailInputSchema,
+  generateJobDraftInputSchema,
   importMailInputSchema,
   secretKeyPassphraseInputSchema,
 } from '@alter-ego/shared';
@@ -51,13 +54,33 @@ export class IntegrationsController {
 
   @Post('secret-key/setup')
   secretKeySetup(@Body() body: unknown): SecretKeyStatus {
-    this.keyProvider.setup(parse(secretKeyPassphraseInputSchema, body).passphrase);
+    const passphrase = parse(secretKeyPassphraseInputSchema, body).passphrase;
+    if (this.keyProvider.isConfigured()) {
+      throw new AppException(
+        'CONFLICT',
+        'secret key already configured; unlock instead of replacing it',
+        409,
+      );
+    }
+    this.keyProvider.setup(passphrase);
     return { configured: true, unlocked: true };
   }
 
   @Post('secret-key/unlock')
   secretKeyUnlock(@Body() body: unknown): SecretKeyStatus {
-    this.keyProvider.unlock(parse(secretKeyPassphraseInputSchema, body).passphrase);
+    const passphrase = parse(secretKeyPassphraseInputSchema, body).passphrase;
+    if (!this.keyProvider.isConfigured()) {
+      throw new AppException('CONFLICT', 'no secret key configured; set it up first', 409);
+    }
+    try {
+      this.keyProvider.unlock(passphrase);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'unlock failed';
+      if (message === 'incorrect passphrase') {
+        throw new AppException('AUTH_FAILURE', 'incorrect passphrase', 401);
+      }
+      throw new AppException('CONFLICT', message, 409);
+    }
     return { configured: true, unlocked: true };
   }
 
@@ -105,10 +128,7 @@ export class IntegrationsController {
   }
 
   @Get('gmail/search')
-  search(
-    @Req() req: AuthenticatedRequest,
-    @Query('q') query?: string,
-  ): Promise<Array<{ id: string; threadId: string }>> {
+  search(@Req() req: AuthenticatedRequest, @Query('q') query?: string): Promise<MailSearchHit[]> {
     return this.mail.searchMessages(ownerContextFor(req, 'owner-ui gmail search'), query ?? '');
   }
 
@@ -182,6 +202,20 @@ export class IntegrationsController {
     return this.jobSources.prepare(ownerContextFor(req, 'owner-ui job source prepare'), id);
   }
 
+  @Post('jobs/:id/draft')
+  generateJobDraft(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<{ run: ProviderRun; draft: Draft | null }> {
+    const input = parse(generateJobDraftInputSchema, body);
+    return this.jobSources.generateDraft(
+      ownerContextFor(req, 'owner-ui job draft generation'),
+      id,
+      input.claimIds,
+    );
+  }
+
   @Post('jobs/:id/handoff')
   handoff(@Req() req: AuthenticatedRequest, @Param('id') id: string): JobSource {
     return this.jobSources.handOff(ownerContextFor(req, 'owner-ui job source handoff'), id);
@@ -195,5 +229,10 @@ export class IntegrationsController {
   @Post('jobs/:id/confirm')
   confirm(@Req() req: AuthenticatedRequest, @Param('id') id: string): JobSource {
     return this.jobSources.confirm(ownerContextFor(req, 'owner-ui job source confirm'), id);
+  }
+
+  @Post('jobs/:id/abandon')
+  abandon(@Req() req: AuthenticatedRequest, @Param('id') id: string): JobSource {
+    return this.jobSources.abandon(ownerContextFor(req, 'owner-ui job source abandon'), id);
   }
 }

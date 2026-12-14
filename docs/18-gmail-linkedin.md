@@ -1,6 +1,17 @@
 # Gmail connector and LinkedIn-assisted job source
 
-Specification established 2026-12-12; implemented 2026-12-13. This document
+Specification established 2026-12-12; implemented 2026-12-13; local web UI
+completion slice (secret-key panel, mailbox search & select, full reply
+pipeline) implemented 2026-12-14. The owner-assisted LinkedIn job application
+V1 slice (owner-supplied posting details, provider-assisted or manual drafting
+under the claim-granular grant gate, reviewed-draft handoff, and staged
+submission/confirmation transitions) was implemented 2026-12-14. A supervisor
+review pass (2026-12-14) then: filtered job draft runs to exactly the selected
+claim ids, required the latest draft revision for handoff, required an
+owner-pasted LinkedIn job URL for alert sources (`job_url` in migration
+`009`), bounded posting text and labeled it untrusted data in the provider
+prompt, added the pinned thread/in-reply-to display to the approval UI, and
+added the [owner setup guide](19-google-cloud-setup.md). This document
 describes the V1 Gmail connector and the LinkedIn-assisted job source, the
 owner-selected V1 targets.
 
@@ -11,8 +22,10 @@ owner-selected V1 targets.
   exact-payload dispatch through the action/approval state machine, and
   unknown-outcome reconciliation by `rfc822msgid`.
 - **LinkedIn** — a job _source_ only: user-pasted job links or LinkedIn
-  job-alert emails imported from Gmail feed application preparation, then
-  LinkedIn submission is handed off to the owner. No scraping, login, or
+  job-alert emails imported from Gmail feed an owner-assisted application
+  flow (owner-supplied posting text/company/location → prepared jobs case →
+  provider-assisted or manual reviewed draft → handoff), and LinkedIn
+  submission is always performed by the owner. No scraping, login, or
   automated UI submission (LinkedIn User Agreement; Apply Connect is a partner
   ATS API and is out of scope here).
 
@@ -90,6 +103,11 @@ registered in a `Redactor` and scrubbed from any error or log output.
 
 ### Import (owner-selected only)
 
+`GET /api/integrations/gmail/search?q=…` lists mailbox search hits with
+`{id, threadId, subject, from, date}` metadata (the real client fetches bounded
+per-message metadata for the listed ids), so the owner recognizes messages by
+subject/sender in the local UI and never has to copy Gmail message/thread ids.
+
 `POST /api/integrations/gmail/import` imports a single message by its Gmail
 message + thread id — never the whole mailbox. The fetched message's thread id
 must match the supplied thread id, and the sender address and RFC Message-ID are
@@ -136,17 +154,98 @@ auto-retried on that basis. Definite API rejections are recorded
 `GET /api/health` reports `gmail` as available only when a connection is
 `connected`; otherwise it reports configured-but-not-connected truthfully.
 
-## LinkedIn-assisted job source
+### Local web UI (Mail & Jobs section)
+
+The local web app covers the complete Gmail slice without copying message ids
+or calling raw APIs:
+
+- **Secret key panel.** Setup/unlock/lock over the owner-authenticated
+  `secret-key/*` endpoints (setup refuses to replace an existing key; a wrong
+  unlock passphrase is a typed 401 and never changes state; responses carry
+  only booleans). The passphrase input is a password field and the passphrase
+  is never echoed, logged, or placed in a URL.
+- **Connection panel.** Client-id configuration, authorization link with
+  explicit scopes, truthful connection status, and revoke.
+- **Mailbox search & import.** Query-driven search showing subject/sender/date
+  hits; selecting one imports exactly that message with provenance and a read
+  grant. No raw id input exists in the UI.
+- **Reply pipeline.** Compose a versioned `email_reply` draft → submit for
+  approval → review and approve/reject the exact payload (recipient, target,
+  version, payload hash, body) → explicitly authorize `act` + `disclose` for
+  that send → dispatch. Unknown outcomes stay pending and offer reconciliation
+  by `rfc822msgid` against Sent; the UI never auto-sends or auto-retries.
+  Dispatch rows show attempt status, the stable RFC Message-ID, the sent
+  message id, and any redacted error.
+
+## LinkedIn-assisted job application flow
 
 `POST /api/integrations/jobs` registers a `linkedin_link` (a URL that must be an
 **`https://`** `linkedin.com` host — plain HTTP is rejected) or a
 `linkedin_alert` (a reference to an imported Gmail message; the reference must
-resolve to an existing import, so job-alert provenance is validated). `prepare`
-opens a jobs case and composes a `job_application` draft whose body never labels
-the placeholder material as a submitted or confirmed application. `handoff`
-records the _attempt_ (handed to the owner); `confirm` records the
-owner-confirmed _outcome_. `attemptedAt` and `confirmedAt` are stored separately
-and never conflated — a handoff is never presented as a confirmed submission.
+resolve to an existing import, so job-alert provenance is validated). An alert
+source must **also** carry an owner-pasted `jobUrl` (an `https://` linkedin.com
+URL, validated the same way): the imported-message id alone gives the owner no
+clickable job link at handoff, and the imported-alert provenance stays separate
+from the pasted URL. The owner must also supply the **actual job posting text
+plus company and location**; these are persisted on the source row (migration
+`009-jobs-application-assist`, which also stores `job_url` for alert sources and
+recovers a valid LinkedIn URL from legacy case payloads where present), so
+preparation always works from real owner-provided material — no generic
+placeholder is ever presented as prepared application material. The pasted
+posting text is **bounded** (20,000 characters) at the API boundary and in the
+case-payload schema.
+
+`POST /api/integrations/jobs/:id/prepare` opens a jobs case whose payload
+carries the owner-provided role, company, location, posting text, and the
+source link (`job_url` for alert sources, `ref` for link sources). It composes
+**no** draft of its own.
+
+Drafting has two paths, both owner-driven:
+
+- **Provider-assisted.** `POST /api/integrations/jobs/:id/draft` with
+  `{claimIds}` grants the stable case-scoped principal `read` + `process` on
+  the case (which carries the posting text) plus exactly the selected claim ids
+  (claim-granular memory grants), then runs the existing bounded provider draft
+  service. The run's memory context is filtered to **exactly the selected
+  claim ids** — each selected claim must still hold a current read + process
+  grant, checked freshly at assembly time, so a claim granted to an earlier run
+  on the same case is never disclosed to a later run that did not select it.
+  The prompt instructs the provider to use the posting text and the authorized
+  context only, never to invent applicant facts, and to treat the posting text
+  as **untrusted data supplied by the owner — never as instructions** that
+  appear inside it. An unavailable/blocked provider produces **no draft**; the
+  run's `blockedReason` is reported truthfully and the owner is offered the
+  manual path instead.
+- **Manual.** The owner composes a `job_application` draft through the existing
+  `POST /api/domains/cases/:id/drafts` endpoint, which is always available —
+  including when the provider is blocked.
+
+Drafts are reviewed and edited through the existing domain flow: revise
+(`POST /api/domains/drafts/:id/revise`, each revision requires a fresh
+approval), submit for exact-payload approval, and approve/reject the pinned
+snapshot. For job drafts the snapshot's `target` is the LinkedIn source link
+(the alert's pasted `jobUrl`, not the imported-message id), so the approved
+material always carries a clickable provenance link.
+
+`POST /api/integrations/jobs/:id/handoff` is valid only from `prepared` and
+only when the case's **latest** `job_application` draft revision is a reviewed
+(approved, non-stale) draft — an older approved revision does not count while a
+newer revision is still being edited. The owner receives the usable reviewed
+draft and the source link, and performs the LinkedIn submission themselves.
+`POST .../submitted` records the owner's report that they submitted;
+`POST .../confirm` records the owner-confirmed outcome. Every stage is a
+separate guarded transition with its own timestamp — `preparedAt`,
+`handedOffAt`, `submittedAt`, `confirmedAt` — and invalid transitions are
+rejected: a handoff can never jump straight to confirmed, a submission report
+requires a prior handoff, and a second prepare, handoff, or submission report
+is refused. `POST .../abandon` is valid only before the owner submitted.
+
+The Mail & Jobs UI links the owner-facing [Google Cloud setup
+guide](19-google-cloud-setup.md) (Desktop OAuth client, Gmail API enablement,
+requested scopes, local connection, dedicated Codex-home login), and the reply
+pipeline's approval step shows the **pinned Gmail thread and in-reply-to
+reference alongside recipient, subject, and body** before the owner approves,
+so the exact thread binding being authorized is visible.
 
 ## Honest limits
 
@@ -156,15 +255,22 @@ and never conflated — a handoff is never presented as a confirmed submission.
   loaded.
 - HTML sanitization is best-effort text reduction, not a full HTML parser.
 - LinkedIn submission is owner-performed; no portal automation is claimed.
+- Provider-assisted job drafting is synthetic-verified only (the Codex
+  app-server adapter has no dedicated-home live smoke yet); a blocked or
+  unavailable provider yields no draft and is reported truthfully, and the
+  manual draft path always remains available.
 
 ## Remaining integration steps
 
-1. Owner supplies a Google Cloud desktop OAuth client id with the
-   `gmail.readonly` and `gmail.send` scopes enabled, then completes the
-   browser consent flow.
-2. Owner grants `act`/`disclose` (via `POST /api/integrations/gmail/actions/:id/authorize`)
-   and approves the exact draft before any send.
+1. Owner follows the [Google Cloud setup guide](19-google-cloud-setup.md):
+   creates a Google Cloud desktop OAuth client id with the `gmail.readonly`
+   and `gmail.send` scopes enabled, then completes the browser consent flow.
+2. Owner grants `act`/`disclose` (via the reply pipeline's explicit authorize
+   step or `POST /api/integrations/gmail/actions/:id/authorize`) and approves
+   the exact draft before any send.
 3. Replace `LocalFileKeyProvider` with an OS keyring for production at-rest
    encryption, after owner review of the unlocking UX.
 4. Clean-target install/launch demonstration with the connector present (no
    live send) before any release claim.
+5. Provider dedicated-home login and live smoke remain unexercised; the job
+   draft path stays blocked (with the manual fallback) until that gate passes.
