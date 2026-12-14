@@ -1,15 +1,14 @@
 # Active context — alter-ego
 
-Updated **2026-12-13**. This file records current engineering state; the
+Updated **2026-12-14**. This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Repository and review state
 
-- The private repository is `pouladzade/alter-ego`. PRs #1–#6 are merged to
-  `main`: foundations, memory core, authority, conversations/domains,
-  operations (installer/backup/restore), and provider execution. Draft PR #7
-  (`feat/v1-gmail`) adds the Gmail connector + LinkedIn-assisted job source and
-  is under review.
+- The private repository is `pouladzade/alter-ego`. PRs #1–#6 merged
+  foundations, memory core, authority, conversations/domains, operations, and
+  provider execution. PR #7 (`feat/v1-gmail`) contains the Gmail connector and
+  LinkedIn-assisted job source; inspect GitHub for its current merge state.
 - Operations (PR #5) verified a clean linux-x64 install/launch/health/stop plus
   backup/restore end-to-end. Provider execution (PR #6) is merged but its
   dedicated-home login and live smoke remain unexercised (synthetic only).
@@ -36,11 +35,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   lock (held by the API for its whole process lifetime) so it cannot overwrite
   an alive-but-idle installation.
 
-## Immediate work
+## Current gates
 
 1. Provider execution (Stage 4A, merged via PR #6) is implemented and hardened
    after supervisor review: the Codex app-server adapter now uses a
-   fresh random permission-profile id and an isolated per-run `CODEX_HOME`
+   fresh random permission-profile id and a persistent isolated `CODEX_HOME`
    (no inherited config/MCP/auth) and requires a stable case-scoped
    `read` + `process` grant before any case data or memory enters the provider
    context (blocked run + zero case data otherwise, with an owner API/UI grant
@@ -60,9 +59,9 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
    and both token counts were observed. Automatic memory extraction is not
    implemented and is reported truthfully. Browser/email dispatch remain
    disabled; dedicated-home login and live smoke remain unexercised.
-2. Integrate the Gmail connector + LinkedIn-assisted job source (draft PR #7,
-   `feat/v1-gmail`) into the merged provider/operations baseline and finish
-   supervisor review.
+2. The Gmail connector is synthetically verified with the provider and
+   operations baseline. Owner OAuth activation and live send validation remain
+   unperformed; development uses synthetic fixtures only.
 3. Implement and verify external browser/email action adapters and
    reconciliation on synthetic fixtures before enabling dispatch. Add a local
    embedder only after the model size, quality, and packaging gate is measured.

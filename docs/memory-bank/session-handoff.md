@@ -1,9 +1,10 @@
-# New-agent orientation — alter-ego (2026-12-13)
+# New-agent orientation — alter-ego (2026-12-14)
 
 This file is the complete starting point for a supervisor or agent that has
 **zero prior knowledge** of this project's progress. It replaces the earlier
 worker-log-oriented handoff; everything needed to orient is here or linked.
-Facts were verified against the repository on 2026-12-13.
+Facts were verified against the repository on 2026-12-14. Git and GitHub remain
+authoritative for branch and PR status after this handoff was written.
 
 ## What this project is
 
@@ -50,37 +51,39 @@ sqlite-vec 0.1.9 (embedded vectors), FTS5 search, unpdf 3.1.0 extraction,
 Vitest tests, ESLint/Prettier/Husky/commitlint. pnpm modular monolith:
 `apps/api`, `apps/web`, `packages/shared`, `packages/storage`, `tools/`.
 
-## Repository and git state (verified 2026-12-13)
+## Repository and git state (verified 2026-12-14)
 
 Working directory: `/home/mcmurphy/projects/alter-ego-gmail`. Remote `origin` =
 `git@github.com:pouladzade/alter-ego.git` (owner-authorized NEW PRIVATE repo).
-`main` is at merge commit `19265c3` (PR #6) and contains ALL staged V1 work:
+At the start of Gmail integration, `main` was at merge commit `19265c3`
+(PR #6) and contained the reviewed stages through provider execution. Check
+GitHub for the current PR #7 merge state:
 
-| PR  | Branch                          | Head subject                                    | Status          |
-| --- | ------------------------------- | ----------------------------------------------- | --------------- |
-| #1  | `chore/v1-foundations`          | chore: establish v1 application foundations     | Merged          |
-| #2  | `feat/v1-memory-core`           | feat: implement stage 1 memory core             | Merged          |
-| #3  | `feat/v1-authority`             | feat: implement stage 2 authority               | Merged          |
-| #4  | `feat/v1-conversations-domains` | feat: implement stage 3 conversations + domain  | Merged          |
-| #5  | `feat/v1-operations`            | feat: implement installer, backup/restore       | Merged          |
-| #6  | `feat/v1-provider`              | feat: implement stage 4A provider execution     | Merged          |
-| #7  | `feat/v1-gmail`                 | feat: add Gmail connector + LinkedIn job source | Draft (not yet) |
+| PR  | Branch                          | Head subject                                    | Status                             |
+| --- | ------------------------------- | ----------------------------------------------- | ---------------------------------- |
+| #1  | `chore/v1-foundations`          | chore: establish v1 application foundations     | Merged                             |
+| #2  | `feat/v1-memory-core`           | feat: implement stage 1 memory core             | Merged                             |
+| #3  | `feat/v1-authority`             | feat: implement stage 2 authority               | Merged                             |
+| #4  | `feat/v1-conversations-domains` | feat: implement stage 3 conversations + domain  | Merged                             |
+| #5  | `feat/v1-operations`            | feat: implement installer, backup/restore       | Merged                             |
+| #6  | `feat/v1-provider`              | feat: implement stage 4A provider execution     | Merged                             |
+| #7  | `feat/v1-gmail`                 | feat: add Gmail connector + LinkedIn job source | Draft at integration; check GitHub |
 
-`feat/v1-gmail` (draft PR #7) is branched from the pre-provider baseline and is
-being integrated with `main` (merging `origin/main` into it, preserving its
-already-pushed history — no rebase/force push).
+`feat/v1-gmail` (PR #7) began from the pre-provider baseline and merged
+`origin/main` into the feature branch, preserving its already-pushed history.
+The branch was synthetically verified with both provider and Gmail code.
 
 ## Stage-by-stage status (what exists in the code right now)
 
-| Stage                      | State            | What is actually built and tested                                                                                                                                                                                                                                           |
-| -------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0 — Foundations            | Done (verified)  | Workspace, strict TS, lint/CI, migration harness, NestJS/React shell, health endpoint.                                                                                                                                                                                      |
-| 1 — Memory core            | Done (verified)  | Migrations `001`/`002`: owner identity, entities, claims, evidence, relationships, vault, documents/pages/passages, FTS5, ingestion jobs, plain-text+PDF extraction, truthful unavailable vector adapter.                                                                   |
-| 2 — Authority              | Done (verified)  | Migration `003`: owner credential, sessions, CSRF, loopback binding, one-time bootstrap secret, grants/approvals/audit/actions, deny-by-default worker evaluation, approval queue.                                                                                          |
-| 3 — Conversations + domain | Done (verified)  | Migration `004`: goals, typed cases + events, conversations/messages/questions, versioned drafts, workflow steps/checkpoints, approvals, reconciliation.                                                                                                                    |
-| 4 — Provider/browser       | Done (synthetic) | Migration `006-provider`: Codex app-server adapter, fail-closed per-run isolation, case-scoped grants, claim-granular memory grants, persisted run/usage, candidate claims. Browser dispatch still disabled; dedicated-home login/live smoke pending.                       |
-| 5 — Installer/operations   | Done (verified)  | Migration `005-operations`: backup/restore (staged publish, hash-verified manifests, optional passphrase), retention, installer/launcher, ops CLI, lifecycle lock, health. Clean linux-x64 install/launch/backup/restore verified.                                          |
-| Gmail connector + LinkedIn | In progress      | Migrations `007-mail-connector` + `008-mail-connector-hardening`: PKCE OAuth, encrypted refresh-token store, owner-selected imports, exact-payload dispatch, `rfc822msgid` reconciliation. LinkedIn is a job _source_ only (owner handoff). Synthetic only; not yet merged. |
+| Stage                      | State              | What is actually built and tested                                                                                                                                                                                                                                             |
+| -------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 — Foundations            | Done (verified)    | Workspace, strict TS, lint/CI, migration harness, NestJS/React shell, health endpoint.                                                                                                                                                                                        |
+| 1 — Memory core            | Done (verified)    | Migrations `001`/`002`: owner identity, entities, claims, evidence, relationships, vault, documents/pages/passages, FTS5, ingestion jobs, plain-text+PDF extraction, truthful unavailable vector adapter.                                                                     |
+| 2 — Authority              | Done (verified)    | Migration `003`: owner credential, sessions, CSRF, loopback binding, one-time bootstrap secret, grants/approvals/audit/actions, deny-by-default worker evaluation, approval queue.                                                                                            |
+| 3 — Conversations + domain | Done (verified)    | Migration `004`: goals, typed cases + events, conversations/messages/questions, versioned drafts, workflow steps/checkpoints, approvals, reconciliation.                                                                                                                      |
+| 4 — Provider/browser       | Done (synthetic)   | Migration `006-provider`: Codex app-server adapter, fail-closed per-run isolation, case-scoped grants, claim-granular memory grants, persisted run/usage, candidate claims. Browser dispatch still disabled; dedicated-home login/live smoke pending.                         |
+| 5 — Installer/operations   | Done (verified)    | Migration `005-operations`: backup/restore (staged publish, hash-verified manifests, optional passphrase), retention, installer/launcher, ops CLI, lifecycle lock, health. Clean linux-x64 install/launch/backup/restore verified.                                            |
+| Gmail connector + LinkedIn | Done synthetically | Migrations `007-mail-connector` + `008-mail-connector-hardening`: PKCE OAuth, encrypted refresh-token store, owner-selected imports, exact-payload dispatch, `rfc822msgid` reconciliation. LinkedIn is a job _source_ only (owner handoff). Owner activation remains pending. |
 
 Test evidence: `pnpm check` green — 233 tests passed, 1 skipped
 (storage 56, api 171, shared 2, web 4).
@@ -120,7 +123,8 @@ Test evidence: `pnpm check` green — 233 tests passed, 1 skipped
 
 ## What remains (next actions, in priority order)
 
-1. Finish integrating `feat/v1-gmail` into `main` and complete PR #7 review.
+1. Check PR #7 merge and CI status; the connector is synthetic-only until owner
+   OAuth activation and live validation.
 2. Provider dedicated-home login + live smoke (no live send).
 3. Browser/email action adapters + reconciliation on synthetic fixtures.
 4. Embedder choice measurement; then vector search adoption.
