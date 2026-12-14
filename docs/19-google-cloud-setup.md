@@ -15,21 +15,25 @@ job source](18-gmail-linkedin.md) and the provider draft runs
 1. Open [Google Cloud Console](https://console.cloud.google.com/) and select an
    existing project or create one. A personal project works: pick a name,
    agree, and create.
-2. The project must have a consent screen configured for an **External** test
-   or production audience — the personal-mode default. See Google's
-   [OAuth consent screen documentation](https://support.google.com/cloud/answer/10311615).
-3. Create **OAuth client ID credentials**:
-   [Google Cloud → APIs & Services → Credentials → Create credentials → OAuth
-   client ID](https://support.google.com/cloud/answer/6158849). Choose
-   application type **Desktop app**.
-4. On the OAuth client details page add the loopback redirect URI the local
-   app uses, exactly as shown:
-   `http://127.0.0.1:3000/oauth2callback`. Google's guidance for this flow is
-   the [native app (loopback) OAuth 2.0 for mobile & desktop
-   apps](https://developers.google.com/identity/protocols/oauth2/native-app).
-5. Copy the generated **Client ID** (the **Client secret** is only needed for
-   older web-style clients; PKCE-only desktop clients get none). Neither value
-   is ever bundled with alter-ego — you paste the client id into the local UI.
+2. In [Google Auth Platform](https://console.cloud.google.com/auth/overview),
+   configure the audience. For an app used only by the project creator's
+   Google Account, choose **Personal mode** when available. It is a one-time
+   choice and cannot later be changed to External. If you need a different
+   account, choose **External**, add that account as a test user while the app
+   is in Testing, and review Google's testing limits before relying on the
+   connection. See [Manage App Audience](https://support.google.com/cloud/answer/15549945).
+3. In **Google Auth Platform → Clients**, create an OAuth client with
+   application type **Desktop app**. See [Manage OAuth Clients](https://support.google.com/cloud/answer/15549257).
+4. Copy the generated **Client ID** into the local UI. Desktop clients use a
+   loopback redirect; the app currently sends
+   `http://127.0.0.1:3000/oauth2callback`. Desktop client setup normally does
+   not ask you to register that URI separately. Google's
+   [desktop OAuth guide](https://developers.google.com/identity/protocols/oauth2/native-app)
+   documents loopback redirects and PKCE. This exact callback path has not
+   been validated with a live Google client yet.
+5. Google may also issue a **Client secret** for a Desktop client. The token
+   endpoint documents it as optional for this flow; the app accepts only the
+   Client ID. Keep any downloaded client JSON private.
 
 ## 2. Enable the Gmail API
 
@@ -70,8 +74,12 @@ application never copies or reads your auth tokens. To activate provider runs,
 log in once against the isolated home yourself:
 
 ```bash
-CODEX_HOME="<dataDir>/codex-home" codex login
+CODEX_HOME="$HOME/.local/share/alter-ego/codex-home" codex login
 ```
+
+That path is the default Linux data directory. If `ALTER_EGO_DATA_DIR` is set
+for your installation, use `$ALTER_EGO_DATA_DIR/codex-home` instead. Your
+existing login in `~/.codex` does not activate this isolated profile.
 
 The application never performs this login and never scrapes credentials. Until
 this login succeeds, provider-assisted draft generation reports the provider
