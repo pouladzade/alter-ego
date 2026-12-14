@@ -49,19 +49,36 @@ export class JobSourceService {
   /**
    * Registers a user-pasted LinkedIn link or an imported LinkedIn job alert
    * together with the actual posting text, company, and location the owner
-   * supplied. Preparation can only work from these owner-provided details.
+   * supplied. Alert sources must also carry an owner-pasted HTTPS LinkedIn job
+   * URL (`jobUrl`), because their imported-message reference alone gives the
+   * owner no clickable link at handoff. Preparation can only work from these
+   * owner-provided details.
    */
   create(ctx: AuthorizationContext, input: CreateJobSourceInput): JobSource {
     requireOwner(ctx);
     if (input.kind === 'linkedin_link' && !isLinkedInUrl(input.ref)) {
       throw validation('a linkedin_link source must reference an https:// linkedin.com URL');
     }
-    if (input.kind === 'linkedin_alert' && !this.imports.getById(input.ref)) {
-      throw validation('a linkedin_alert source must reference an imported Gmail message');
+    if (input.kind === 'linkedin_alert') {
+      if (!this.imports.getById(input.ref)) {
+        throw validation('a linkedin_alert source must reference an imported Gmail message');
+      }
+      if (input.jobUrl === undefined) {
+        throw validation(
+          'a linkedin_alert source must include the LinkedIn job URL (owner-pasted): the imported message alone gives no clickable link at handoff',
+        );
+      }
+      if (!isLinkedInUrl(input.jobUrl)) {
+        throw validation('the alert job URL must be an https:// linkedin.com URL');
+      }
+    }
+    if (input.jobUrl !== undefined && !isLinkedInUrl(input.jobUrl)) {
+      throw validation('jobUrl must be an https:// linkedin.com URL');
     }
     const source = this.sources.create({
       kind: input.kind,
       ref: input.ref,
+      jobUrl: input.jobUrl ?? null,
       title: input.title ?? null,
       role: input.role,
       company: input.company,
@@ -101,7 +118,7 @@ export class JobSourceService {
         location: source.location,
         company: source.company,
         postingText: source.postingText,
-        sourceRef: source.ref,
+        sourceRef: sourceLink(source),
       },
     });
     this.sources.linkCase(id, caseRecord.id);
@@ -124,11 +141,14 @@ export class JobSourceService {
    * Generates a tailored application draft from the owner-provided posting text
    * and the profile facts the owner just selected. Access is claim-granular:
    * `grantCaseAccess` grants the case (which carries the posting text) plus
-   * exactly the selected claim ids to the stable case-scoped principal; the
-   * provider run is blocked with zero case data otherwise, and the prompt never
-   * asks the provider to invent applicant facts. When the provider is
-   * unavailable or blocked, the run reports the truthful reason and no draft is
-   * produced — the owner composes a manual draft instead.
+   * exactly the selected claim ids to the stable case-scoped principal, and
+   * the run's context is then filtered to exactly those selected claims (with
+   * a fresh read + process grant check on each), so claims granted to earlier
+   * runs on this case are never disclosed to a later run that did not select
+   * them. The provider run is blocked with zero case data otherwise, and the
+   * prompt never asks the provider to invent applicant facts. When the
+   * provider is unavailable or blocked, the run reports the truthful reason
+   * and no draft is produced — the owner composes a manual draft instead.
    */
   async generateDraft(
     ctx: AuthorizationContext,
@@ -146,14 +166,16 @@ export class JobSourceService {
       throw validation('job source has no case; prepare it first');
     }
     this.provider.grantCaseAccess(ctx, source.caseId, { claimIds });
-    return this.provider.runDraft(ctx, source.caseId);
+    return this.provider.runDraft(ctx, source.caseId, { claimIds });
   }
 
   /**
    * Hands LinkedIn submission off to the owner. Valid only from `prepared` and
-   * only when the case has a reviewed (approved, non-stale) `job_application`
-   * draft — the owner must review and approve the exact payload before the
-   * handoff gives them a usable draft and the source link.
+   * only when the case's LATEST `job_application` draft revision is a reviewed
+   * (approved, non-stale) draft — an older approved revision does not count
+   * while a newer revision is still being edited, and the owner must review
+   * and approve the exact payload before the handoff gives them a usable draft
+   * and the source link.
    */
   handOff(ctx: AuthorizationContext, id: string): JobSource {
     requireOwner(ctx);
@@ -166,12 +188,15 @@ export class JobSourceService {
     if (!source.caseId) {
       throw validation('job source has no case; prepare it first');
     }
-    const reviewed = this.drafts
-      .listByCase(source.caseId)
-      .some((d) => d.kind === 'job_application' && d.status === 'approved' && !d.stale);
+    const latest = this.drafts.latestByCase(source.caseId);
+    const reviewed =
+      latest !== null &&
+      latest.kind === 'job_application' &&
+      latest.status === 'approved' &&
+      !latest.stale;
     if (!reviewed) {
       throw validation(
-        'handoff requires a reviewed application draft: compose or generate a job_application draft, then submit it for approval and approve the exact payload',
+        'handoff requires the latest job_application draft revision to be a reviewed application draft (approved, non-stale): compose or generate a draft, then submit it for approval and approve the exact payload',
       );
     }
     const updated = this.sources.markHandedOff(id);
@@ -275,6 +300,14 @@ export class JobSourceService {
     }
     return source;
   }
+}
+
+/**
+ * The clickable LinkedIn URL for a job source: alert sources carry it in
+ * `jobUrl` (their `ref` is the imported-message id), link sources in `ref`.
+ */
+function sourceLink(source: JobSource): string {
+  return source.jobUrl ?? source.ref;
 }
 
 /**

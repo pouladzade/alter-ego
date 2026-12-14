@@ -99,6 +99,8 @@ export function listJobSources(): Promise<JobSource[]> {
 export function createJobSource(input: {
   kind: 'linkedin_link' | 'linkedin_alert';
   ref: string;
+  /** Owner-pasted HTTPS LinkedIn job URL (required for alert sources). */
+  jobUrl?: string;
   title?: string;
   role: string;
   company: string;

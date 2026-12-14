@@ -167,14 +167,19 @@ export type JobSourceStatus = z.infer<typeof jobSourceStatusSchema>;
  * LinkedIn job-alert email imported from Gmail. LinkedIn is a source only:
  * preparation produces real owner-provided details (posting text, company,
  * location) and a reviewed application draft; submission is handed off to the
- * owner. Each lifecycle stage has its own timestamp — `preparedAt`,
- * `handedOffAt`, `submittedAt` (owner-reported), and `confirmedAt` are never
- * conflated, and each transition is only valid from the previous stage.
+ * owner. Alert sources carry the owner-pasted HTTPS LinkedIn job URL in
+ * `jobUrl` (their `ref` is the imported-message id), so the owner always has a
+ * clickable link at handoff. Each lifecycle stage has its own timestamp —
+ * `preparedAt`, `handedOffAt`, `submittedAt` (owner-reported), and
+ * `confirmedAt` are never conflated, and each transition is only valid from
+ * the previous stage.
  */
 export const jobSourceSchema = z.object({
   id: z.string(),
   kind: jobSourceKindSchema,
   ref: z.string(),
+  /** Owner-pasted HTTPS LinkedIn job URL (required for alert sources). */
+  jobUrl: z.string().nullable(),
   title: z.string().nullable(),
   role: z.string(),
   company: z.string(),
@@ -192,19 +197,26 @@ export const jobSourceSchema = z.object({
 });
 export type JobSource = z.infer<typeof jobSourceSchema>;
 
+/** Bound on owner-pasted posting text (a generous but fixed cap). */
+export const JOB_POSTING_TEXT_MAX = 20_000;
+
 /**
  * Registration requires the actual job posting text plus company and location,
  * so preparation never fabricates material: no generic placeholder is ever
- * presented as prepared application material.
+ * presented as prepared application material. Alert-sourced jobs additionally
+ * require an owner-pasted HTTPS LinkedIn job URL (`jobUrl`), because the
+ * imported-message reference alone gives the owner nothing to click at
+ * handoff; for link sources `ref` already is the LinkedIn URL.
  */
 export const createJobSourceInputSchema = z.object({
   kind: jobSourceKindSchema,
   ref: z.string().min(1),
+  jobUrl: z.string().min(1).optional(),
   title: z.string().nullable().optional(),
   role: z.string().min(1),
   company: z.string().min(1),
   location: z.string().min(1),
-  postingText: z.string().min(1),
+  postingText: z.string().min(1).max(JOB_POSTING_TEXT_MAX),
 });
 export type CreateJobSourceInput = z.infer<typeof createJobSourceInputSchema>;
 

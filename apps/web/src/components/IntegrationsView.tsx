@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type {
   Action,
   Approval,
+  Case,
   Claim,
   Draft,
   JobSource,
@@ -13,7 +14,14 @@ import type {
   SecretKeyStatus,
 } from '@alter-ego/shared';
 import { listActions, listApprovals } from '../api/authority';
-import { createDraft, decideApproval, listDrafts, reviseDraft, submitDraft } from '../api/domains';
+import {
+  createDraft,
+  decideApproval,
+  listCases,
+  listDrafts,
+  reviseDraft,
+  submitDraft,
+} from '../api/domains';
 import { listCurrent } from '../api/knowledge';
 import { fetchProviderStatus } from '../api/provider';
 import {
@@ -62,6 +70,7 @@ export function IntegrationsView() {
   const [key, setKey] = useState<SecretKeyStatus | null>(null);
   const [imports, setImports] = useState<MailImport[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [cases, setCases] = useState<Case[]>([]);
   const [actions, setActions] = useState<Action[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [dispatches, setDispatches] = useState<MailDispatch[]>([]);
@@ -72,11 +81,12 @@ export function IntegrationsView() {
 
   const refresh = useCallback(async () => {
     try {
-      const [m, k, im, dr, ac, ap, di, j, cl, ps] = await Promise.all([
+      const [m, k, im, dr, ca, ac, ap, di, j, cl, ps] = await Promise.all([
         fetchMailStatus(),
         fetchSecretKeyStatus(),
         listImports(),
         listDrafts(),
+        listCases(),
         listActions(),
         listApprovals(),
         listDispatches(),
@@ -88,6 +98,7 @@ export function IntegrationsView() {
       setKey(k);
       setImports(im);
       setDrafts(dr);
+      setCases(ca);
       setActions(ac);
       setApprovals(ap);
       setDispatches(di);
@@ -112,6 +123,7 @@ export function IntegrationsView() {
       <MailboxPanel status={mail} imports={imports} onChanged={() => void refresh()} />
       <ReplyPipelinePanel
         drafts={drafts}
+        cases={cases}
         actions={actions}
         approvals={approvals}
         dispatches={dispatches}
@@ -263,6 +275,20 @@ function MailPanel({
         A local, configuration-gated OAuth desktop connection using your own Google Cloud client id.
         Scopes requested: <code>gmail.readonly</code> and <code>gmail.send</code> only. Refresh
         tokens are stored encrypted behind the secret key above.
+      </p>
+      <p className="muted">
+        Setup help:{' '}
+        <a href="/docs/19-google-cloud-setup.md" target="_blank" rel="noopener noreferrer">
+          owner setup guide (Google Cloud + Gmail)
+        </a>{' '}
+        ·{' '}
+        <a
+          href="https://developers.google.com/identity/protocols/oauth2/native-app"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Google native-app OAuth documentation
+        </a>
       </p>
       {status && (
         <ul className="capability-list">
@@ -479,12 +505,14 @@ function MailboxPanel({
  */
 function ReplyPipelinePanel({
   drafts,
+  cases,
   actions,
   approvals,
   dispatches,
   onChanged,
 }: {
   drafts: Draft[];
+  cases: Case[];
   actions: Action[];
   approvals: Approval[];
   dispatches: MailDispatch[];
@@ -508,6 +536,10 @@ function ReplyPipelinePanel({
   const dispatchByActionId = new Map<string, MailDispatch>();
   for (const dispatch of dispatches) {
     dispatchByActionId.set(dispatch.actionId, dispatch);
+  }
+  const caseById = new Map<string, Case>();
+  for (const caseRecord of cases) {
+    caseById.set(caseRecord.id, caseRecord);
   }
 
   async function onAuthorize(actionId: string) {
@@ -567,6 +599,14 @@ function ReplyPipelinePanel({
           const approval = draft.approvalId ? (approvalById.get(draft.approvalId) ?? null) : null;
           const dispatch = action ? (dispatchByActionId.get(action.id) ?? null) : null;
           const authorized = action ? authorizedActionIds.has(action.id) : false;
+          // The pinned Gmail thread and in-reply-to reference live in the case
+          // payload and are part of the exact-payload snapshot, so they are
+          // shown next to recipient/subject/body before the owner approves.
+          const caseRecord = caseById.get(draft.caseId) ?? null;
+          const threadRef =
+            typeof caseRecord?.payload.threadRef === 'string' ? caseRecord.payload.threadRef : null;
+          const inReplyTo =
+            typeof caseRecord?.payload.messageId === 'string' ? caseRecord.payload.messageId : null;
           return (
             <li key={draft.id}>
               <strong>{draft.subject}</strong> <span className="muted">to {draft.recipient}</span>{' '}
@@ -593,6 +633,13 @@ function ReplyPipelinePanel({
                     Exact payload for approval — recipient {approval.snapshot.recipient} · target{' '}
                     {approval.snapshot.target} · version {approval.snapshot.version} · payload hash{' '}
                     {approval.snapshot.payloadHash.slice(0, 12)}…
+                  </div>
+                  <div className="muted">
+                    subject: {draft.subject} · body: {draft.body}
+                  </div>
+                  <div className="muted">
+                    pinned Gmail thread: {threadRef ?? '(none)'} · in-reply-to:{' '}
+                    {inReplyTo ?? '(none)'}
                   </div>
                   {approval.decision === 'pending' && (
                     <div className="actions">
@@ -698,6 +745,7 @@ function JobPanel({
 }) {
   const [kind, setKind] = useState<'linkedin_link' | 'linkedin_alert'>('linkedin_link');
   const [ref, setRef] = useState('');
+  const [jobUrl, setJobUrl] = useState('');
   const [title, setTitle] = useState('');
   const [role, setRole] = useState('');
   const [company, setCompany] = useState('');
@@ -728,17 +776,22 @@ function JobPanel({
       const input: {
         kind: 'linkedin_link' | 'linkedin_alert';
         ref: string;
+        jobUrl?: string;
         title?: string;
         role: string;
         company: string;
         location: string;
         postingText: string;
       } = { kind, ref, role, company, location, postingText };
+      if (kind === 'linkedin_alert') {
+        input.jobUrl = jobUrl;
+      }
       if (title) {
         input.title = title;
       }
       await createJobSource(input);
       setRef('');
+      setJobUrl('');
       setTitle('');
       setRole('');
       setCompany('');
@@ -858,6 +911,14 @@ function JobPanel({
             ))}
           </select>
         )}
+        {kind === 'linkedin_alert' && (
+          <input
+            placeholder="LinkedIn job URL from the alert (https://www.linkedin.com/jobs/view/…)"
+            value={jobUrl}
+            onChange={(e) => setJobUrl(e.target.value)}
+            required
+          />
+        )}
         <input
           placeholder="role (e.g. backend engineer)"
           value={role}
@@ -885,6 +946,7 @@ function JobPanel({
           placeholder="actual job posting text (paste it from LinkedIn)"
           value={postingText}
           onChange={(e) => setPostingText(e.target.value)}
+          maxLength={20000}
           rows={4}
           required
         />
@@ -909,10 +971,17 @@ function JobPanel({
                   <a href={j.ref} target="_blank" rel="noopener noreferrer">
                     {j.ref}
                   </a>
-                ) : alertImport ? (
-                  `alert: ${alertImport.subject}`
                 ) : (
-                  j.ref
+                  <>
+                    {alertImport ? `alert: ${alertImport.subject}` : j.ref} ·{' '}
+                    {j.jobUrl ? (
+                      <a href={j.jobUrl} target="_blank" rel="noopener noreferrer">
+                        job link
+                      </a>
+                    ) : (
+                      <span className="denied">no job link recorded</span>
+                    )}
+                  </>
                 )}
               </div>
               <div className="muted">posting: {j.postingText.slice(0, 160)}</div>
@@ -984,7 +1053,7 @@ function JobPanel({
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (j.caseId) {
-                        void onComposeManual(j.caseId, j.ref).catch((err: unknown) =>
+                        void onComposeManual(j.caseId, j.jobUrl ?? j.ref).catch((err: unknown) =>
                           alert(err instanceof Error ? err.message : String(err)),
                         );
                       }
@@ -1117,7 +1186,15 @@ function JobPanel({
               {j.status === 'handed_off' && (
                 <div className="actions">
                   <span className="muted">
-                    Handed off with a reviewed draft — submit on LinkedIn yourself, then report it.
+                    Handed off with a reviewed draft — submit on LinkedIn yourself, then report it.{' '}
+                    {(j.jobUrl ?? j.ref) && (
+                      <>
+                        Source link:{' '}
+                        <a href={j.jobUrl ?? j.ref} target="_blank" rel="noopener noreferrer">
+                          {j.jobUrl ?? j.ref}
+                        </a>
+                      </>
+                    )}
                   </span>
                   <button type="button" onClick={() => void onTransition(markJobSubmitted, j.id)}>
                     I submitted on LinkedIn

@@ -85,8 +85,8 @@ The branch was synthetically verified with both provider and Gmail code.
 | 5 — Installer/operations   | Done (verified)    | Migration `005-operations`: backup/restore (staged publish, hash-verified manifests, optional passphrase), retention, installer/launcher, ops CLI, lifecycle lock, health. Clean linux-x64 install/launch/backup/restore verified.                                            |
 | Gmail connector + LinkedIn | Done synthetically | Migrations `007-mail-connector` + `008-mail-connector-hardening`: PKCE OAuth, encrypted refresh-token store, owner-selected imports, exact-payload dispatch, `rfc822msgid` reconciliation. LinkedIn is a job _source_ only (owner handoff). Owner activation remains pending. |
 
-Test evidence: `pnpm check` green — 233 tests passed, 1 skipped
-(storage 56, api 171, shared 2, web 4).
+Test evidence: `pnpm check` green — 258 tests passed, 1 skipped
+(storage 61, api 185, shared 2, web 10).
 
 ## The latest work: Gmail connector + LinkedIn (PR #7)
 
@@ -109,6 +109,19 @@ Test evidence: `pnpm check` green — 233 tests passed, 1 skipped
   snapshot, and strict staged transitions `prepared` → `handed_off` →
   `submitted_by_owner` → `confirmed` (each with its own timestamp; invalid
   transitions rejected and tested).
+- **Supervisor review fixes (2026-12-14, on `feat/v1-gmail-linkedin-ready`):**
+  job draft runs filter provider context to exactly the selected claim ids
+  (fresh grant check per selected claim; earlier selections never re-disclosed;
+  generic provider routes unchanged); handoff requires the latest revision to
+  be approved and non-stale; alert sources require an owner-pasted HTTPS
+  `linkedin.com` `jobUrl` (persisted in migration `009`, kept separate from
+  imported-mail provenance, shown in the UI and pinned as the draft target);
+  posting text is bounded (20,000 chars) and labeled untrusted data in the
+  provider prompt; `docs/19-google-cloud-setup.md` covers the Google Cloud
+  Desktop OAuth client, Gmail API enablement, scopes, local connection, and
+  dedicated Codex-home login (no real accounts were connected in
+  development); the reply approval UI shows the pinned thread and in-reply-to
+  reference before approval.
 
 ## Open gates and blockers
 

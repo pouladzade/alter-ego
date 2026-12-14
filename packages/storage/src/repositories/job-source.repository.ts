@@ -6,6 +6,7 @@ interface JobSourceRow {
   id: string;
   kind: JobSourceKind;
   ref: string;
+  job_url: string | null;
   title: string | null;
   role: string;
   company: string;
@@ -27,6 +28,7 @@ function toJobSource(row: JobSourceRow): JobSource {
     id: row.id,
     kind: row.kind,
     ref: row.ref,
+    jobUrl: row.job_url,
     title: row.title,
     role: row.role,
     company: row.company,
@@ -58,6 +60,7 @@ export class JobSourceRepository {
   create(input: {
     kind: JobSourceKind;
     ref: string;
+    jobUrl: string | null;
     title: string | null;
     role: string;
     company: string;
@@ -69,14 +72,15 @@ export class JobSourceRepository {
     this.db
       .prepare(
         `INSERT INTO job_source (
-           id, kind, ref, title, role, company, location, posting_text,
+           id, kind, ref, job_url, title, role, company, location, posting_text,
            status, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', ?, ?)`,
       )
       .run(
         id,
         input.kind,
         input.ref,
+        input.jobUrl,
         input.title,
         input.role,
         input.company,

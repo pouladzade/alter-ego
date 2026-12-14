@@ -26,10 +26,14 @@ interface OldJobSourceRow {
  * each stage gets its own truthful timestamp (`prepared_at`, `handed_off_at`,
  * `submitted_at` for the owner-reported submission, `confirmed_at`, and
  * `abandoned_at`), and the status enum drops the unused `preparing` value.
- * Existing rows are carried over; `prepared_at` is taken from the old
- * `attempted_at` (which the old schema stamped at prepare time), `submitted_at`
- * and `abandoned_at` fall back to the last-updated time, and missing posting
- * details are recovered from the linked case payload when present.
+ * Alert-sourced jobs also persist an owner-pasted HTTPS LinkedIn job URL in
+ * `job_url`, because their `ref` holds only the imported-message id and the
+ * owner needs a clickable link at handoff. Existing rows are carried over;
+ * `prepared_at` is taken from the old `attempted_at` (which the old schema
+ * stamped at prepare time), `submitted_at` and `abandoned_at` fall back to
+ * the last-updated time, and missing posting details are recovered from the
+ * linked case payload when present (an alert row's `job_url` is recovered from
+ * the case payload's source link only when it is a valid HTTPS LinkedIn URL).
  *
  * Rollback story: restore a backup (migrations are forward-only).
  */
@@ -42,6 +46,7 @@ export const jobsApplicationAssistMigration: Migration = {
         id TEXT PRIMARY KEY,
         kind TEXT NOT NULL CHECK (kind IN ('linkedin_link','linkedin_alert')),
         ref TEXT NOT NULL,
+        job_url TEXT,
         title TEXT,
         role TEXT NOT NULL,
         company TEXT NOT NULL,
@@ -65,15 +70,16 @@ export const jobsApplicationAssistMigration: Migration = {
     const rows = db.prepare('SELECT * FROM job_source').all() as OldJobSourceRow[];
     const insert = db.prepare(
       `INSERT INTO job_source_new (
-         id, kind, ref, title, role, company, location, posting_text, case_id,
-         status, prepared_at, handed_off_at, submitted_at, confirmed_at,
-         abandoned_at, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         id, kind, ref, job_url, title, role, company, location, posting_text,
+         case_id, status, prepared_at, handed_off_at, submitted_at,
+         confirmed_at, abandoned_at, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const row of rows) {
       let company = '';
       let location = '';
       let postingText = '';
+      let jobUrl: string | null = null;
       if (row.case_id) {
         const caseRow = db.prepare('SELECT payload FROM "case" WHERE id = ?').get(row.case_id) as
           { payload: string } | undefined;
@@ -88,6 +94,18 @@ export const jobsApplicationAssistMigration: Migration = {
             }
             if (typeof payload.postingText === 'string') {
               postingText = payload.postingText;
+            }
+            // A legacy alert row's ref is an imported-message id; recover the
+            // clickable job URL from the case payload only when it is actually
+            // a valid HTTPS LinkedIn URL.
+            const sourceRef =
+              typeof payload.sourceRef === 'string'
+                ? payload.sourceRef
+                : typeof payload.jobUrl === 'string'
+                  ? payload.jobUrl
+                  : null;
+            if (sourceRef !== null && isHttpsLinkedInUrl(sourceRef)) {
+              jobUrl = sourceRef;
             }
           } catch {
             // Unparseable payload: keep the fallbacks below.
@@ -105,6 +123,7 @@ export const jobsApplicationAssistMigration: Migration = {
         row.id,
         row.kind,
         row.ref,
+        jobUrl,
         row.title,
         row.role,
         company,
@@ -129,3 +148,19 @@ export const jobsApplicationAssistMigration: Migration = {
     `);
   },
 };
+
+/**
+ * Conservative check that a recovered source reference is an HTTPS LinkedIn
+ * URL (mirrors the service-side provenance guard; no scraping or access).
+ */
+function isHttpsLinkedInUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'linkedin.com' || parsed.hostname.endsWith('.linkedin.com'))
+    );
+  } catch {
+    return false;
+  }
+}

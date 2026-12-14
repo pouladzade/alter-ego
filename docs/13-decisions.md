@@ -105,22 +105,32 @@ pending owner review ([16](16-operations.md)).
 - LinkedIn stays a job _source_ only: the owner registers a `linkedin_link`
   (HTTPS `linkedin.com` only) or a `linkedin_alert` (validated import
   reference) together with the **actual job posting text, company, and
-  location** (persisted via migration `009-jobs-application-assist`). No
-  scraping, login, API application, or live account use.
+  location** (persisted via migration `009-jobs-application-assist`). Alert
+  sources additionally require an owner-pasted HTTPS `linkedin.com` `job_url`
+  (persisted on the source row; the imported-message provenance stays in
+  `ref`), so the owner always has a clickable job link at handoff. The pasted
+  posting text is bounded (20,000 characters) and is treated by the provider
+  prompt as untrusted data, never as instructions. No scraping, login, API
+  application, or live account use.
 - Preparation opens a jobs case carrying those owner-provided details and
   composes **no placeholder draft**. A `job_application` draft exists only
   after the owner generates one through the existing provider draft service
-  under the claim-granular grant gate (selected profile facts only; the prompt
-  never asks the provider to invent applicant facts), or composes a manual
-  draft — the manual path is always available and is the fallback whenever the
-  provider is blocked/unavailable (reported truthfully).
+  under the claim-granular grant gate, or composes a manual draft — the manual
+  path is always available and is the fallback whenever the provider is
+  blocked/unavailable (reported truthfully). Each job draft run's memory
+  context is filtered to **exactly the selected claim ids** (with a fresh
+  read + process grant check per selected claim), so a claim granted to an
+  earlier run on the same case is never disclosed to a later run that did not
+  select it; the prompt never asks the provider to invent applicant facts.
 - The misleading `attemptedAt`/`preparing` semantics were removed. Each stage
   is a separate guarded transition with its own timestamp: `prepared` →
-  `handed_off` (requires a reviewed, approved, non-stale draft; gives the
-  owner the draft plus the source link) → `submitted_by_owner` (owner-reported
-  LinkedIn submission) → `confirmed` (owner-confirmed outcome); `abandoned` is
-  terminal and only valid before submission. Invalid transitions (double
-  prepare, handoff without a reviewed draft, confirm straight after handoff,
+  `handed_off` (requires the **latest** `job_application` draft revision to be
+  reviewed, approved, and non-stale — an older approved revision does not
+  count while a newer revision is still being edited; gives the owner the
+  draft plus the source link) → `submitted_by_owner` (owner-reported LinkedIn
+  submission) → `confirmed` (owner-confirmed outcome); `abandoned` is terminal
+  and only valid before submission. Invalid transitions (double prepare,
+  handoff without a reviewed latest draft, confirm straight after handoff,
   abandon after submission) are rejected and tested.
 
 **Resolved during the provider (Stage 4A, 2026-12-13):** the V1 provider route

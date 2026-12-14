@@ -145,5 +145,47 @@ On `feat/v1-gmail-linkedin-ready` (synthetic tests only, no live account):
   status, inline manual compose, draft revise/submit/approve review path, and
   handoff → submitted → confirmed/abandon controls.
 
+### Supervisor review fixes (2026-12-14)
+
+Applied to `feat/v1-gmail-linkedin-ready` after the review findings:
+
+- **Per-run context filtering.** `ProviderService.runDraft` accepts the
+  selected claim ids for job runs; `assembleContext` then includes EXACTLY the
+  selected claims (each with a fresh read + process grant check, any failure
+  blocks the whole run) instead of every previously granted claim. Generic
+  provider routes (chat, `POST /api/provider/draft` without a selection) keep
+  the previous behavior. Tested with two successive `generateDraft` runs
+  selecting different claims — the first selection's claim is absent from the
+  second provider request (asserted on the adapter request itself and the
+  draft).
+- **Handoff requires the latest revision.** `handOff` checks
+  `drafts.latestByCase(...)`: kind `job_application`, status `approved`, not
+  stale. An older approved revision no longer counts while a newer `editing`
+  revision exists (tested: revise after approve blocks handoff; approving the
+  latest unblocks it).
+- **Alert sources carry a pasted job URL.** `job_source.job_url` (migration
+  `009`, in place — unpublished) stores an owner-pasted HTTPS `linkedin.com`
+  URL required for `linkedin_alert` sources (validated by the same
+  `isLinkedInUrl` guard; the imported-message provenance stays in `ref`).
+  `prepare` pins `jobUrl ?? ref` as the case `sourceRef`, so the approved
+  draft target and the UI handoff link are clickable for alert sources too.
+  Legacy rows recover `job_url` from the case payload only when it is a valid
+  HTTPS LinkedIn URL.
+- **Posting text bounded + untrusted.** `postingText` is capped at 20,000
+  characters in both the registration schema and the jobs case-payload schema
+  (UI textarea `maxLength` matches), and the provider prompt labels the
+  posting text as untrusted owner-supplied data that must never be treated as
+  instructions.
+- **Owner setup guide.** New `docs/19-google-cloud-setup.md` (Google Cloud
+  personal-mode Desktop OAuth client, Gmail API enablement, the two requested
+  scopes, local connection, dedicated Codex-home login; current official
+  Google links; explicitly states no real accounts were connected in
+  development). Linked from the docs index, `18-gmail-linkedin.md`, and the
+  Mail & Jobs UI (the API serves `docs/` under `/docs` so the link resolves —
+  verified in a live browser session).
+- **Approval UI thread display.** The reply pipeline approval step now fetches
+  cases and shows the pinned Gmail thread id and in-reply-to RFC Message-ID
+  alongside recipient, subject, and body before the owner approves.
+
 Owner activation gates remain: provider dedicated-home login/live smoke, Gmail
 OAuth activation, and any live account use are unperformed.

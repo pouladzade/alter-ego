@@ -26,6 +26,7 @@ import { JobSourceService } from '../src/integrations/jobs.service';
 import type { GmailApiClient, GmailMessage } from '../src/integrations/gmail-api';
 import { MailSendUnknownError } from '../src/integrations/gmail-api';
 import type { MailSearchHit } from '@alter-ego/shared';
+import { JOB_POSTING_TEXT_MAX, createJobSourceInputSchema } from '@alter-ego/shared';
 import type { OAuthTokens, TokenClient } from '../src/integrations/gmail-oauth';
 import { KEY_PROVIDER, type KeyProvider } from '../src/integrations/key-provider';
 import { DATABASE } from '../src/storage/storage.module';
@@ -580,6 +581,159 @@ describe('LinkedIn-assisted job application flow', () => {
     );
   });
 
+  it('filters each job draft run to exactly the selected claims (earlier selections are never re-disclosed)', async () => {
+    const id = createLinkSource();
+    jobs.prepare(OWNER_CTX, id);
+
+    const owner = entities.ensureOwner();
+    const nameClaim = claims.create(
+      {
+        subjectEntityId: owner.id,
+        field: 'name',
+        valueType: 'text',
+        value: 'Ada',
+        sourceKind: 'owner_stated',
+      },
+      'accepted',
+    );
+    const phoneClaim = claims.create(
+      {
+        subjectEntityId: owner.id,
+        field: 'phone',
+        valueType: 'text',
+        value: 'private-phone-value',
+        sourceKind: 'owner_stated',
+      },
+      'accepted',
+    );
+    const skillClaim = claims.create(
+      {
+        subjectEntityId: owner.id,
+        field: 'skill',
+        valueType: 'text',
+        value: 'TypeScript',
+        sourceKind: 'owner_stated',
+      },
+      'accepted',
+    );
+
+    // First run: the owner selects name + phone.
+    const first = await jobs.generateDraft(OWNER_CTX, id, [nameClaim.id, phoneClaim.id]);
+    expect(first.run.state).toBe('completed');
+    expect(first.draft?.body).toContain('name: Ada');
+    expect(first.draft?.body).toContain('private-phone-value');
+    expect(first.draft?.body).not.toContain('skill: TypeScript');
+
+    // Second run: the owner selects only the skill claim. The case-scoped
+    // grants for name/phone persist, but the run's context must be filtered to
+    // exactly the selected claims — the earlier selection never leaks again.
+    const second = await jobs.generateDraft(OWNER_CTX, id, [skillClaim.id]);
+    expect(second.run.state).toBe('completed');
+    expect(second.draft?.body).toContain('skill: TypeScript');
+    expect(second.draft?.body).not.toContain('name: Ada');
+    expect(second.draft?.body).not.toContain('private-phone-value');
+
+    // The provider request that produced the second draft carries only the
+    // selected claim — proof at the disclosure boundary, not just in the draft.
+    const secondCall = providerAdapter.calls.filter((c) => c.kind === 'draft').at(-1);
+    expect(secondCall?.context).toContain('skill: TypeScript');
+    expect(secondCall?.context).not.toContain('Ada');
+    expect(secondCall?.context).not.toContain('private-phone-value');
+  });
+
+  it('blocks handoff while a newer editing revision exists, even with an older approved draft', () => {
+    const id = createLinkSource('senior engineer');
+    jobs.prepare(OWNER_CTX, id);
+    composeReviewedDraft(id); // revision 1 is approved
+
+    // A newer editing revision exists now.
+    const source = jobs.list(OWNER_CTX).find((s) => s.id === id);
+    const approved = drafts.listByCase(source?.caseId ?? '').find((d) => d.status === 'approved');
+    if (!approved) {
+      throw new Error('approved draft missing');
+    }
+    const revised = domains.reviseDraft(OWNER_CTX, approved.id, {
+      subject: approved.subject,
+      body: 'Edited body v2',
+      recipient: approved.recipient,
+      target: approved.target,
+    });
+    expect(revised.status).toBe('editing');
+
+    // Handoff must refuse: the LATEST revision is not yet reviewed.
+    expect(() => jobs.handOff(OWNER_CTX, id)).toThrow(/reviewed application draft/);
+
+    // Approving the latest revision unblocks the handoff.
+    const submitted = domains.submitDraftForApproval(OWNER_CTX, revised.id);
+    if (!submitted.approvalId) {
+      throw new Error('submission missing approval');
+    }
+    domains.decideApproval(OWNER_CTX, submitted.approvalId, 'approved', null);
+    expect(jobs.handOff(OWNER_CTX, id).status).toBe('handed_off');
+  });
+
+  it('persists the pasted job URL for alert sources and pins it as the approved draft target', async () => {
+    const conn = connections.create({ clientId: 'synthetic-client-id' });
+    const imported = imports.create({
+      connectionId: conn.id,
+      gmailMessageId: 'alert-msg-2',
+      gmailThreadId: 'alert-thread-2',
+      rfc822MessageId: '<alert-msg-2@mail.example>',
+      subject: 'New job alert',
+      fromAddress: 'jobs-listings@linkedin.com',
+      toAddress: null,
+      date: null,
+      body: 'a job alert',
+      bodySha256: 'b'.repeat(64),
+      source: 'alert',
+      provenance: 'gmail:alert-msg-2:alert-thread-2',
+      grantId: 'grant-2',
+    });
+    const id = jobs.create(OWNER_CTX, {
+      kind: 'linkedin_alert',
+      ref: imported.id,
+      jobUrl: 'https://www.linkedin.com/jobs/view/777',
+      role: 'backend engineer',
+      company: 'Acme Corp',
+      location: 'Remote',
+      postingText: 'We seek a backend engineer with TypeScript experience.',
+    }).id;
+    jobs.prepare(OWNER_CTX, id);
+
+    const source = jobs.list(OWNER_CTX).find((s) => s.id === id);
+    expect(source?.jobUrl).toBe('https://www.linkedin.com/jobs/view/777');
+    // The case pins the clickable job URL, not the imported-message id.
+    const caseRecord = cases.getById(source?.caseId ?? '');
+    expect((caseRecord?.payload as Record<string, unknown>).sourceRef).toBe(
+      'https://www.linkedin.com/jobs/view/777',
+    );
+
+    // The provider-generated draft pins the job URL as its target so the
+    // approved snapshot carries the clickable link.
+    const { draft } = await jobs.generateDraft(OWNER_CTX, id, []);
+    expect(draft?.target).toBe('https://www.linkedin.com/jobs/view/777');
+  });
+
+  it('bounds pasted posting text at the API schema', () => {
+    const base = {
+      kind: 'linkedin_link' as const,
+      ref: 'https://www.linkedin.com/jobs/view/1',
+      role: 'engineer',
+      company: 'X',
+      location: 'Y',
+    };
+    const atBound = createJobSourceInputSchema.safeParse({
+      ...base,
+      postingText: 'x'.repeat(JOB_POSTING_TEXT_MAX),
+    });
+    expect(atBound.success).toBe(true);
+    const overBound = createJobSourceInputSchema.safeParse({
+      ...base,
+      postingText: 'x'.repeat(JOB_POSTING_TEXT_MAX + 1),
+    });
+    expect(overBound.success).toBe(false);
+  });
+
   it('shows a truthful blocked provider status and still allows a manual draft', async () => {
     providerConfig.availability = 'unavailable';
     providerConfig.reason = 'no supported adapter runtime';
@@ -626,18 +780,49 @@ describe('LinkedIn-assisted job application flow', () => {
     const alert = jobs.create(OWNER_CTX, {
       kind: 'linkedin_alert',
       ref: imported.id,
+      jobUrl: 'https://www.linkedin.com/jobs/view/999',
       role: 'frontend engineer',
       company: 'Acme Corp',
       location: 'Berlin',
       postingText: 'We seek a frontend engineer.',
     });
     expect(alert.status).toBe('pending_review');
+    // The imported-alert provenance stays separate from the pasted job URL.
+    expect(alert.ref).toBe(imported.id);
+    expect(alert.jobUrl).toBe('https://www.linkedin.com/jobs/view/999');
 
     // A non-existent import reference is rejected (provenance validation).
     expect(() =>
       jobs.create(OWNER_CTX, {
         kind: 'linkedin_alert',
         ref: 'does-not-exist',
+        jobUrl: 'https://www.linkedin.com/jobs/view/999',
+        role: 'engineer',
+        company: 'X',
+        location: 'Y',
+        postingText: 'z',
+      }),
+    ).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
+
+    // An alert source without the owner-pasted job URL is rejected: the
+    // imported-message id alone gives no clickable link at handoff.
+    expect(() =>
+      jobs.create(OWNER_CTX, {
+        kind: 'linkedin_alert',
+        ref: imported.id,
+        role: 'engineer',
+        company: 'X',
+        location: 'Y',
+        postingText: 'z',
+      }),
+    ).toThrow(/LinkedIn job URL/);
+
+    // A pasted job URL that is not an https:// linkedin.com URL is rejected.
+    expect(() =>
+      jobs.create(OWNER_CTX, {
+        kind: 'linkedin_alert',
+        ref: imported.id,
+        jobUrl: 'https://evil.example/jobs/1',
         role: 'engineer',
         company: 'X',
         location: 'Y',

@@ -198,6 +198,7 @@ describe('integrations API client (Gmail completion slice)', () => {
       id: 'j1',
       kind: 'linkedin_link',
       ref: 'https://www.linkedin.com/jobs/view/1',
+      jobUrl: null,
       title: null,
       role: 'backend engineer',
       company: 'Acme Corp',
@@ -263,5 +264,47 @@ describe('integrations API client (Gmail completion slice)', () => {
     stubFetch({ ...source, status: 'abandoned', abandonedAt: 't5' });
     await abandonJobSource('j1');
     expect(calls[6]?.path).toBe('/api/integrations/jobs/j1/abandon');
+  });
+
+  it('sends the owner-pasted job URL when registering an alert-sourced job', async () => {
+    stubFetch({
+      id: 'j2',
+      kind: 'linkedin_alert',
+      ref: 'import-1',
+      jobUrl: 'https://www.linkedin.com/jobs/view/9',
+      title: null,
+      role: 'engineer',
+      company: 'X',
+      location: 'Y',
+      postingText: 'z',
+      caseId: null,
+      status: 'pending_review',
+      preparedAt: null,
+      handedOffAt: null,
+      submittedAt: null,
+      confirmedAt: null,
+      abandonedAt: null,
+      createdAt: '',
+      updatedAt: '',
+    });
+    await createJobSource({
+      kind: 'linkedin_alert',
+      ref: 'import-1',
+      jobUrl: 'https://www.linkedin.com/jobs/view/9',
+      role: 'engineer',
+      company: 'X',
+      location: 'Y',
+      postingText: 'z',
+    });
+    expect(calls[0]?.path).toBe('/api/integrations/jobs');
+    expect(calls[0]?.body).toEqual({
+      kind: 'linkedin_alert',
+      ref: 'import-1',
+      jobUrl: 'https://www.linkedin.com/jobs/view/9',
+      role: 'engineer',
+      company: 'X',
+      location: 'Y',
+      postingText: 'z',
+    });
   });
 });

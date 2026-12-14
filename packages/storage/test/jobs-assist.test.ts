@@ -30,6 +30,34 @@ describe('jobs-application-assist migration', () => {
           postingText: 'We seek a backend engineer.',
         }),
       );
+      // A legacy alert case whose payload carries the clickable source link the
+      // old schema used for its pinned target (a valid HTTPS LinkedIn URL).
+      db.prepare(
+        `INSERT INTO "case" (id, goal_id, domain, schema_version, state, payload, created_at, updated_at)
+         VALUES ('case-2', NULL, 'jobs', 1, 'drafting', ?, '2026-12-13T00:00:00Z', '2026-12-13T00:00:00Z')`,
+      ).run(
+        JSON.stringify({
+          role: 'pm',
+          location: 'Remote',
+          company: 'Globex',
+          postingText: 'We seek a pm.',
+          sourceRef: 'https://www.linkedin.com/jobs/view/3',
+        }),
+      );
+      // A legacy alert case whose source link is not a LinkedIn URL (must not
+      // become a job_url — provenance stays with the imported message).
+      db.prepare(
+        `INSERT INTO "case" (id, goal_id, domain, schema_version, state, payload, created_at, updated_at)
+         VALUES ('case-3', NULL, 'jobs', 1, 'drafting', ?, '2026-12-13T00:00:00Z', '2026-12-13T00:00:00Z')`,
+      ).run(
+        JSON.stringify({
+          role: 'qa',
+          location: 'Remote',
+          company: 'Initech',
+          postingText: 'We seek a qa.',
+          sourceRef: 'alert-import-4',
+        }),
+      );
 
       // Legacy rows: prepared (with attempted_at), handed_off, confirmed, and
       // the unused 'preparing' status.
@@ -72,7 +100,7 @@ describe('jobs-application-assist migration', () => {
         'alert-import-1',
         null,
         'pm',
-        null,
+        'case-2',
         'confirmed',
         '2026-12-13T04:00:00Z',
         '2026-12-13T05:00:00Z',
@@ -94,6 +122,20 @@ describe('jobs-application-assist migration', () => {
         '2026-12-13T07:00:00Z',
         '2026-12-13T07:00:00Z',
       );
+      insert.run(
+        'js-5',
+        'linkedin_alert',
+        'alert-import-4',
+        null,
+        'qa',
+        'case-3',
+        'prepared',
+        '2026-12-13T08:00:00Z',
+        null,
+        null,
+        '2026-12-13T08:00:00Z',
+        '2026-12-13T08:00:00Z',
+      );
 
       const applied = runMigrations(db, [jobsApplicationAssistMigration]);
       expect(applied).toBe(1);
@@ -106,6 +148,8 @@ describe('jobs-application-assist migration', () => {
       expect(withCase?.status).toBe('prepared');
       expect(withCase?.preparedAt).toBe('2026-12-13T01:00:00Z');
       expect(withCase?.confirmedAt).toBeNull();
+      // A link source carries its URL in ref; job_url stays null.
+      expect(withCase?.jobUrl).toBeNull();
 
       // Without a case payload, the title is the company fallback.
       const withoutCase = sources.getById('js-2');
@@ -119,6 +163,13 @@ describe('jobs-application-assist migration', () => {
       expect(confirmed?.status).toBe('confirmed');
       expect(confirmed?.submittedAt).toBe('2026-12-13T06:00:00Z');
       expect(confirmed?.confirmedAt).toBe('2026-12-13T06:00:00Z');
+      // An alert row recovers its clickable job URL from the case payload only
+      // when it is a valid HTTPS LinkedIn URL.
+      expect(confirmed?.jobUrl).toBe('https://www.linkedin.com/jobs/view/3');
+
+      // A non-LinkedIn source reference never becomes a job_url: the imported
+      // message keeps its provenance separate from any pasted job URL.
+      expect(sources.getById('js-5')?.jobUrl).toBeNull();
 
       // The unused 'preparing' status is mapped to pending_review.
       expect(sources.getById('js-4')?.status).toBe('pending_review');
@@ -143,12 +194,48 @@ describe('jobs-application-assist migration', () => {
       db.close();
     }
   });
+
+  it('persists the owner-pasted job URL on the source row', () => {
+    const db = openDatabase(':memory:');
+    try {
+      runMigrations(db, allMigrations);
+      const sources = new JobSourceRepository(db);
+
+      const link = sources.create({
+        kind: 'linkedin_link',
+        ref: 'https://www.linkedin.com/jobs/view/10',
+        jobUrl: null,
+        title: null,
+        role: 'engineer',
+        company: 'X',
+        location: 'Y',
+        postingText: 'z',
+      });
+      expect(link.jobUrl).toBeNull();
+
+      const alert = sources.create({
+        kind: 'linkedin_alert',
+        ref: 'import-1',
+        jobUrl: 'https://www.linkedin.com/jobs/view/11',
+        title: null,
+        role: 'engineer',
+        company: 'X',
+        location: 'Y',
+        postingText: 'z',
+      });
+      expect(alert.ref).toBe('import-1');
+      expect(alert.jobUrl).toBe('https://www.linkedin.com/jobs/view/11');
+    } finally {
+      db.close();
+    }
+  });
 });
 
 function makeSource(repo: JobSourceRepository): string {
   return repo.create({
     kind: 'linkedin_link',
     ref: 'https://www.linkedin.com/jobs/view/9',
+    jobUrl: null,
     title: null,
     role: 'backend engineer',
     company: 'Acme Corp',
