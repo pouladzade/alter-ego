@@ -1,8 +1,9 @@
 # Gmail connector and LinkedIn-assisted job source
 
-Specification established 2026-12-12; implemented 2026-12-13. This document
-describes the V1 Gmail connector and the LinkedIn-assisted job source, the
-owner-selected V1 targets.
+Specification established 2026-12-12; implemented 2026-12-13; local web UI
+completion slice (secret-key panel, mailbox search & select, full reply
+pipeline) implemented 2026-12-14. This document describes the V1 Gmail
+connector and the LinkedIn-assisted job source, the owner-selected V1 targets.
 
 ## Scope
 
@@ -90,6 +91,11 @@ registered in a `Redactor` and scrubbed from any error or log output.
 
 ### Import (owner-selected only)
 
+`GET /api/integrations/gmail/search?q=…` lists mailbox search hits with
+`{id, threadId, subject, from, date}` metadata (the real client fetches bounded
+per-message metadata for the listed ids), so the owner recognizes messages by
+subject/sender in the local UI and never has to copy Gmail message/thread ids.
+
 `POST /api/integrations/gmail/import` imports a single message by its Gmail
 message + thread id — never the whole mailbox. The fetched message's thread id
 must match the supplied thread id, and the sender address and RFC Message-ID are
@@ -136,6 +142,29 @@ auto-retried on that basis. Definite API rejections are recorded
 `GET /api/health` reports `gmail` as available only when a connection is
 `connected`; otherwise it reports configured-but-not-connected truthfully.
 
+### Local web UI (Mail & Jobs section)
+
+The local web app covers the complete Gmail slice without copying message ids
+or calling raw APIs:
+
+- **Secret key panel.** Setup/unlock/lock over the owner-authenticated
+  `secret-key/*` endpoints (setup refuses to replace an existing key; a wrong
+  unlock passphrase is a typed 401 and never changes state; responses carry
+  only booleans). The passphrase input is a password field and the passphrase
+  is never echoed, logged, or placed in a URL.
+- **Connection panel.** Client-id configuration, authorization link with
+  explicit scopes, truthful connection status, and revoke.
+- **Mailbox search & import.** Query-driven search showing subject/sender/date
+  hits; selecting one imports exactly that message with provenance and a read
+  grant. No raw id input exists in the UI.
+- **Reply pipeline.** Compose a versioned `email_reply` draft → submit for
+  approval → review and approve/reject the exact payload (recipient, target,
+  version, payload hash, body) → explicitly authorize `act` + `disclose` for
+  that send → dispatch. Unknown outcomes stay pending and offer reconciliation
+  by `rfc822msgid` against Sent; the UI never auto-sends or auto-retries.
+  Dispatch rows show attempt status, the stable RFC Message-ID, the sent
+  message id, and any redacted error.
+
 ## LinkedIn-assisted job source
 
 `POST /api/integrations/jobs` registers a `linkedin_link` (a URL that must be an
@@ -162,8 +191,9 @@ and never conflated — a handoff is never presented as a confirmed submission.
 1. Owner supplies a Google Cloud desktop OAuth client id with the
    `gmail.readonly` and `gmail.send` scopes enabled, then completes the
    browser consent flow.
-2. Owner grants `act`/`disclose` (via `POST /api/integrations/gmail/actions/:id/authorize`)
-   and approves the exact draft before any send.
+2. Owner grants `act`/`disclose` (via the reply pipeline's explicit authorize
+   step or `POST /api/integrations/gmail/actions/:id/authorize`) and approves
+   the exact draft before any send.
 3. Replace `LocalFileKeyProvider` with an OS keyring for production at-rest
    encryption, after owner review of the unlocking UX.
 4. Clean-target install/launch demonstration with the connector present (no

@@ -3,6 +3,7 @@ import type { AuthStatus, HealthReport } from '@alter-ego/shared';
 import { fetchHealth } from './api/health';
 import { fetchAuthStatus } from './api/auth';
 import { AuthView, performSignOut } from './components/AuthView';
+import { refreshCsrf } from './api/auth';
 import { MemoryView } from './components/MemoryView';
 import { DocumentsView } from './components/DocumentsView';
 import { GrantsView } from './components/GrantsView';
@@ -115,6 +116,16 @@ export function App() {
     void refreshHealth();
     void refreshAuth();
   }, [refreshHealth, refreshAuth]);
+
+  // The in-memory CSRF token is lost on reload; re-fetch it once the session
+  // is confirmed so POSTs (drafts, approvals, dispatch, secret key) work.
+  useEffect(() => {
+    if (auth.kind === 'ready' && auth.status.authenticated) {
+      void refreshCsrf().catch(() => {
+        // A later POST surfaces the missing-token failure explicitly.
+      });
+    }
+  }, [auth]);
 
   if (auth.kind === 'loading') {
     return (

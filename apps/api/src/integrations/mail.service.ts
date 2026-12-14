@@ -10,6 +10,7 @@ import type {
   MailDispatch,
   MailImport,
   MailImportSource,
+  MailSearchHit,
 } from '@alter-ego/shared';
 import { GMAIL_REQUIRED_SCOPES } from '@alter-ego/shared';
 import {
@@ -300,11 +301,8 @@ export class MailService {
     return this.imports.list();
   }
 
-  /** Lists candidate message ids (owner selects what to import). */
-  async searchMessages(
-    ctx: AuthorizationContext,
-    query: string,
-  ): Promise<Array<{ id: string; threadId: string }>> {
+  /** Lists candidate messages (owner selects what to import from search hits). */
+  async searchMessages(ctx: AuthorizationContext, query: string): Promise<MailSearchHit[]> {
     requireOwner(ctx);
     this.requireConnected();
     return this.apiClient().listMessages(query);

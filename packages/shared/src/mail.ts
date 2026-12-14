@@ -98,6 +98,23 @@ export const importMailInputSchema = z.object({
 export type ImportMailInput = z.infer<typeof importMailInputSchema>;
 
 /* -------------------------------------------------------------------------- */
+/* Mailbox search (owner selects a message to import without copying raw ids) */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * One search result shown by the UI so the owner can recognize and select a
+ * message by subject/sender instead of copying Gmail message/thread ids.
+ */
+export const mailSearchHitSchema = z.object({
+  id: z.string(),
+  threadId: z.string(),
+  subject: z.string(),
+  from: z.string(),
+  date: z.string().nullable(),
+});
+export type MailSearchHit = z.infer<typeof mailSearchHitSchema>;
+
+/* -------------------------------------------------------------------------- */
 /* Mail dispatch (Gmail send has no idempotency key; stable Message-ID +      */
 /* attempt-before-call + reconciliation by rfc822msgid)                        */
 /* -------------------------------------------------------------------------- */

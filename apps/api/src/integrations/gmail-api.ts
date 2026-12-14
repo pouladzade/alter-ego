@@ -1,3 +1,4 @@
+import type { MailSearchHit } from '@alter-ego/shared';
 import type { HttpRequest, HttpTransport } from './transport';
 
 /** A parsed Gmail message reduced to the fields the connector needs. */
@@ -18,11 +19,12 @@ export interface GmailMessage {
  * touched.
  */
 export interface GmailApiClient {
-  /** Lists message ids matching a search query (e.g. LinkedIn job alerts). */
-  listMessages(
-    query: string,
-    maxResults?: number,
-  ): Promise<Array<{ id: string; threadId: string }>>;
+  /**
+   * Lists search hits with subject/sender/date metadata so the owner can
+   * recognize and select a message without copying raw message ids. The real
+   * client fetches metadata per listed id (bounded by `maxResults`).
+   */
+  listMessages(query: string, maxResults?: number): Promise<MailSearchHit[]>;
   /** Fetches and parses a single message. */
   getMessage(id: string): Promise<GmailMessage>;
   /** The authenticated user's email address. */
@@ -53,17 +55,42 @@ export class HttpGmailApiClient implements GmailApiClient {
     private readonly tokenProvider: () => Promise<string>,
   ) {}
 
-  async listMessages(
-    query: string,
-    maxResults = 20,
-  ): Promise<Array<{ id: string; threadId: string }>> {
+  async listMessages(query: string, maxResults = 20): Promise<MailSearchHit[]> {
     const url = `${GMAIL_BASE}/messages?q=${encodeURIComponent(query)}&maxResults=${maxResults}`;
     const data = await this.getJsonRead<{
       messages?: Array<{ id?: string; threadId?: string }>;
     }>(url);
-    return (data.messages ?? []).flatMap((m) =>
-      m.id && m.threadId ? [{ id: m.id, threadId: m.threadId }] : [],
-    );
+    // The list endpoint returns ids only; fetch bounded per-message metadata so
+    // the owner can recognize messages by subject/sender before selecting one
+    // to import (never the whole mailbox).
+    const hits: MailSearchHit[] = [];
+    for (const listed of data.messages ?? []) {
+      if (!listed.id || !listed.threadId) {
+        continue;
+      }
+      const hit = await this.getMessageMetadata(listed.id, listed.threadId);
+      hits.push(hit);
+    }
+    return hits;
+  }
+
+  /** Fetches Subject/From/Date metadata for one listed message id. */
+  private async getMessageMetadata(id: string, threadId: string): Promise<MailSearchHit> {
+    const headers = ['Subject', 'From', 'Date']
+      .map((name) => `metadataHeaders=${encodeURIComponent(name)}`)
+      .join('&');
+    const url = `${GMAIL_BASE}/messages/${encodeURIComponent(id)}?format=metadata&${headers}`;
+    const data = await this.getJsonRead<{ payload?: GmailPart }>(url);
+    const rawHeaders = data.payload?.headers ?? [];
+    const header = (name: string): string | null =>
+      rawHeaders.find((h) => h.name?.toLowerCase() === name.toLowerCase())?.value ?? null;
+    return {
+      id,
+      threadId,
+      subject: header('Subject') ?? '(no subject)',
+      from: header('From') ?? '',
+      date: header('Date'),
+    };
   }
 
   async getMessage(id: string): Promise<GmailMessage> {

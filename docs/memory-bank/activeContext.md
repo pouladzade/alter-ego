@@ -83,6 +83,33 @@ validated job-alert provenance. This is synthetic-only; the connector remains
 configured-but-disconnected until the owner supplies a client id and completes
 OAuth.
 
+The **Gmail UI completion slice** is implemented on
+`feat/v1-gmail-linkedin-ready` (synthetic tests only, no live account):
+
+- Mailbox search (`GET /api/integrations/gmail/search`) now returns
+  `{id, threadId, subject, from, date}` hits — the real client fetches bounded
+  per-message metadata — so the owner selects a recognizable message instead of
+  copying raw Gmail message/thread ids. The raw-id import form was removed from
+  the UI.
+- The Mail & Jobs view covers the whole local slice: secret-key
+  setup/unlock/lock panel (password fields, booleans only in responses; setup
+  refuses replacement, wrong unlock passphrase is a typed 401 and leaves state
+  unchanged), connection panel, mailbox search & owner-selected import, and a
+  reply pipeline (draft → submit → exact-payload approve/reject inline →
+  explicit act+disclose authorize → dispatch → reconcile of unknown outcomes).
+  Nothing auto-sends; a dispatch without a connected account is blocked
+  truthfully and leaves the action unchanged.
+- Fixed a pre-existing UI gap: after a page reload the in-memory CSRF token was
+  lost and every POST failed with 403 "missing CSRF token"; the app now
+  re-fetches the session-bound token from `/api/auth/csrf` once the session is
+  confirmed.
+- Verified: `pnpm check` green; a live browser session exercised secret-key
+  setup/lock/wrong-passphrase/unlock, connection configuration with PKCE
+  authorization URL, the reply pipeline through approve/authorize with scoped
+  act+disclose grants, and the truthful no-connection dispatch block (zero
+  dispatch rows, action left in `Approved`). Success/reconcile paths are
+  covered by the synthetic e2e suite with the fake Gmail client.
+
 V1 is **not complete**. There is no live provider login/smoke, browser, or mail
 dispatch yet, and the Gmail connector is synthetic-only. See
 [`progress.md`](progress.md) for stage and validation-gate status.

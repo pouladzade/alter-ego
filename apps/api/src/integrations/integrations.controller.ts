@@ -6,6 +6,7 @@ import type {
   MailConnectionStatusView,
   MailDispatch,
   MailImport,
+  MailSearchHit,
   SecretKeyStatus,
 } from '@alter-ego/shared';
 import {
@@ -51,13 +52,33 @@ export class IntegrationsController {
 
   @Post('secret-key/setup')
   secretKeySetup(@Body() body: unknown): SecretKeyStatus {
-    this.keyProvider.setup(parse(secretKeyPassphraseInputSchema, body).passphrase);
+    const passphrase = parse(secretKeyPassphraseInputSchema, body).passphrase;
+    if (this.keyProvider.isConfigured()) {
+      throw new AppException(
+        'CONFLICT',
+        'secret key already configured; unlock instead of replacing it',
+        409,
+      );
+    }
+    this.keyProvider.setup(passphrase);
     return { configured: true, unlocked: true };
   }
 
   @Post('secret-key/unlock')
   secretKeyUnlock(@Body() body: unknown): SecretKeyStatus {
-    this.keyProvider.unlock(parse(secretKeyPassphraseInputSchema, body).passphrase);
+    const passphrase = parse(secretKeyPassphraseInputSchema, body).passphrase;
+    if (!this.keyProvider.isConfigured()) {
+      throw new AppException('CONFLICT', 'no secret key configured; set it up first', 409);
+    }
+    try {
+      this.keyProvider.unlock(passphrase);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'unlock failed';
+      if (message === 'incorrect passphrase') {
+        throw new AppException('AUTH_FAILURE', 'incorrect passphrase', 401);
+      }
+      throw new AppException('CONFLICT', message, 409);
+    }
     return { configured: true, unlocked: true };
   }
 
@@ -105,10 +126,7 @@ export class IntegrationsController {
   }
 
   @Get('gmail/search')
-  search(
-    @Req() req: AuthenticatedRequest,
-    @Query('q') query?: string,
-  ): Promise<Array<{ id: string; threadId: string }>> {
+  search(@Req() req: AuthenticatedRequest, @Query('q') query?: string): Promise<MailSearchHit[]> {
     return this.mail.searchMessages(ownerContextFor(req, 'owner-ui gmail search'), query ?? '');
   }
 

@@ -22,6 +22,7 @@ import { MailService, MAIL_TOKEN_CLIENT, MAIL_API_CLIENT } from '../src/integrat
 import { JobSourceService } from '../src/integrations/jobs.service';
 import type { GmailApiClient, GmailMessage } from '../src/integrations/gmail-api';
 import { MailSendUnknownError } from '../src/integrations/gmail-api';
+import type { MailSearchHit } from '@alter-ego/shared';
 import type { OAuthTokens, TokenClient } from '../src/integrations/gmail-oauth';
 import { KEY_PROVIDER, type KeyProvider } from '../src/integrations/key-provider';
 import { DATABASE } from '../src/storage/storage.module';
@@ -77,8 +78,16 @@ class FakeGmailApiClient implements GmailApiClient {
   lastSend: { mime: string; threadId: string | null } | null = null;
   profileEmail = 'owner@example.test';
 
-  listMessages(): Promise<Array<{ id: string; threadId: string }>> {
-    return Promise.resolve([{ id: 'msg-1', threadId: 'thread-1' }]);
+  listMessages(): Promise<MailSearchHit[]> {
+    return Promise.resolve([
+      {
+        id: 'msg-1',
+        threadId: 'thread-1',
+        subject: 'Interview',
+        from: 'recruiter@example.test',
+        date: '2026-12-13T00:00:00Z',
+      },
+    ]);
   }
 
   getMessage(id: string): Promise<GmailMessage> {
@@ -205,6 +214,55 @@ async function prepareApprovedReply(): Promise<{ actionId: string; draftId: stri
   return { actionId, draftId: draft.id };
 }
 
+describe('Gmail mailbox search and owner-selected import', () => {
+  it('returns recognizable search hits so no raw ids need to be copied', async () => {
+    await connect();
+    const hits = await mail.searchMessages(OWNER_CTX, 'from:recruiter@example.test');
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.subject).toBe('Interview');
+    expect(hits[0]?.from).toBe('recruiter@example.test');
+    expect(hits[0]?.date).toBe('2026-12-13T00:00:00Z');
+    expect(hits[0]?.id).toBe('msg-1');
+    expect(hits[0]?.threadId).toBe('thread-1');
+  });
+
+  it('completes the full flow from a search-selected message: import → draft → approval → authorize → dispatch', async () => {
+    await connect();
+    const hits = await mail.searchMessages(OWNER_CTX, '');
+    const hit = hits[0];
+    if (!hit) {
+      throw new Error('search hit missing');
+    }
+
+    // Import the message the owner selected from search results.
+    await mail.importMessage(OWNER_CTX, {
+      gmailMessageId: hit.id,
+      gmailThreadId: hit.threadId,
+      source: 'message',
+    });
+    const imported = mail.listImports(OWNER_CTX).at(-1);
+    if (!imported) {
+      throw new Error('import missing');
+    }
+    expect(imported.subject).toBe('Interview');
+    expect(imported.provenance).toBe(`gmail:${hit.id}:${hit.threadId}`);
+
+    // Draft → submit → exact-payload approval → authorize → dispatch.
+    const draft = mail.draftReply(OWNER_CTX, imported.id, 'Hello from the search-selected flow.');
+    const submitted = domains.submitDraftForApproval(OWNER_CTX, draft.id);
+    if (!submitted.approvalId || !submitted.actionId) {
+      throw new Error('submission missing approval/action');
+    }
+    domains.decideApproval(OWNER_CTX, submitted.approvalId, 'approved', null);
+    mail.authorizeSend(OWNER_CTX, submitted.actionId);
+
+    const result = await mail.dispatch(OWNER_CTX, submitted.actionId);
+    expect(result.outcome).toBe('confirmed_success');
+    expect(actions.getById(submitted.actionId)?.state).toBe('ConfirmedSuccess');
+    expect(apiClient.lastSend?.threadId).toBe('thread-1');
+  });
+});
+
 describe('Gmail OAuth scope denial', () => {
   it('rejects a connection when the consent omits the send scope', async () => {
     tokenClient.exchangeScope = READ_ONLY_SCOPE;
@@ -248,9 +306,15 @@ describe('Gmail dispatch authority', () => {
   it('blocks dispatch when the act grant is revoked', async () => {
     const { actionId } = await prepareApprovedReply();
     mail.authorizeSend(OWNER_CTX, actionId);
+    const action = actions.getById(actionId);
+    if (!action?.runId) {
+      throw new Error('action run missing');
+    }
+    // Revoke the act grant for this action's own run (other tests may have
+    // created grants for other runs).
     const actGrant = grants
       .list()
-      .find((g) => g.perm === 'act' && g.granteeId !== 'owner' && g.revokedAt === null);
+      .find((g) => g.perm === 'act' && g.granteeId === action.runId && g.revokedAt === null);
     if (!actGrant) {
       throw new Error('act grant missing');
     }

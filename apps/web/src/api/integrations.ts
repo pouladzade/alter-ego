@@ -1,9 +1,12 @@
 import type {
+  Draft,
   JobSource,
   MailConnection,
   MailConnectionStatusView,
   MailDispatch,
   MailImport,
+  MailSearchHit,
+  SecretKeyStatus,
 } from '@alter-ego/shared';
 import { getJson, postJson } from './client';
 
@@ -19,8 +22,32 @@ export function revokeMail(): Promise<MailConnection> {
   return postJson<MailConnection>('/api/integrations/gmail/revoke', {});
 }
 
+/* ------------------------- At-rest secret key ---------------------------- */
+
+export function fetchSecretKeyStatus(): Promise<SecretKeyStatus> {
+  return getJson<SecretKeyStatus>('/api/integrations/secret-key/status');
+}
+
+export function setupSecretKey(passphrase: string): Promise<SecretKeyStatus> {
+  return postJson<SecretKeyStatus>('/api/integrations/secret-key/setup', { passphrase });
+}
+
+export function unlockSecretKey(passphrase: string): Promise<SecretKeyStatus> {
+  return postJson<SecretKeyStatus>('/api/integrations/secret-key/unlock', { passphrase });
+}
+
+export function lockSecretKey(): Promise<SecretKeyStatus> {
+  return postJson<SecretKeyStatus>('/api/integrations/secret-key/lock', {});
+}
+
+/* --------------------------- Imports and search -------------------------- */
+
 export function listImports(): Promise<MailImport[]> {
   return getJson<MailImport[]>('/api/integrations/gmail/imports');
+}
+
+export function searchMail(query: string): Promise<MailSearchHit[]> {
+  return getJson<MailSearchHit[]>(`/api/integrations/gmail/search?q=${encodeURIComponent(query)}`);
 }
 
 export function importMessage(input: {
@@ -30,8 +57,15 @@ export function importMessage(input: {
   return postJson<MailImport>('/api/integrations/gmail/import', input);
 }
 
-export function draftReply(importId: string, body: string): Promise<unknown> {
-  return postJson<unknown>('/api/integrations/gmail/draft', { importId, body });
+/* --------------------------- Drafts and dispatch ------------------------- */
+
+export function draftReply(importId: string, body: string): Promise<Draft> {
+  return postJson<Draft>('/api/integrations/gmail/draft', { importId, body });
+}
+
+export interface MailSendResult {
+  outcome: 'confirmed_success' | 'confirmed_failure' | 'outcome_unknown';
+  dispatch: MailDispatch | null;
 }
 
 export function listDispatches(): Promise<MailDispatch[]> {
@@ -42,12 +76,19 @@ export function authorizeSend(actionId: string): Promise<{ ok: boolean }> {
   return postJson<{ ok: boolean }>(`/api/integrations/gmail/actions/${actionId}/authorize`, {});
 }
 
-export function dispatchMail(actionId: string): Promise<unknown> {
-  return postJson<unknown>(`/api/integrations/gmail/actions/${actionId}/dispatch`, { actionId });
+export function dispatchMail(actionId: string): Promise<MailSendResult> {
+  return postJson<MailSendResult>(`/api/integrations/gmail/actions/${actionId}/dispatch`, {
+    actionId,
+  });
 }
 
-export function reconcileMail(actionId: string): Promise<unknown> {
-  return postJson<unknown>(`/api/integrations/gmail/actions/${actionId}/reconcile`, {});
+export function reconcileMail(
+  actionId: string,
+): Promise<{ outcome: 'confirmed_success' | 'still_unknown'; evidence: string }> {
+  return postJson<{ outcome: 'confirmed_success' | 'still_unknown'; evidence: string }>(
+    `/api/integrations/gmail/actions/${actionId}/reconcile`,
+    {},
+  );
 }
 
 export function listJobSources(): Promise<JobSource[]> {

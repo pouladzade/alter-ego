@@ -13,6 +13,7 @@ import { setupOwner, signInOwner } from './auth.helpers';
 import { MAIL_TOKEN_CLIENT, MAIL_API_CLIENT } from '../src/integrations/mail.service';
 import type { GmailApiClient, GmailMessage } from '../src/integrations/gmail-api';
 import type { OAuthTokens, TokenClient } from '../src/integrations/gmail-oauth';
+import type { MailSearchHit } from '@alter-ego/shared';
 import { KEY_PROVIDER, type KeyProvider } from '../src/integrations/key-provider';
 
 const FULL_SCOPE =
@@ -39,7 +40,7 @@ class FakeTokenClient implements TokenClient {
 }
 
 class FakeGmailApiClient implements GmailApiClient {
-  listMessages(): Promise<Array<{ id: string; threadId: string }>> {
+  listMessages(): Promise<MailSearchHit[]> {
     return Promise.resolve([]);
   }
 
