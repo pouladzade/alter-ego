@@ -1,20 +1,17 @@
 # Active context — alter-ego
 
-Updated **2026-12-13**. This file records current engineering state; the
+Updated **2026-12-14**. This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Repository and review state
 
-- The private repository is `pouladzade/alter-ego`. `main` contains the clean
-  specification baseline. Draft PRs #1–#4 contain foundations, memory core,
-  authority, and durable conversations/domain workflows respectively. Their
-  self-hosted CI checks are green.
-- `feat/v1-operations` contains the Linux-first installer, one-command launch,
-  database and vault backup/restore, retention, diagnostics, and reviewer
-  hardening. Local `pnpm check` passes **102 tests**. The installer was
-  exercised end-to-end on a clean linux-x64 checkout (see
-  [16-operations.md](../16-operations.md)); the branch is awaiting publication
-  as a draft PR.
+- The private repository is `pouladzade/alter-ego`. PRs #1–#6 merged
+  foundations, memory core, authority, conversations/domains, operations, and
+  provider execution. PR #7 (`feat/v1-gmail`) contains the Gmail connector and
+  LinkedIn-assisted job source; inspect GitHub for its current merge state.
+- Operations (PR #5) verified a clean linux-x64 install/launch/health/stop plus
+  backup/restore end-to-end. Provider execution (PR #6) is merged but its
+  dedicated-home login and live smoke remain unexercised (synthetic only).
 - Cline does implementation work; Codex supervises architecture, security,
   tests, and PR review. Synthetic tests only. No live personal-account actions.
 
@@ -25,8 +22,9 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 - SQLite identity, claims with provenance and temporal validity, relationships,
   a private document vault, PDF/text extraction, and FTS5 search.
 - Durable local chat, goals, job/email cases, versioned drafts, checkpoints,
-  questions, approvals, and activity views. Chat reports provider unavailability
-  truthfully; cases and drafts are local fixture workflows.
+  questions, approvals, and activity views. Chat and job/email drafts support
+  bounded provider runs (Codex app-server) once case-scoped grants are given;
+  without a grant the run is blocked and reported truthfully.
 - Backup/verify/restore and retention in the operations branch. Backup uses a
   staged publish, verifies manifests, keeps active backup pins, and supports an
   optional passphrase. It releases its own pin inside the published SQLite
@@ -37,11 +35,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   lock (held by the API for its whole process lifetime) so it cannot overwrite
   an alive-but-idle installation.
 
-## Immediate work
+## Current gates
 
-1. Provider execution (Stage 4A) is implemented on `feat/v1-provider` and was
-   hardened after supervisor review: the Codex app-server adapter now uses a
-   fresh random permission-profile id and an isolated per-run `CODEX_HOME`
+1. Provider execution (Stage 4A, merged via PR #6) is implemented and hardened
+   after supervisor review: the Codex app-server adapter now uses a
+   fresh random permission-profile id and a persistent isolated `CODEX_HOME`
    (no inherited config/MCP/auth) and requires a stable case-scoped
    `read` + `process` grant before any case data or memory enters the provider
    context (blocked run + zero case data otherwise, with an owner API/UI grant
@@ -60,14 +58,31 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
    fabricates completion on exit/timeout, and records usage only when the model
    and both token counts were observed. Automatic memory extraction is not
    implemented and is reported truthfully. Browser/email dispatch remain
-   disabled.
-2. Publish the operations branch after supervisor review and green CI. The
-   installer has now been exercised on a clean linux-x64 target; remaining
-   targets are unmeasured.
+   disabled; dedicated-home login and live smoke remain unexercised.
+2. The Gmail connector is synthetically verified with the provider and
+   operations baseline. Owner OAuth activation and live send validation remain
+   unperformed; development uses synthetic fixtures only.
 3. Implement and verify external browser/email action adapters and
    reconciliation on synthetic fixtures before enabling dispatch. Add a local
    embedder only after the model size, quality, and packaging gate is measured.
 
-V1 is **not complete**. There is no live provider, browser, or mail dispatch
-yet, and no clean-target installation evidence. See
+The Gmail connector + LinkedIn-assisted job source are implemented on
+`feat/v1-gmail` (see [18-gmail-linkedin.md](../18-gmail-linkedin.md)). A
+follow-up supervisor review produced further hardening, now applied and under
+test: OAuth PKCE (S256) with a short-lived one-time state and optional desktop
+client secret, completed through an actual loopback callback at
+`http://127.0.0.1:3000/oauth2callback` (public page clears the ephemeral code
+from history, then makes a same-origin authenticated CSRF-protected POST); a
+passphrase-derived at-rest key whose salt + verifier live in the SQLite
+`app_meta` table (portable with backup/restore) with a zeroize-on-`lock()`
+lifecycle; single-mailbox From/To enforcement and bracket-balanced Message-ID
+validation plus RFC 2047 long-subject folding; `in:sent` + SENT-label
+`rfc822msgid` reconciliation that keeps absence-of-Sent pending and never lets
+an incoming-only match confirm a send; and HTTPS-only LinkedIn links with
+validated job-alert provenance. This is synthetic-only; the connector remains
+configured-but-disconnected until the owner supplies a client id and completes
+OAuth.
+
+V1 is **not complete**. There is no live provider login/smoke, browser, or mail
+dispatch yet, and the Gmail connector is synthetic-only. See
 [`progress.md`](progress.md) for stage and validation-gate status.

@@ -20,6 +20,8 @@ export const healthReportSchema = z.object({
     browser: capabilityStatusSchema,
     backup: capabilityStatusSchema,
     retention: capabilityStatusSchema,
+    gmail: capabilityStatusSchema.optional(),
+    linkedin: capabilityStatusSchema.optional(),
   }),
   setup: z.object({
     databaseInitialized: z.boolean(),

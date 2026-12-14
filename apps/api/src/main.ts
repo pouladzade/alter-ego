@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'node:fs';
@@ -59,7 +60,12 @@ async function bootstrap(): Promise<void> {
   // Route SIGTERM/SIGINT to Nest's graceful shutdown so the lock is released
   // on a clean stop (launch.sh sends these signals to stop the supervised app).
   app.enableShutdownHooks();
-  app.setGlobalPrefix('api');
+  // The OAuth loopback callback must live at the root (not under `/api`)
+  // because the redirect URI `http://127.0.0.1:3000/oauth2callback` is pinned
+  // in the Google Cloud OAuth client configuration.
+  app.setGlobalPrefix('api', {
+    exclude: [{ path: 'oauth2callback', method: RequestMethod.GET }],
+  });
   app.disable('x-powered-by');
 
   // Serve the built React static assets from the same process. The API global

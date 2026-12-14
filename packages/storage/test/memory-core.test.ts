@@ -61,11 +61,26 @@ function makePdf(text: string): Buffer {
 }
 
 describe('memory-core schema', () => {
-  it('applies all migrations (including authority)', () => {
+  it('applies all migrations 001–008 in order on a fresh fixture database', () => {
     const applied = db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as {
       n: number;
     };
-    expect(applied.n).toBe(6);
+    expect(applied.n).toBe(8);
+
+    const rows = db
+      .prepare('SELECT version, name FROM schema_migrations ORDER BY version')
+      .all() as Array<{ version: number; name: string }>;
+    expect(rows.map((r) => r.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(rows.map((r) => r.name)).toEqual([
+      'initial',
+      'memory-core',
+      'authority',
+      'conversations-domains',
+      'operations',
+      'provider',
+      'mail-connector',
+      'mail-connector-hardening',
+    ]);
   });
 
   it('creates exactly one owner identity', () => {

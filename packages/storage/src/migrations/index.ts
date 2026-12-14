@@ -4,6 +4,8 @@ import { authorityMigration } from './003-authority';
 import { conversationsMigration } from './004-conversations-domains';
 import { operationsMigration } from './005-operations';
 import { providerMigration } from './006-provider';
+import { mailConnectorMigration } from './007-mail-connector';
+import { mailConnectorHardeningMigration } from './008-mail-connector-hardening';
 import type { Migration } from '../migrate';
 
 /** All migrations in the order they must apply. */
@@ -14,4 +16,6 @@ export const allMigrations: Migration[] = [
   conversationsMigration,
   operationsMigration,
   providerMigration,
+  mailConnectorMigration,
+  mailConnectorHardeningMigration,
 ];
