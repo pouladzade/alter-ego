@@ -30,6 +30,37 @@ poll cadence, ping cadence, stop leaves zero timers). The web API client gains
 `fetchAgentEvents(afterId?)` and `sendAgentChat(message)`; no board UI yet.
 Evidence: `pnpm check` green — api 213 passed, storage 71, web 12, 1 skipped.
 
+The board's **Live panel** is implemented: `AgentLive` renders the agent event
+timeline next to the "Working now" bay, fed by `useAgentEvents`
+(`apps/web/src/components/useAgentEvents.ts`): an `AgentEventFeed` opens
+`EventSource('/api/agent/events/stream')` first and, on a stream/connection
+error (or a server `event: error` frame), closes the stream and falls back to
+polling `fetchAgentEvents(lastId)` every 2 s; frames are zod-validated, ids
+deduplicated/ordered, the window is capped at 500 rows (oldest dropped), and
+stop() closes the stream and clears pending timers. Timeline rows by type:
+owner right/orange, assistant left/navy, tool as a collapsed mono line
+(expandable input JSON), tool_result indented/muted with expandable details,
+status as centered small-caps dividers, errors as never-collapsed red blocks;
+a red badge counts errors in the visible window; All/Errors-only filter
+chips; stick-to-bottom auto-scroll with a "Jump to latest" button when the
+owner scrolls up; the log is `role="log" aria-live="polite"`. The chat box
+(multi-line textarea, Enter sends, Shift+Enter new line, Send disabled while
+empty/sending, `sendAgentChat`, failure keeps the typed text and shows the
+error under the box) and the empty state use plain wording. Feed logic and
+helpers (`trimEvents`, `isNearBottom`, `errorCount`) are unit tested with
+faked stream/fetch/schedule deps (streaming order, malformed frames, fallback
+polling cadence and last-id handoff, cap). A pre-existing narrow-screen
+overflow was fixed in `styles.css` (the nowrap nav forced the layout grid
+wide; the sidebar/main grid items now get `min-width: 0` at ≤640 px), and
+`vite.config.ts` pre-bundles the workspace shared package
+(`optimizeDeps.include`) so the dev server resolves its CommonJS named
+exports. Evidence: `pnpm check` green (api 214 passed, storage 71, web 25,
+shared 2, 1 skipped); the panel was exercised in a browser at 1280 px and
+360 px against a throwaway database: chat round-trip, Shift+Enter, failed
+send keeps text, tool/tool_result expansion, error badge, filters, jump to
+latest, SSE delivery of synthetic events, and the live fallback (API killed →
+polling note shown → API restarted → new event arrived via polling).
+
 ## Repository and review state
 
 - The private repository is `pouladzade/alter-ego`. PRs #1–#6 merged

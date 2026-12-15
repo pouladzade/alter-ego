@@ -433,6 +433,13 @@ button {
   .sidebar {
     border-right: none;
     border-bottom: 1px solid var(--border);
+    /* The nowrap nav list scrolls inside the sidebar; without this the grid
+       track is forced as wide as the whole list and the board overflows. */
+    min-width: 0;
+  }
+
+  .main {
+    min-width: 0;
   }
 
   .sidebar ul {

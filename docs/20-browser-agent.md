@@ -15,7 +15,8 @@ The application is the **control plane**; a browser agent does the clicking.
 - The agent claims one task at a time, performs it in the browser, and reports
   success or failure. Every transition is written to the audit log.
 - The owner works in the **Agent board** (default view): master pause switch,
-  today's capacity, the queue, finished tasks, an add-task form, and limits.
+  today's capacity, the queue, finished tasks, an add-task form, limits, and a
+  **Live** panel with the agent's activity timeline and an owner chat box.
 
 ## Limits (enforced in `AgentService`, not by agent goodwill)
 
@@ -31,6 +32,24 @@ rate limited here.
 
 Only one task runs at a time. A blocked submission does not hold up reads
 queued behind it.
+
+## Live timeline and chat
+
+The board's Live panel shows every agent step as a timeline: owner messages
+right-aligned, agent text left-aligned, tool calls as compact mono lines with
+expandable input, tool results indented with expandable details, lifecycle
+changes as centered dividers, and errors as red blocks that are never
+collapsed. The panel header counts the errors in view, and the timeline can be
+filtered to errors only. New rows are followed automatically unless the owner
+has scrolled up, in which case a "Jump to latest" button appears.
+
+Events arrive over the SSE stream; if the stream cannot be opened, the panel
+falls back to polling the event endpoint every two seconds. At most 500 rows
+are kept, dropping the oldest.
+
+The chat box at the bottom sends an owner message to the agent; Enter sends
+and Shift+Enter inserts a new line. A failed send shows the error under the
+box and keeps the typed text.
 
 ## Screening questions
 
@@ -51,6 +70,11 @@ owner API (`/api/agent/tasks`, `/api/agent/settings`), the event endpoints
 `GET /api/agent/events/stream` — a Server-Sent Events stream that flushes
 events after `Last-Event-ID`, polls every 500 ms, pings every 15 s, and clears
 its timers on disconnect), and the Agent board (checked in a browser against a
-throwaway database). **Not built yet:** the agent-side endpoints (claim,
-complete, fail) and their authentication, the agent runbook, the board's live
-event timeline UI, and removal of the older OAuth/API code.
+throwaway database), including its Live panel: an activity timeline fed by the
+SSE stream with a two-second polling fallback (capped at 500 rows, oldest
+dropped), never-collapsed error rows plus a red error count in the panel
+header, All/Errors-only filters, stick-to-bottom scrolling with a
+"Jump to latest" button, and an owner chat box (Enter sends, Shift+Enter adds
+a line; failed sends keep the typed text). **Not built yet:** the agent-side
+endpoints (claim, complete, fail) and their authentication, the agent
+runbook, and removal of the older OAuth/API code.

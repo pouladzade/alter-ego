@@ -14,6 +14,7 @@ import {
   fetchAgentTasks,
   updateAgentSettings,
 } from '../api/agent';
+import { AgentLive } from './AgentLive';
 import './agent.css';
 
 const POLL_MS = 3000;
@@ -174,6 +175,7 @@ export function AgentView() {
       <div className="ag-grid">
         <div className="ag-col">
           <Bay running={view.running} now={now} paused={settings.paused} />
+          <AgentLive />
           <Rack
             title="Queue"
             empty="Nothing waiting. Add a job link or an email on the right."
