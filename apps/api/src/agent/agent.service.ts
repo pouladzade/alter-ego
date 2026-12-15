@@ -189,6 +189,38 @@ export class AgentService {
     return event;
   }
 
+  /** Internal: events after an id, for the runner (no owner check). */
+  eventsAfter(afterId: number, limit = 200): AgentEvent[] {
+    return this.events.list({ afterId, limit });
+  }
+
+  /** Internal: highest event id so far. */
+  latestEventId(): number {
+    return this.events.latestId();
+  }
+
+  /**
+   * Fails every task left `running` by a previous process, so a crash or
+   * restart can never block the queue forever. Returns how many were fixed.
+   */
+  recoverInterrupted(): number {
+    let fixed = 0;
+    for (const task of this.tasks.list()) {
+      if (task.status === 'running') {
+        this.fail(task.id, 'interrupted: the app restarted while this task was running', false);
+        this.recordEvent(
+          'error',
+          `Task ${task.id} was interrupted by a restart and marked failed.`,
+          {
+            taskId: task.id,
+          },
+        );
+        fixed += 1;
+      }
+    }
+    return fixed;
+  }
+
   /* -------------------------------- limits -------------------------------- */
 
   /** Returns a block when a submission may not start now; null when allowed. */

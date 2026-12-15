@@ -9,6 +9,8 @@ import {
 import type { AuthenticatedRequest } from '../authorization/authorization-context';
 import { ownerContextFor } from '../authorization/authorization-context';
 import { validation } from '../errors';
+import { AgentRunner } from './agent.runner';
+import type { RunnerStatus } from './agent.runner';
 import { AgentService } from './agent.service';
 import { EventStream } from './event-stream';
 
@@ -69,7 +71,10 @@ function parseStreamStartId(header: string | string[] | undefined, query: unknow
 /** Owner-facing control plane for the browser agent (session + CSRF protected). */
 @Controller('agent')
 export class AgentController {
-  constructor(private readonly agent: AgentService) {}
+  constructor(
+    private readonly agent: AgentService,
+    private readonly runner: AgentRunner,
+  ) {}
 
   @Get('tasks')
   list(@Req() req: AuthenticatedRequest): AgentTask[] {
@@ -167,5 +172,20 @@ export class AgentController {
   chat(@Req() req: AuthenticatedRequest, @Body() body: unknown): AgentEvent {
     const input = parse(agentChatInputSchema, body);
     return this.agent.chat(ownerContextFor(req, 'agent.chat'), input.message);
+  }
+
+  @Get('runner')
+  runnerStatus(@Req() req: AuthenticatedRequest): RunnerStatus {
+    return this.runner.status(ownerContextFor(req, 'agent.runner'));
+  }
+
+  @Post('runner/start')
+  runnerStart(@Req() req: AuthenticatedRequest): RunnerStatus {
+    return this.runner.start(ownerContextFor(req, 'agent.runner.start'));
+  }
+
+  @Post('runner/stop')
+  runnerStop(@Req() req: AuthenticatedRequest): Promise<RunnerStatus> {
+    return this.runner.stop(ownerContextFor(req, 'agent.runner.stop'));
   }
 }
