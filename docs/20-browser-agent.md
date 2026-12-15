@@ -46,7 +46,11 @@ LinkedIn's Applied list), never from text matching.
 ## Status
 
 Built and tested: schema, repository, `AgentService` limits (13 unit tests),
-owner API (`/api/agent/tasks`, `/api/agent/settings`), and the Agent board
-(checked in a browser against a throwaway database). **Not built yet:** the
-agent-side endpoints (claim, complete, fail) and their authentication, the agent
-runbook, and removal of the older OAuth/API code.
+owner API (`/api/agent/tasks`, `/api/agent/settings`), the event endpoints
+(`GET /api/agent/events?afterId=&taskId=&limit=`, `POST /api/agent/chat`, and
+`GET /api/agent/events/stream` — a Server-Sent Events stream that flushes
+events after `Last-Event-ID`, polls every 500 ms, pings every 15 s, and clears
+its timers on disconnect), and the Agent board (checked in a browser against a
+throwaway database). **Not built yet:** the agent-side endpoints (claim,
+complete, fail) and their authentication, the agent runbook, the board's live
+event timeline UI, and removal of the older OAuth/API code.

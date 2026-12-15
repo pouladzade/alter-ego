@@ -16,6 +16,20 @@ Playwright tools up to its screening-questions page; no application was
 submitted. Not built: agent-side claim/complete/fail endpoints and auth, the
 agent runbook, removal of the older OAuth/API code.
 
+Event and chat endpoints (same branch): `GET /api/agent/events` (query values
+validated: `afterId`/`limit` non-negative integers, `taskId` a string; bad
+values are standard `VALIDATION` errors), `POST /api/agent/chat` (session +
+CSRF protected like the other owner routes, body validated with
+`agentChatInputSchema`, returns the created `AgentEvent`), and
+`GET /api/agent/events/stream` (Server-Sent Events: flushes events after
+`Last-Event-ID` (or `afterId` query), polls `listEvents` every 500 ms, sends
+`: ping` every 15 s, and clears all timers on client disconnect). The polling
+pump lives in `apps/api/src/agent/event-stream.ts` as an injectable class over
+`{ list, send, schedule }` and is unit tested with fake timers (initial flush,
+poll cadence, ping cadence, stop leaves zero timers). The web API client gains
+`fetchAgentEvents(afterId?)` and `sendAgentChat(message)`; no board UI yet.
+Evidence: `pnpm check` green — api 213 passed, storage 71, web 12, 1 skipped.
+
 ## Repository and review state
 
 - The private repository is `pouladzade/alter-ego`. PRs #1–#6 merged

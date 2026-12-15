@@ -1,10 +1,16 @@
-import { Body, Controller, Get, Param, Patch, Post, Req } from '@nestjs/common';
-import type { AgentSettings, AgentTask } from '@alter-ego/shared';
-import { createAgentTaskInputSchema, updateAgentSettingsInputSchema } from '@alter-ego/shared';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import type { AgentEvent, AgentSettings, AgentTask } from '@alter-ego/shared';
+import {
+  agentChatInputSchema,
+  createAgentTaskInputSchema,
+  updateAgentSettingsInputSchema,
+} from '@alter-ego/shared';
 import type { AuthenticatedRequest } from '../authorization/authorization-context';
 import { ownerContextFor } from '../authorization/authorization-context';
 import { validation } from '../errors';
 import { AgentService } from './agent.service';
+import { EventStream } from './event-stream';
 
 function parse<T>(
   schema: { safeParse: (input: unknown) => { success: boolean; data?: T } },
@@ -15,6 +21,49 @@ function parse<T>(
     throw validation('invalid request body');
   }
   return result.data as T;
+}
+
+/** Parses a non-negative safe-integer string; anything else is a validation error. */
+function parseNonNegativeInt(value: string, name: string): number {
+  if (!/^\d+$/.test(value)) {
+    throw validation(`${name} must be a non-negative integer`);
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) {
+    throw validation(`${name} must be a non-negative integer`);
+  }
+  return parsed;
+}
+
+function parseOptionalInt(value: unknown, name: string): number | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'string') {
+    throw validation(`${name} must be a non-negative integer`);
+  }
+  return parseNonNegativeInt(value, name);
+}
+
+function parseOptionalString(value: unknown, name: string): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'string') {
+    throw validation(`${name} must be a string`);
+  }
+  return value;
+}
+
+/** Starting id for the SSE stream: `Last-Event-ID` header, else `afterId` query. */
+function parseStreamStartId(header: string | string[] | undefined, query: unknown): number {
+  if (header !== undefined) {
+    if (typeof header !== 'string') {
+      throw validation('Last-Event-ID must be a non-negative integer');
+    }
+    return parseNonNegativeInt(header, 'Last-Event-ID');
+  }
+  return parseOptionalInt(query, 'afterId') ?? 0;
 }
 
 /** Owner-facing control plane for the browser agent (session + CSRF protected). */
@@ -51,5 +100,69 @@ export class AgentController {
       ownerContextFor(req, 'agent.settings'),
       parse(updateAgentSettingsInputSchema, body),
     );
+  }
+
+  @Get('events')
+  listEvents(
+    @Req() req: AuthenticatedRequest,
+    @Query('afterId') afterId?: unknown,
+    @Query('taskId') taskId?: unknown,
+    @Query('limit') limit?: unknown,
+  ): AgentEvent[] {
+    const options: { afterId?: number; taskId?: string; limit?: number } = {};
+    const after = parseOptionalInt(afterId, 'afterId');
+    if (after !== undefined) {
+      options.afterId = after;
+    }
+    const task = parseOptionalString(taskId, 'taskId');
+    if (task !== undefined) {
+      options.taskId = task;
+    }
+    const max = parseOptionalInt(limit, 'limit');
+    if (max !== undefined) {
+      options.limit = max;
+    }
+    return this.agent.listEvents(ownerContextFor(req, 'agent.events'), options);
+  }
+
+  @Get('events/stream')
+  stream(@Req() req: AuthenticatedRequest, @Res() res: Response): void {
+    const ctx = ownerContextFor(req, 'agent.events.stream');
+    const startAfterId = parseStreamStartId(req.headers['last-event-id'], req.query['afterId']);
+
+    res.set({
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    });
+    res.flushHeaders();
+
+    // `close` fires when the client disconnects; the stream must not leave a
+    // polling timer behind (it would keep writing to a dead socket forever).
+    const stream = new EventStream(
+      {
+        list: (afterId) => this.agent.listEvents(ctx, { afterId }),
+        send: (chunk) => {
+          if (!res.destroyed && res.writable) {
+            res.write(chunk);
+          }
+        },
+        schedule: (fn, ms) => {
+          const timer = setTimeout(fn, ms);
+          return { clear: () => clearTimeout(timer) };
+        },
+      },
+      { startAfterId },
+    );
+    req.on('close', () => {
+      stream.stop();
+    });
+    stream.start();
+  }
+
+  @Post('chat')
+  chat(@Req() req: AuthenticatedRequest, @Body() body: unknown): AgentEvent {
+    const input = parse(agentChatInputSchema, body);
+    return this.agent.chat(ownerContextFor(req, 'agent.chat'), input.message);
   }
 }
