@@ -83,10 +83,14 @@ Outward actions stay behind the queue: the chat agent queues an application or
 email and the runner submits it under the daily cap and pacing. The chat agent
 cannot bypass those limits and may queue a submission only when the owner asked.
 
-**Not yet connected:** memory facts, documents, cases and approvals. Reaching
-them from the chat agent needs a decision on how it relates to the grants model
-(owner-delegated full access versus per-claim grants), because those stores are
-governed by grants today.
+**Memory and documents (owner-delegated, decided 2026-12-16).** The chat agent
+acts as the owner, not through per-claim grants. It can read facts, search
+documents and memory, and list documents, goals and cases. It can remember a
+fact (`memory_add_fact`; "owner_stated" facts become accepted, "extracted" ones
+stay proposed), correct one (the old value is kept as history) and withdraw
+one. Every tool that changes data or acts writes an `assistant.tool.<name>`
+entry to the audit log before it runs; reads write none. It cannot yet change
+goals, cases, drafts or approvals: those still need the manual screens.
 
 ## Verification
 
