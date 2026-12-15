@@ -12,6 +12,8 @@ export interface EventStreamDeps {
   send(chunk: string): void;
   /** Schedules `fn` to run `ms` from now and returns a cancel handle. */
   schedule(fn: () => void, ms: number): TimerHandle;
+  /** Ends the response; called when the stream stops itself after a read failure. */
+  close(): void;
 }
 
 export interface EventStreamOptions {
@@ -78,7 +80,9 @@ export class EventStream {
         return;
       }
       this.poll();
-      this.pollTimer = this.schedulePoll();
+      if (!this.stopped) {
+        this.pollTimer = this.schedulePoll();
+      }
     }, this.pollMs);
   }
 
@@ -94,9 +98,18 @@ export class EventStream {
 
   /** Sends every event after the last seen id and advances `lastId`. */
   private poll(): void {
-    for (const event of this.deps.list(this.lastId)) {
-      this.lastId = event.id;
-      this.deps.send(frame(event));
+    try {
+      for (const event of this.deps.list(this.lastId)) {
+        this.lastId = event.id;
+        this.deps.send(frame(event));
+      }
+    } catch {
+      // A failed read must not escape a timer callback (it would crash the
+      // process). Tell the client and end the stream; EventSource reconnects
+      // with Last-Event-ID.
+      this.deps.send('event: error\ndata: {"message":"event stream failed"}\n\n');
+      this.stop();
+      this.deps.close();
     }
   }
 }

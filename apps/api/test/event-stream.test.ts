@@ -32,8 +32,9 @@ function harness(startAfterId: number, options: { pollMs?: number; pingMs?: numb
     const timer = setTimeout(fn, ms);
     return { clear: () => clearTimeout(timer) };
   });
-  const stream = new EventStream({ list, send, schedule }, { startAfterId, ...options });
-  return { log, sent, list, send, stream };
+  const close = vi.fn();
+  const stream = new EventStream({ list, send, schedule, close }, { startAfterId, ...options });
+  return { log, sent, list, send, close, stream };
 }
 
 describe('EventStream', () => {
@@ -101,5 +102,18 @@ describe('EventStream', () => {
     vi.advanceTimersByTime(60_000);
     expect(vi.getTimerCount()).toBe(0);
     expect(h.sent).toEqual([]);
+  });
+
+  it('ends the stream and closes the response when a read fails', () => {
+    vi.useFakeTimers();
+    const h = harness(0);
+    h.stream.start();
+    h.list.mockImplementation(() => {
+      throw new Error('database closed');
+    });
+    expect(() => vi.advanceTimersByTime(500)).not.toThrow();
+    expect(h.sent.at(-1)).toContain('event: error');
+    expect(h.close).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

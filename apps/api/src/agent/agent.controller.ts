@@ -151,6 +151,9 @@ export class AgentController {
           const timer = setTimeout(fn, ms);
           return { clear: () => clearTimeout(timer) };
         },
+        close: () => {
+          res.end();
+        },
       },
       { startAfterId },
     );

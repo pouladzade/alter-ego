@@ -16,7 +16,7 @@ Playwright tools up to its screening-questions page; no application was
 submitted. Not built: agent-side claim/complete/fail endpoints and auth, the
 agent runbook, removal of the older OAuth/API code.
 
-Event and chat endpoints (same branch): `GET /api/agent/events` (query values
+Event and chat endpoints: `GET /api/agent/events` (query values
 validated: `afterId`/`limit` non-negative integers, `taskId` a string; bad
 values are standard `VALIDATION` errors), `POST /api/agent/chat` (session +
 CSRF protected like the other owner routes, body validated with
