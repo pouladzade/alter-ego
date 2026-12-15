@@ -174,6 +174,10 @@ export class AgentRunner implements OnModuleInit {
       return;
     }
     this.current = { task, session };
+    if (this.stopRequested) {
+      // Stop arrived while the browser was opening, before there was a session to interrupt.
+      await session.stop();
+    }
 
     let lastChatId = this.agent.latestEventId();
     const chat = setInterval(() => {
