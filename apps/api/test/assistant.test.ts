@@ -5,12 +5,24 @@ import {
   allMigrations,
   AgentEventRepository,
   AgentTaskRepository,
+  ActionRepository,
   AuditRepository,
+  CaseRepository,
+  ClaimRepository,
+  DraftRepository,
+  EntityRepository,
+  EvidenceRepository,
+  RelationshipRepository,
+  VaultRepository,
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { AgentService } from '../src/agent/agent.service';
 import { AgentRunner } from '../src/agent/agent.runner';
 import { AssistantService } from '../src/agent/assistant.service';
+import type { DocumentsService } from '../src/documents/documents.service';
+import type { DomainsService } from '../src/domains/domains.service';
+import { KnowledgeService } from '../src/knowledge/knowledge.service';
+import type { RetrievalService } from '../src/retrieval/retrieval.service';
 import { buildAssistantTools } from '../src/agent/assistant-tools';
 import type { ToolSpec } from '../src/agent/assistant-tools';
 import type { TurnEvent, TurnInput, TurnRunner } from '../src/agent/assistant-turn';
@@ -33,14 +45,42 @@ function setup(turn: TurnRunner = async function* () {}) {
   const runner = new AgentRunner(agent, () => {
     throw new Error('no browser in tests');
   });
-  const assistant = new AssistantService(agent, runner, turn);
-  const tools = buildAssistantTools(OWNER, agent, runner);
+  const knowledge = new KnowledgeService(
+    new EntityRepository(db),
+    new ClaimRepository(db),
+    new RelationshipRepository(db),
+    new EvidenceRepository(db),
+    new VaultRepository(db),
+    new ActionRepository(db),
+    new DraftRepository(db),
+    new CaseRepository(db),
+  );
+  const retrieval = { search: () => [] } as unknown as RetrievalService;
+  const documents = { listDocuments: () => [] } as unknown as DocumentsService;
+  const domains = { listGoals: () => [], listCases: () => [] } as unknown as DomainsService;
+  const assistant = new AssistantService(
+    agent,
+    runner,
+    turn,
+    knowledge,
+    retrieval,
+    documents,
+    domains,
+  );
+  const tools = buildAssistantTools(OWNER, {
+    agent,
+    runner,
+    knowledge,
+    retrieval,
+    documents,
+    domains,
+  });
   const tool = (name: string): ToolSpec => {
     const found = tools.find((t) => t.name === name);
     if (!found) throw new Error(`no tool ${name}`);
     return found;
   };
-  return { agent, runner, assistant, tool };
+  return { agent, runner, assistant, tool, knowledge, db };
 }
 
 describe('assistant tools', () => {
@@ -117,7 +157,101 @@ describe('assistant tools', () => {
   });
 });
 
+describe('assistant memory tools', () => {
+  it('remembers, corrects and withdraws facts through the knowledge service', async () => {
+    const { knowledge, tool } = setup();
+    const added = (await tool('memory_add_fact').run({
+      field: 'work_permit',
+      value: 'EU Blue Card',
+      valueType: 'text',
+      source: 'owner_stated',
+    })) as { id: string; reviewState: string };
+    expect(added.reviewState).toBe('accepted');
+    const facts = (await tool('memory_facts').run({})) as { id: string; value: string }[];
+    expect(facts.map((f) => f.value)).toEqual(['EU Blue Card']);
+    expect(knowledge.listCurrent(OWNER)).toHaveLength(1);
+
+    const corrected = (await tool('memory_correct_fact').run({
+      id: added.id,
+      value: 'EU Blue Card (Germany)',
+    })) as { id: string };
+    const after = (await tool('memory_facts').run({ field: 'work_permit' })) as {
+      id: string;
+      value: string;
+    }[];
+    expect(after.map((f) => f.id)).toEqual([corrected.id]);
+    expect(after[0]?.value).toBe('EU Blue Card (Germany)');
+
+    await tool('memory_withdraw_fact').run({ id: corrected.id });
+    expect(await tool('memory_facts').run({})).toEqual([]);
+  });
+
+  it('keeps extracted facts proposed until the owner accepts them', async () => {
+    const { tool } = setup();
+    const added = (await tool('memory_add_fact').run({
+      field: 'employer',
+      value: 'Example GmbH',
+      source: 'extracted',
+    })) as { reviewState: string };
+    expect(added.reviewState).toBe('proposed');
+  });
+
+  it('rejects values that do not match the declared type', async () => {
+    const { tool } = setup();
+    await expect(
+      Promise.resolve().then(() =>
+        tool('memory_add_fact').run({ field: 'age', value: 'not a number', valueType: 'integer' }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('marks every data-changing tool as a write and leaves reads unmarked', () => {
+    const { tool } = setup();
+    for (const name of [
+      'update_profile',
+      'add_task',
+      'cancel_task',
+      'start_runner',
+      'stop_runner',
+      'update_settings',
+      'tell_browser_agent',
+      'memory_add_fact',
+      'memory_correct_fact',
+      'memory_withdraw_fact',
+    ]) {
+      expect(tool(name).writes, name).toBe(true);
+    }
+    for (const name of [
+      'get_profile',
+      'list_tasks',
+      'memory_facts',
+      'memory_search',
+      'cases_list',
+    ]) {
+      expect(tool(name).writes, name).toBeUndefined();
+    }
+  });
+});
+
 describe('AssistantService', () => {
+  it('audits every write tool call before running it, and not reads', async () => {
+    const turn: TurnRunner = async function* (input: TurnInput): AsyncGenerator<TurnEvent> {
+      await Promise.resolve();
+      const run = (name: string, args: Record<string, unknown>) =>
+        input.tools.find((t) => t.name === name)?.run(args);
+      await run('get_profile', {});
+      await run('update_profile', { profile: 'a = b' });
+      yield { kind: 'assistant', text: 'done' };
+    };
+    const { assistant, db } = setup(turn);
+    assistant.send(OWNER, 'save a = b');
+    await assistant.idle();
+    const rows = db
+      .prepare("SELECT action, actor FROM audit_log WHERE action LIKE 'assistant.tool.%'")
+      .all() as { action: string; actor: string }[];
+    expect(rows).toEqual([{ action: 'assistant.tool.update_profile', actor: 'assistant' }]);
+  });
+
   it('records the owner message, answers from the model and logs tool calls', async () => {
     const turn: TurnRunner = async function* (input: TurnInput): AsyncGenerator<TurnEvent> {
       await Promise.resolve();

@@ -235,6 +235,18 @@ export class AgentService {
     return this.events.list({ afterId, limit });
   }
 
+  /** Internal: records that the chat agent is about to run a tool that changes data. */
+  auditAssistantTool(name: string, args: unknown): void {
+    this.audit.record({
+      actor: 'assistant',
+      action: `assistant.tool.${name}`,
+      decision: 'allow',
+      targetType: 'assistant_tool',
+      targetId: null,
+      reason: JSON.stringify(args).slice(0, 500),
+    });
+  }
+
   /** Internal: the owner's standing form answers, for the runner. */
   profile(): string {
     return this.tasks.getSettings().profile;

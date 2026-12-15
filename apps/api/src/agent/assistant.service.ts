@@ -4,6 +4,10 @@ import type { AuthorizationContext } from '../authorization/authorization-contex
 import { requireOwner } from '../authorization/authorization-context';
 import { AgentRunner } from './agent.runner';
 import { AgentService } from './agent.service';
+import { DocumentsService } from '../documents/documents.service';
+import { DomainsService } from '../domains/domains.service';
+import { KnowledgeService } from '../knowledge/knowledge.service';
+import { RetrievalService } from '../retrieval/retrieval.service';
 import { buildAssistantTools } from './assistant-tools';
 import type { TurnRunner } from './assistant-turn';
 import { TURN_RUNNER } from './assistant-turn';
@@ -22,6 +26,10 @@ export class AssistantService {
     @Inject(AgentService) private readonly agent: AgentService,
     @Inject(AgentRunner) private readonly runner: AgentRunner,
     @Inject(TURN_RUNNER) private readonly turn: TurnRunner,
+    @Inject(KnowledgeService) private readonly knowledge: KnowledgeService,
+    @Inject(RetrievalService) private readonly retrieval: RetrievalService,
+    @Inject(DocumentsService) private readonly documents: DocumentsService,
+    @Inject(DomainsService) private readonly domains: DomainsService,
   ) {}
 
   /** Records the owner's message and answers it in the background. */
@@ -40,7 +48,24 @@ export class AssistantService {
   private async answer(ctx: AuthorizationContext, message: string): Promise<void> {
     const source = { source: 'assistant' };
     try {
-      const tools = buildAssistantTools(ctx, this.agent, this.runner);
+      const tools = buildAssistantTools(ctx, {
+        agent: this.agent,
+        runner: this.runner,
+        knowledge: this.knowledge,
+        retrieval: this.retrieval,
+        documents: this.documents,
+        domains: this.domains,
+      }).map((spec) =>
+        spec.writes
+          ? {
+              ...spec,
+              run: (args: Record<string, unknown>) => {
+                this.agent.auditAssistantTool(spec.name, args);
+                return spec.run(args);
+              },
+            }
+          : spec,
+      );
       for await (const event of this.turn({ text: message, sessionId: this.sessionId, tools })) {
         switch (event.kind) {
           case 'session':

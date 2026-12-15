@@ -1,16 +1,39 @@
 import { z } from 'zod';
 import type { AgentTask } from '@alter-ego/shared';
-import { createAgentTaskInputSchema, updateAgentSettingsInputSchema } from '@alter-ego/shared';
+import {
+  createAgentTaskInputSchema,
+  updateAgentSettingsInputSchema,
+  valueTypeSchema,
+} from '@alter-ego/shared';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import type { AgentRunner } from './agent.runner';
 import type { AgentService } from './agent.service';
+import type { DocumentsService } from '../documents/documents.service';
+import type { DomainsService } from '../domains/domains.service';
+import type { KnowledgeService } from '../knowledge/knowledge.service';
+import type { RetrievalService } from '../retrieval/retrieval.service';
 
 /** One capability the central agent can use. The same services back the manual screens. */
 export interface ToolSpec {
   name: string;
   description: string;
   shape: z.ZodRawShape;
+  /** True when the tool changes data or acts; every call is written to the audit log first. */
+  writes?: boolean;
   run: (args: Record<string, unknown>) => unknown;
+}
+
+/** The services the tools call: the same ones the manual screens use. */
+export interface AssistantDeps {
+  agent: AgentService;
+  runner: AgentRunner;
+  knowledge: Pick<
+    KnowledgeService,
+    'getOwner' | 'listCurrent' | 'createClaim' | 'decideClaim' | 'supersedeClaim'
+  >;
+  retrieval: Pick<RetrievalService, 'search'>;
+  documents: Pick<DocumentsService, 'listDocuments'>;
+  domains: Pick<DomainsService, 'listGoals' | 'listCases'>;
 }
 
 function withoutProfile(settings: object): Record<string, unknown> {
@@ -35,11 +58,8 @@ function brief(task: AgentTask): Record<string, unknown> {
  * the same service method the matching screen calls, with the owner's own
  * context, so authorization, limits and audit logging cannot be bypassed.
  */
-export function buildAssistantTools(
-  ctx: AuthorizationContext,
-  agent: AgentService,
-  runner: AgentRunner,
-): ToolSpec[] {
+export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDeps): ToolSpec[] {
+  const { agent, runner, knowledge, retrieval, documents, domains } = deps;
   const settingsPatch = updateAgentSettingsInputSchema.omit({ profile: true });
   return [
     {
@@ -50,6 +70,7 @@ export function buildAssistantTools(
     },
     {
       name: 'update_profile',
+      writes: true,
       description:
         'Replace the owner\'s profile with the full new text, one "label = value" per line. Read it first with get_profile and keep every existing fact you are not changing. Only write facts the owner stated.',
       shape: { profile: z.string().max(8000) },
@@ -78,6 +99,7 @@ export function buildAssistantTools(
     },
     {
       name: 'add_task',
+      writes: true,
       description:
         'Queue a browser task. kind is linkedin_apply {jobUrl, title?, company?, answers?}, linkedin_search {keywords, location, easyApplyOnly}, gmail_read {query, maxResults} or gmail_send {to, subject, body}. Submissions (apply, send) obey the daily cap and pacing. Only queue a submission when the owner asked for it.',
       shape: {
@@ -97,6 +119,7 @@ export function buildAssistantTools(
     },
     {
       name: 'cancel_task',
+      writes: true,
       description: 'Cancel a queued task by id. Running or finished tasks cannot be cancelled.',
       shape: { id: z.string() },
       run: (args) => brief(agent.cancel(ctx, String(args['id']))),
@@ -109,6 +132,7 @@ export function buildAssistantTools(
     },
     {
       name: 'start_runner',
+      writes: true,
       description:
         'Start the browser agent on the queue. It works through allowed tasks under the limits.',
       shape: {},
@@ -116,6 +140,7 @@ export function buildAssistantTools(
     },
     {
       name: 'stop_runner',
+      writes: true,
       description: 'Stop the browser agent now. The task it is working on is marked failed.',
       shape: {},
       run: () => runner.stop(ctx),
@@ -130,6 +155,7 @@ export function buildAssistantTools(
     },
     {
       name: 'update_settings',
+      writes: true,
       description:
         'Change the autopilot switch (paused) or limits. Only change what the owner asked for.',
       shape: settingsPatch.shape,
@@ -164,7 +190,121 @@ export function buildAssistantTools(
       },
     },
     {
+      name: 'memory_facts',
+      description:
+        "List the owner's current remembered facts (claims): id, field, value, type, review state, validity. Optional field filter.",
+      shape: { field: z.string().optional() },
+      run: (args) =>
+        knowledge
+          .listCurrent(
+            ctx,
+            undefined,
+            typeof args['field'] === 'string' ? args['field'] : undefined,
+          )
+          .map((c) => ({
+            id: c.id,
+            field: c.field,
+            value: c.value,
+            valueType: c.valueType,
+            reviewState: c.reviewState,
+            sourceKind: c.sourceKind,
+            validFrom: c.validFrom,
+            validTo: c.validTo,
+          })),
+    },
+    {
+      name: 'memory_search',
+      description: "Full-text search across the owner's documents and remembered facts.",
+      shape: { query: z.string().min(1) },
+      run: (args) =>
+        retrieval.search(ctx, typeof args['query'] === 'string' ? args['query'] : '').slice(0, 15),
+    },
+    {
+      name: 'documents_list',
+      description: "List the documents in the owner's vault.",
+      shape: {},
+      run: () => documents.listDocuments(ctx).slice(0, 100),
+    },
+    {
+      name: 'goals_list',
+      description: "List the owner's goals.",
+      shape: {},
+      run: () => domains.listGoals(ctx).slice(0, 100),
+    },
+    {
+      name: 'cases_list',
+      description: "List the owner's cases (job applications, email threads) with their state.",
+      shape: {},
+      run: () => domains.listCases(ctx).slice(0, 50),
+    },
+    {
+      name: 'memory_add_fact',
+      writes: true,
+      description:
+        'Remember a new fact about the owner. Use source "owner_stated" only for what the owner told you in chat; use "extracted" for facts you read from a document or page (those stay proposed until the owner accepts them). Never invent a fact.',
+      shape: {
+        field: z.string().min(1).describe('short snake_case name, e.g. work_permit'),
+        value: z.string(),
+        valueType: valueTypeSchema.default('text'),
+        source: z.enum(['owner_stated', 'extracted']).default('owner_stated'),
+        validFrom: z.string().optional(),
+        validTo: z.string().optional(),
+      },
+      run: (args) => {
+        const source = args['source'] === 'extracted' ? 'extracted' : 'owner_stated';
+        const claim = knowledge.createClaim(ctx, {
+          subjectEntityId: knowledge.getOwner(ctx).id,
+          field: String(args['field']),
+          valueType: valueTypeSchema.parse(args['valueType'] ?? 'text'),
+          value: String(args['value']),
+          sourceKind: source,
+          validFrom: typeof args['validFrom'] === 'string' ? args['validFrom'] : null,
+          validTo: typeof args['validTo'] === 'string' ? args['validTo'] : null,
+        });
+        const final =
+          source === 'owner_stated' && claim.reviewState !== 'accepted'
+            ? knowledge.decideClaim(ctx, claim.id, 'accepted')
+            : claim;
+        return {
+          id: final.id,
+          field: final.field,
+          value: final.value,
+          reviewState: final.reviewState,
+        };
+      },
+    },
+    {
+      name: 'memory_correct_fact',
+      writes: true,
+      description:
+        'Replace a remembered fact with a corrected value. The old value is kept as history, superseded by the new one.',
+      shape: {
+        id: z.string(),
+        value: z.string(),
+        valueType: valueTypeSchema.default('text'),
+      },
+      run: (args) => {
+        const { successor } = knowledge.supersedeClaim(ctx, String(args['id']), {
+          value: String(args['value']),
+          valueType: valueTypeSchema.parse(args['valueType'] ?? 'text'),
+          sourceKind: 'owner_stated',
+        });
+        return { id: successor.id, field: successor.field, value: successor.value };
+      },
+    },
+    {
+      name: 'memory_withdraw_fact',
+      writes: true,
+      description: 'Withdraw a remembered fact the owner says is wrong or no longer wanted.',
+      shape: { id: z.string() },
+      run: (args) => {
+        const claim = knowledge.decideClaim(ctx, String(args['id']), 'withdrawn');
+        return { id: claim.id, reviewState: claim.reviewState };
+      },
+    },
+    {
       name: 'tell_browser_agent',
+      writes: true,
       description:
         'Send an instruction to the browser agent while it is working on a task (it receives it right away). Does nothing if no task is running.',
       shape: { message: z.string().min(1).max(2000) },

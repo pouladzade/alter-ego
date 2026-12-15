@@ -1,6 +1,10 @@
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { Module } from '@nestjs/common';
+import { DocumentsModule } from '../documents/documents.module';
+import { DomainsModule } from '../domains/domains.module';
+import { KnowledgeModule } from '../knowledge/knowledge.module';
+import { RetrievalModule } from '../retrieval/retrieval.module';
 import { SESSION_FACTORY, createSdkSessionFactory } from './agent-session';
 import type { SessionFactory } from './agent-session';
 import { AGENT_CLOCK, AgentService } from './agent.service';
@@ -73,6 +77,7 @@ const turnRunner: TurnRunner = (input) => {
 
 /** Browser-first agent: task queue, limits, event log and the session runner. */
 @Module({
+  imports: [KnowledgeModule, RetrievalModule, DocumentsModule, DomainsModule],
   controllers: [AgentController],
   providers: [
     AgentService,

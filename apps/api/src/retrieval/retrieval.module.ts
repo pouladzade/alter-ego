@@ -5,5 +5,6 @@ import { RetrievalService } from './retrieval.service';
 @Module({
   controllers: [RetrievalController],
   providers: [RetrievalService],
+  exports: [RetrievalService],
 })
 export class RetrievalModule {}
