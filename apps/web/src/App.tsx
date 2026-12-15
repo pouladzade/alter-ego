@@ -4,6 +4,7 @@ import { fetchHealth } from './api/health';
 import { fetchAuthStatus } from './api/auth';
 import { AuthView, performSignOut } from './components/AuthView';
 import { refreshCsrf } from './api/auth';
+import { AgentView } from './components/AgentView';
 import { MemoryView } from './components/MemoryView';
 import { DocumentsView } from './components/DocumentsView';
 import { GrantsView } from './components/GrantsView';
@@ -15,6 +16,7 @@ import { IntegrationsView } from './components/IntegrationsView';
 import { ProviderView } from './components/ProviderView';
 
 type SectionId =
+  | 'agent'
   | 'chat'
   | 'memory'
   | 'documents'
@@ -32,6 +34,11 @@ interface Section {
 }
 
 const SECTIONS: readonly Section[] = [
+  {
+    id: 'agent',
+    label: 'Agent',
+    description: 'Queue, limits, and live status for the browser agent.',
+  },
   {
     id: 'chat',
     label: 'Chat',
@@ -89,7 +96,7 @@ type AuthState =
   { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; status: AuthStatus };
 
 export function App() {
-  const [active, setActive] = useState<SectionId>('chat');
+  const [active, setActive] = useState<SectionId>('agent');
   const [health, setHealth] = useState<HealthState>({ kind: 'loading' });
   const [auth, setAuth] = useState<AuthState>({ kind: 'loading' });
 
@@ -197,35 +204,41 @@ export function App() {
           </ul>
         </nav>
 
-        <main className="main">
-          <h2>{activeSection ? activeSection.label : 'Chat'}</h2>
-          <p>{activeSection ? activeSection.description : ''}</p>
+        {active === 'agent' ? (
+          <main className="main main-bleed">
+            <AgentView />
+          </main>
+        ) : (
+          <main className="main">
+            <h2>{activeSection ? activeSection.label : 'Chat'}</h2>
+            <p>{activeSection ? activeSection.description : ''}</p>
 
-          {active === 'chat' && <ChatView />}
-          {active === 'memory' && <MemoryView />}
-          {active === 'documents' && <DocumentsView />}
-          {active === 'cases' && <CasesView />}
-          {active === 'grants' && <GrantsView />}
-          {active === 'approvals' && <ApprovalsView />}
-          {active === 'activity' && <ActivityView />}
-          {active === 'mail' && <IntegrationsView />}
-          {active === 'settings' && <ProviderView />}
-          {active !== 'chat' &&
-            active !== 'memory' &&
-            active !== 'documents' &&
-            active !== 'cases' &&
-            active !== 'grants' &&
-            active !== 'approvals' &&
-            active !== 'activity' &&
-            active !== 'mail' &&
-            active !== 'settings' && (
-              <p className="muted">
-                This view is part of the V1 plan and is not yet implemented in this stage.
-              </p>
-            )}
+            {active === 'chat' && <ChatView />}
+            {active === 'memory' && <MemoryView />}
+            {active === 'documents' && <DocumentsView />}
+            {active === 'cases' && <CasesView />}
+            {active === 'grants' && <GrantsView />}
+            {active === 'approvals' && <ApprovalsView />}
+            {active === 'activity' && <ActivityView />}
+            {active === 'mail' && <IntegrationsView />}
+            {active === 'settings' && <ProviderView />}
+            {active !== 'chat' &&
+              active !== 'memory' &&
+              active !== 'documents' &&
+              active !== 'cases' &&
+              active !== 'grants' &&
+              active !== 'approvals' &&
+              active !== 'activity' &&
+              active !== 'mail' &&
+              active !== 'settings' && (
+                <p className="muted">
+                  This view is part of the V1 plan and is not yet implemented in this stage.
+                </p>
+              )}
 
-          <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
-        </main>
+            <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
+          </main>
+        )}
       </div>
     </div>
   );

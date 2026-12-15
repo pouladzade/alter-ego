@@ -444,3 +444,9 @@ button {
     white-space: nowrap;
   }
 }
+
+/* Full-bleed views (the agent board) supply their own padding and background. */
+.main.main-bleed {
+  padding: 0;
+  max-width: none;
+}
