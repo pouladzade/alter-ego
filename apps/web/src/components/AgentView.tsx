@@ -213,6 +213,7 @@ export function AgentView() {
             capReached={capReached}
           />
           <AddTask onCreate={(input) => act(() => createAgentTask(input))} />
+          <Profile settings={settings} onSave={(patch) => act(() => updateAgentSettings(patch))} />
           <Limits settings={settings} onSave={(patch) => act(() => updateAgentSettings(patch))} />
         </aside>
       </div>
@@ -504,7 +505,7 @@ function AddTask({ onCreate }: { onCreate: (input: CreateAgentTaskInput) => Prom
               />
             </label>
             <label>
-              Answers the agent may use
+              Extra answers for this job (optional)
               <textarea
                 rows={5}
                 placeholder={
@@ -514,8 +515,8 @@ function AddTask({ onCreate }: { onCreate: (input: CreateAgentTaskInput) => Prom
                 onChange={(e) => set({ answers: e.target.value })}
               />
               <span className="ag-help">
-                One per line, as “question = answer”. If a question is not covered, the agent stops
-                and fails the task instead of guessing.
+                One per line, as “question = answer”. These win over your profile. Anything not
+                covered is answered from your profile and resume.
               </span>
             </label>
           </>
@@ -647,6 +648,52 @@ function Limits({
       <p className="ag-help">
         Any site warning or CAPTCHA stops the agent until you resume it here.
       </p>
+    </section>
+  );
+}
+
+function Profile({
+  settings,
+  onSave,
+}: {
+  settings: AgentSettings;
+  onSave: (patch: Partial<AgentSettings>) => Promise<void>;
+}) {
+  const [text, setText] = useState(settings.profile);
+  const [saved, setSaved] = useState(false);
+  const dirty = text !== settings.profile;
+  return (
+    <section className="ag-card" aria-label="About you">
+      <h2 className="ag-h">About you</h2>
+      <form
+        className="ag-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void onSave({ profile: text }).then(() => setSaved(true));
+        }}
+      >
+        <label>
+          Your standing answers
+          <textarea
+            rows={7}
+            placeholder={
+              'work permit = EU Blue Card\nstart date = within 3 months\nlanguages = English fluent, German B1\nsalary = 90000 per year\nlocation = Berlin, hybrid or remote'
+            }
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setSaved(false);
+            }}
+          />
+          <span className="ag-help">
+            Write it once. The agent fills every form from this, your saved LinkedIn resume and the
+            job posting, and lists any answer it had to choose itself in the task result.
+          </span>
+        </label>
+        <button type="submit" className="ag-ghost" disabled={!dirty}>
+          {saved && !dirty ? 'Saved' : 'Save profile'}
+        </button>
+      </form>
     </section>
   );
 }

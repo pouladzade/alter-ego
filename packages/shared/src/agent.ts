@@ -94,6 +94,8 @@ export const agentSettingsSchema = z.object({
   /** After this many submissions in a row, take a break. */
   breakAfter: z.number().int().min(1).max(100),
   breakMinutes: z.number().int().min(0).max(240),
+  /** Standing answers the agent uses to fill forms (work permit, start date, languages...). */
+  profile: z.string().max(8000),
   updatedAt: z.string(),
 });
 export type AgentSettings = z.infer<typeof agentSettingsSchema>;
@@ -105,6 +107,7 @@ export const updateAgentSettingsInputSchema = z
     pacingSeconds: z.number().int().min(0).max(3600),
     breakAfter: z.number().int().min(1).max(100),
     breakMinutes: z.number().int().min(0).max(240),
+    profile: z.string().max(8000),
   })
   .partial();
 export type UpdateAgentSettingsInput = z.infer<typeof updateAgentSettingsInputSchema>;

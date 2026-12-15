@@ -144,7 +144,7 @@ export class AgentRunner implements OnModuleInit {
     try {
       await this.prepare?.();
       session = this.factory({
-        prompt: buildTaskPrompt(task),
+        prompt: buildTaskPrompt(task, this.agent.profile()),
         onReport: (report) => {
           if (reported) {
             return;

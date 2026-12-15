@@ -53,9 +53,16 @@ box and keeps the typed text.
 
 ## Screening questions
 
-A `linkedin_apply` task carries `answers` supplied by the owner. A question not
-covered by them must **fail the task**; the agent never guesses legal or
-financial answers (work permit, salary, language level).
+The owner writes standing answers once in the board's "About you" box (work
+permit, start date, languages, salary, location). The agent fills every form
+from, in order: the task's own `answers`, that profile, what LinkedIn already
+holds (resume, saved answers) and the job posting. It does not stop to ask.
+Where a question is not covered exactly it picks the truthful option closest to
+what the owner stated, and lists every answer it chose itself in the task
+result under `assumed`, so the owner can review them afterwards. The one hard
+line: it never invents experience, employers, degrees, skills or legal facts
+the owner has not stated; a required question that can only be answered that
+way fails the task with the question named.
 
 ## Verification
 

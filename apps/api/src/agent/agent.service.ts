@@ -194,6 +194,11 @@ export class AgentService {
     return this.events.list({ afterId, limit });
   }
 
+  /** Internal: the owner's standing form answers, for the runner. */
+  profile(): string {
+    return this.tasks.getSettings().profile;
+  }
+
   /** Internal: highest event id so far. */
   latestEventId(): number {
     return this.events.latestId();

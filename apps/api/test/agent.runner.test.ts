@@ -106,9 +106,19 @@ describe('buildTaskPrompt', () => {
     const task = service.create(OWNER, APPLY);
     const prompt = buildTaskPrompt(task);
     expect(prompt).toContain('work permit = Blue Card');
-    expect(prompt).toContain('Never guess');
+    expect(prompt).toContain('details.assumed');
+    expect(prompt).toContain('Never invent');
     expect(prompt).toContain('report_task_result');
     expect(prompt).toContain('Applied list');
+  });
+
+  it('adds the owner profile to the prompt when one is set', () => {
+    const { service } = setup(() => scripted(() => undefined).session);
+    const task = service.create(OWNER, APPLY);
+    expect(buildTaskPrompt(task, 'work permit = EU Blue Card')).toContain(
+      'About the owner (standing answers, use for forms):\nwork permit = EU Blue Card',
+    );
+    expect(buildTaskPrompt(task)).not.toContain('About the owner');
   });
 
   it('marks read tasks as read only', () => {

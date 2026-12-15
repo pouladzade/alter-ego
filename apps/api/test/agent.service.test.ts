@@ -247,4 +247,14 @@ describe('AgentService event log', () => {
       true,
     );
   });
+
+  it('stores the owner profile and hands it to the runner', () => {
+    const f = fixture();
+    expect(f.service.profile()).toBe('');
+    f.service.updateSettings(OWNER, { profile: 'work permit = EU Blue Card' });
+    expect(f.service.profile()).toBe('work permit = EU Blue Card');
+    expect(f.service.getSettings(OWNER).profile).toBe('work permit = EU Blue Card');
+    f.service.updateSettings(OWNER, { paused: true });
+    expect(f.service.profile()).toBe('work permit = EU Blue Card');
+  });
 });
