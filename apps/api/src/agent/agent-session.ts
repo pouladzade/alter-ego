@@ -141,6 +141,8 @@ export interface SdkSessionOptions {
   claudePath: string;
   model: string;
   cwd: string;
+  /** Local Chrome debug endpoint of the owner's signed-in browser. */
+  cdpEndpoint: string;
 }
 
 /** Real session: Claude Agent SDK driving the owner's browser through Playwright MCP. */
@@ -180,10 +182,16 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
         model: options.model,
         cwd: options.cwd,
         settingSources: [],
+        // Neither server carries secrets (no env or headers), so passing them on the
+        // command line exposes nothing and works with older Claude Code builds.
+        mcpServersDelivery: 'argv',
         permissionMode: 'dontAsk',
         allowedTools: ['mcp__playwright__*', `mcp__alterego__${REPORT_TOOL}`],
         mcpServers: {
-          playwright: { command: 'npx', args: ['-y', '@playwright/mcp@latest'] },
+          playwright: {
+            command: 'npx',
+            args: ['-y', '@playwright/mcp@latest', '--cdp-endpoint', options.cdpEndpoint],
+          },
           alterego: createSdkMcpServer({ name: 'alterego', tools: [report] }),
         },
         maxTurns: 200,

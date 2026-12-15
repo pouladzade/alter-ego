@@ -5,7 +5,8 @@ import { SESSION_FACTORY, createSdkSessionFactory } from './agent-session';
 import type { SessionFactory } from './agent-session';
 import { AGENT_CLOCK, AgentService } from './agent.service';
 import { AgentController } from './agent.controller';
-import { AgentRunner } from './agent.runner';
+import { AgentRunner, BROWSER_PREPARE } from './agent.runner';
+import { browserConfig, cdpEndpoint, ensureBrowser } from './browser';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
@@ -35,6 +36,7 @@ const sessionFactory: SessionFactory = (request) => {
     claudePath,
     model: process.env['ALTER_EGO_AGENT_MODEL'] ?? DEFAULT_MODEL,
     cwd: process.cwd(),
+    cdpEndpoint: cdpEndpoint(browserConfig()),
   })(request);
 };
 
@@ -46,6 +48,7 @@ const sessionFactory: SessionFactory = (request) => {
     AgentRunner,
     { provide: AGENT_CLOCK, useValue: () => new Date() },
     { provide: SESSION_FACTORY, useValue: sessionFactory },
+    { provide: BROWSER_PREPARE, useValue: () => ensureBrowser(browserConfig()) },
   ],
   exports: [AgentService, AgentRunner],
 })

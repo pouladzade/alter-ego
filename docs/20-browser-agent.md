@@ -64,17 +64,25 @@ LinkedIn's Applied list), never from text matching.
 
 ## Status
 
-Built and tested: schema, repository, `AgentService` limits (13 unit tests),
-owner API (`/api/agent/tasks`, `/api/agent/settings`), the event endpoints
-(`GET /api/agent/events?afterId=&taskId=&limit=`, `POST /api/agent/chat`, and
-`GET /api/agent/events/stream` — a Server-Sent Events stream that flushes
-events after `Last-Event-ID`, polls every 500 ms, pings every 15 s, and clears
-its timers on disconnect), and the Agent board (checked in a browser against a
-throwaway database), including its Live panel: an activity timeline fed by the
-SSE stream with a two-second polling fallback (capped at 500 rows, oldest
-dropped), never-collapsed error rows plus a red error count in the panel
-header, All/Errors-only filters, stick-to-bottom scrolling with a
-"Jump to latest" button, and an owner chat box (Enter sends, Shift+Enter adds
-a line; failed sends keep the typed text). **Not built yet:** the agent-side
-endpoints (claim, complete, fail) and their authentication, the agent
-runbook, and removal of the older OAuth/API code.
+Built and tested: schema, repository, `AgentService` limits, the owner API for
+tasks and settings, the event log with its endpoints and live stream, the
+session runner (`GET /api/agent/runner`, `POST /api/agent/runner/start` and
+`/stop`), and the Agent board with its live timeline, chat box and Start/Stop.
+
+**How a run works.** Start claims the oldest allowed task, opens the owner's own
+Chrome on the saved profile (`~/.alter-ego/browser-profile`, debug port 9222,
+override with `ALTER_EGO_BROWSER_PROFILE`, `ALTER_EGO_BROWSER_PORT`,
+`ALTER_EGO_CHROME_PATH`) and starts one Claude Agent SDK session that drives it
+through the Playwright tools. The session may use only those tools and a
+`report_task_result` tool; anything else is denied. Every step is written to the
+event log, owner chat messages are relayed into the session, and a task whose
+agent ends without reporting is marked failed. Tasks left running by a crash are
+marked failed on the next start. The session uses the installed Claude Code
+(`ALTER_EGO_CLAUDE_PATH`, default `claude` on PATH) and its existing login;
+`ALTER_EGO_AGENT_MODEL` picks the model (default `claude-sonnet-5-5`).
+
+**Verified live (2026-12-16):** a read-only LinkedIn search ran end to end
+against the signed-in browser and returned job links; nothing was submitted.
+**Not built yet:** a model and connection setting in the UI, job search results
+and mail previews on the board, and removal of the older OAuth/API code. An
+application and an email have not yet been run through the board.

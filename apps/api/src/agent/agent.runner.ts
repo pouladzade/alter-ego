@@ -1,4 +1,4 @@
-import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import type { AgentTask } from '@alter-ego/shared';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
@@ -7,6 +7,9 @@ import { buildTaskPrompt } from './agent-prompt';
 import type { AgentSession, SessionEvent, SessionFactory } from './agent-session';
 import { SESSION_FACTORY } from './agent-session';
 import { AgentService } from './agent.service';
+
+/** Opens the owner's signed-in browser before a session starts. */
+export const BROWSER_PREPARE = Symbol('AGENT_BROWSER_PREPARE');
 
 export type RunnerState = 'idle' | 'running' | 'stopping';
 
@@ -41,6 +44,9 @@ export class AgentRunner implements OnModuleInit {
   constructor(
     @Inject(AgentService) private readonly agent: AgentService,
     @Inject(SESSION_FACTORY) private readonly factory: SessionFactory,
+    @Optional()
+    @Inject(BROWSER_PREPARE)
+    private readonly prepare: (() => Promise<void>) | null = null,
   ) {}
 
   onModuleInit(): void {
@@ -136,6 +142,7 @@ export class AgentRunner implements OnModuleInit {
     let reported = false;
     let session: AgentSession;
     try {
+      await this.prepare?.();
       session = this.factory({
         prompt: buildTaskPrompt(task),
         onReport: (report) => {
