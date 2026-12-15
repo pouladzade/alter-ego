@@ -13,6 +13,7 @@ import { validation } from '../errors';
 import { AgentRunner } from './agent.runner';
 import type { RunnerStatus } from './agent.runner';
 import { AgentService } from './agent.service';
+import { AssistantService } from './assistant.service';
 import { EventStream } from './event-stream';
 
 function parse<T>(
@@ -75,6 +76,7 @@ export class AgentController {
   constructor(
     private readonly agent: AgentService,
     private readonly runner: AgentRunner,
+    private readonly assistant: AssistantService,
   ) {}
 
   @Get('tasks')
@@ -172,7 +174,7 @@ export class AgentController {
   @Post('chat')
   chat(@Req() req: AuthenticatedRequest, @Body() body: unknown): AgentEvent {
     const input = parse(agentChatInputSchema, body);
-    return this.agent.chat(ownerContextFor(req, 'agent.chat'), input.message);
+    return this.assistant.send(ownerContextFor(req, 'agent.chat'), input.message);
   }
 
   @Get('runner')

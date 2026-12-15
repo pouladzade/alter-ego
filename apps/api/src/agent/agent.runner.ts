@@ -183,8 +183,9 @@ export class AgentRunner implements OnModuleInit {
     const chat = setInterval(() => {
       for (const event of this.agent.eventsAfter(lastChatId)) {
         lastChatId = event.id;
-        if (event.type === 'owner') {
-          session.send(event.text);
+        // Only instructions the central agent explicitly relays reach the browser agent.
+        if (event.type === 'owner' && event.data?.['relay'] === true) {
+          session.send(typeof event.data['text'] === 'string' ? event.data['text'] : event.text);
         }
       }
     }, CHAT_POLL_MS);

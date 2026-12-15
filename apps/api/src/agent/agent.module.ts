@@ -5,6 +5,9 @@ import { SESSION_FACTORY, createSdkSessionFactory } from './agent-session';
 import type { SessionFactory } from './agent-session';
 import { AGENT_CLOCK, AgentService } from './agent.service';
 import { AgentController } from './agent.controller';
+import { AssistantService } from './assistant.service';
+import { createSdkTurnRunner, TURN_RUNNER } from './assistant-turn';
+import type { TurnRunner } from './assistant-turn';
 import { AgentRunner, BROWSER_PREPARE } from './agent.runner';
 import { createSdkProfileExtractor, PROFILE_EXTRACTOR } from './profile-extractor';
 import type { ProfileExtractor } from './profile-extractor';
@@ -56,14 +59,28 @@ const profileExtractor: ProfileExtractor = (input) => {
   })(input);
 };
 
+const turnRunner: TurnRunner = (input) => {
+  const claudePath = resolveClaudePath();
+  if (!claudePath) {
+    throw new Error('Claude Code was not found. Install it, or set ALTER_EGO_CLAUDE_PATH.');
+  }
+  return createSdkTurnRunner({
+    claudePath,
+    model: process.env['ALTER_EGO_AGENT_MODEL'] ?? DEFAULT_MODEL,
+    cwd: process.cwd(),
+  })(input);
+};
+
 /** Browser-first agent: task queue, limits, event log and the session runner. */
 @Module({
   controllers: [AgentController],
   providers: [
     AgentService,
     AgentRunner,
+    AssistantService,
     { provide: AGENT_CLOCK, useValue: () => new Date() },
     { provide: SESSION_FACTORY, useValue: sessionFactory },
+    { provide: TURN_RUNNER, useValue: turnRunner },
     { provide: PROFILE_EXTRACTOR, useValue: profileExtractor },
     { provide: BROWSER_PREPARE, useValue: () => ensureBrowser(browserConfig()) },
   ],

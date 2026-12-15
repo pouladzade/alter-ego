@@ -206,7 +206,10 @@ describe('AgentRunner', () => {
     service.create(OWNER, READ);
     runner.start(OWNER);
     await until(() => box.handle !== null && gate.release !== null);
-    service.chat(OWNER, 'please also check spam');
+    service.recordEvent('owner', 'To the browser agent: please also check spam', {
+      data: { relay: true, text: 'please also check spam' },
+    });
+    service.chat(OWNER, 'a private note that must not be relayed');
     await until(() => (box.handle?.sent.length ?? 0) > 0);
     expect(box.handle?.sent).toEqual(['please also check spam']);
     gate.release?.();
