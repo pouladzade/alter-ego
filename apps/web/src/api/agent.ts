@@ -46,3 +46,7 @@ export function startRunner(): Promise<RunnerStatus> {
 export function stopRunner(): Promise<RunnerStatus> {
   return postJson<RunnerStatus>('/api/agent/runner/stop', {});
 }
+
+export function importAgentProfile(text: string): Promise<AgentSettings> {
+  return postJson<AgentSettings>('/api/agent/profile/import', { text });
+}

@@ -13,6 +13,7 @@ import {
   fetchAgentSettings,
   fetchAgentTasks,
   fetchRunner,
+  importAgentProfile,
   startRunner,
   stopRunner,
   updateAgentSettings,
@@ -213,7 +214,11 @@ export function AgentView() {
             capReached={capReached}
           />
           <AddTask onCreate={(input) => act(() => createAgentTask(input))} />
-          <Profile settings={settings} onSave={(patch) => act(() => updateAgentSettings(patch))} />
+          <Profile
+            settings={settings}
+            onSave={(patch) => act(() => updateAgentSettings(patch))}
+            onChanged={() => void refresh()}
+          />
           <Limits settings={settings} onSave={(patch) => act(() => updateAgentSettings(patch))} />
         </aside>
       </div>
@@ -655,16 +660,62 @@ function Limits({
 function Profile({
   settings,
   onSave,
+  onChanged,
 }: {
   settings: AgentSettings;
   onSave: (patch: Partial<AgentSettings>) => Promise<void>;
+  onChanged: () => void;
 }) {
   const [text, setText] = useState(settings.profile);
   const [saved, setSaved] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const [reading, setReading] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const dirty = text !== settings.profile;
+
+  async function fill() {
+    setReading(true);
+    setImportError(null);
+    try {
+      const next = await importAgentProfile(pasted);
+      setText(next.profile);
+      setPasted('');
+      setSaved(true);
+      onChanged();
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setReading(false);
+    }
+  }
   return (
     <section className="ag-card" aria-label="About you">
       <h2 className="ag-h">About you</h2>
+      <div className="ag-form">
+        <label>
+          Paste anything about you
+          <textarea
+            rows={4}
+            placeholder="Your resume, a LinkedIn About section, an email with your details…"
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+            disabled={reading}
+          />
+        </label>
+        <button
+          type="button"
+          className="ag-ghost"
+          disabled={reading || pasted.trim().length === 0}
+          onClick={() => void fill()}
+        >
+          {reading ? 'Reading…' : 'Fill my profile'}
+        </button>
+        {importError && (
+          <p className="ag-banner ag-banner-error" role="alert">
+            {importError}
+          </p>
+        )}
+      </div>
       <form
         className="ag-form"
         onSubmit={(e) => {

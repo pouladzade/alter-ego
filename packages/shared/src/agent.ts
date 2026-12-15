@@ -170,3 +170,8 @@ export type AgentEvent = z.infer<typeof agentEventSchema>;
 export const agentChatInputSchema = z.object({
   message: z.string().trim().min(1).max(4000),
 });
+
+/** Text the owner pastes (resume, notes, an email) to fill the profile. */
+export const profileImportInputSchema = z.object({
+  text: z.string().trim().min(1).max(60000),
+});

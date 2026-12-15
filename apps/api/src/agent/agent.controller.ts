@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type { AgentEvent, AgentSettings, AgentTask } from '@alter-ego/shared';
 import {
   agentChatInputSchema,
+  profileImportInputSchema,
   createAgentTaskInputSchema,
   updateAgentSettingsInputSchema,
 } from '@alter-ego/shared';
@@ -187,5 +188,11 @@ export class AgentController {
   @Post('runner/stop')
   runnerStop(@Req() req: AuthenticatedRequest): Promise<RunnerStatus> {
     return this.runner.stop(ownerContextFor(req, 'agent.runner.stop'));
+  }
+
+  @Post('profile/import')
+  importProfile(@Req() req: AuthenticatedRequest, @Body() body: unknown): Promise<AgentSettings> {
+    const input = parse(profileImportInputSchema, body);
+    return this.agent.importProfile(ownerContextFor(req, 'agent.profile.import'), input.text);
   }
 }

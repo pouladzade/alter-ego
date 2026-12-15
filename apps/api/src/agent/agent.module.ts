@@ -6,6 +6,8 @@ import type { SessionFactory } from './agent-session';
 import { AGENT_CLOCK, AgentService } from './agent.service';
 import { AgentController } from './agent.controller';
 import { AgentRunner, BROWSER_PREPARE } from './agent.runner';
+import { createSdkProfileExtractor, PROFILE_EXTRACTOR } from './profile-extractor';
+import type { ProfileExtractor } from './profile-extractor';
 import { browserConfig, cdpEndpoint, ensureBrowser } from './browser';
 
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
@@ -40,6 +42,20 @@ const sessionFactory: SessionFactory = (request) => {
   })(request);
 };
 
+const profileExtractor: ProfileExtractor = (input) => {
+  const claudePath = resolveClaudePath();
+  if (!claudePath) {
+    return Promise.reject(
+      new Error('Claude Code was not found. Install it, or set ALTER_EGO_CLAUDE_PATH.'),
+    );
+  }
+  return createSdkProfileExtractor({
+    claudePath,
+    model: process.env['ALTER_EGO_AGENT_MODEL'] ?? DEFAULT_MODEL,
+    cwd: process.cwd(),
+  })(input);
+};
+
 /** Browser-first agent: task queue, limits, event log and the session runner. */
 @Module({
   controllers: [AgentController],
@@ -48,6 +64,7 @@ const sessionFactory: SessionFactory = (request) => {
     AgentRunner,
     { provide: AGENT_CLOCK, useValue: () => new Date() },
     { provide: SESSION_FACTORY, useValue: sessionFactory },
+    { provide: PROFILE_EXTRACTOR, useValue: profileExtractor },
     { provide: BROWSER_PREPARE, useValue: () => ensureBrowser(browserConfig()) },
   ],
   exports: [AgentService, AgentRunner],

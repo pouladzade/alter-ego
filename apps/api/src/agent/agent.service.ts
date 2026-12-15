@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type {
   AgentClaimBlock,
   AgentClaimResult,
@@ -14,6 +14,8 @@ import { AgentEventRepository, AgentTaskRepository, AuditRepository } from '@alt
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
 import { AppException, notFound } from '../errors';
+import type { ProfileExtractor } from './profile-extractor';
+import { PROFILE_EXTRACTOR } from './profile-extractor';
 
 function conflict(message: string): AppException {
   return new AppException('CONFLICT', message, 409);
@@ -44,6 +46,9 @@ export class AgentService {
     @Inject(AgentEventRepository) private readonly events: AgentEventRepository,
     @Inject(AuditRepository) private readonly audit: AuditRepository,
     @Inject(AGENT_CLOCK) private readonly clock: Clock,
+    @Optional()
+    @Inject(PROFILE_EXTRACTOR)
+    private readonly extractor: ProfileExtractor | null = null,
   ) {}
 
   /* ------------------------------ owner side ------------------------------ */
@@ -187,6 +192,42 @@ export class AgentService {
       reason: message,
     });
     return event;
+  }
+
+  /**
+   * Reads pasted text (resume, notes, an email) and merges the facts into the
+   * owner's profile. The pasted text is never stored or written to the audit log.
+   */
+  async importProfile(ctx: AuthorizationContext, pasted: string): Promise<AgentSettings> {
+    requireOwner(ctx);
+    if (!this.extractor) {
+      throw conflict('profile import is not available: no model connection is configured');
+    }
+    const current = this.tasks.getSettings().profile;
+    let merged: string;
+    try {
+      merged = (await this.extractor({ current, pasted })).trim();
+    } catch (error) {
+      throw conflict(
+        `could not read the text: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    if (merged.length === 0) {
+      throw conflict('the model found no facts in that text; your profile was not changed');
+    }
+    if (merged.length > 8000) {
+      throw conflict('the resulting profile is too long; paste a shorter text');
+    }
+    const settings = this.tasks.updateSettings({ profile: merged });
+    this.audit.record({
+      actor: 'owner',
+      action: 'agent_profile.imported',
+      decision: 'allow',
+      targetType: 'agent_settings',
+      targetId: null,
+      reason: `pasted ${pasted.length} characters; profile is now ${merged.length} characters`,
+    });
+    return settings;
   }
 
   /** Internal: events after an id, for the runner (no owner check). */
