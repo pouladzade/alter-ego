@@ -4,6 +4,7 @@ import {
   openDatabase,
   runMigrations,
   allMigrations,
+  AgentEventRepository,
   AgentTaskRepository,
   AuditRepository,
 } from '@alter-ego/storage';
@@ -29,9 +30,10 @@ function fixture(start = '2026-12-15T10:00:00.000Z') {
   const db = openDatabase(':memory:');
   runMigrations(db, allMigrations);
   const repo = new AgentTaskRepository(db);
+  const events = new AgentEventRepository(db);
   const audit = new AuditRepository(db);
   const clock = { now: new Date(start) };
-  const service = new AgentService(repo, audit, () => clock.now);
+  const service = new AgentService(repo, events, audit, () => clock.now);
   const advance = (seconds: number): void => {
     clock.now = new Date(clock.now.getTime() + seconds * 1000);
   };
@@ -192,6 +194,57 @@ describe('AgentService limits', () => {
     const actions = f.audit.list().map((e) => e.action);
     expect(actions).toEqual(
       expect.arrayContaining(['agent_task.queued', 'agent_task.started', 'agent_task.succeeded']),
+    );
+  });
+});
+
+describe('AgentService event log', () => {
+  it('records an event with the injected clock and returns it', () => {
+    const f = fixture('2026-12-15T10:00:00.000Z');
+    const event = f.service.recordEvent('tool', 'click', { taskId: 't1', data: { x: 1 } });
+    expect(event).toMatchObject({ taskId: 't1', type: 'tool', text: 'click', data: { x: 1 } });
+    expect(event.at).toBe('2026-12-15T10:00:00.000Z');
+    expect(event.id).toBe(1);
+  });
+
+  it('lists events owner-only and honours afterId and taskId', () => {
+    const f = fixture();
+    f.service.recordEvent('status', 'first', { taskId: 'a' });
+    f.service.recordEvent('status', 'second', { taskId: 'a' });
+    f.service.recordEvent('status', 'other', { taskId: 'b' });
+
+    expect(f.service.listEvents(OWNER, {}).map((e) => e.text)).toEqual([
+      'first',
+      'second',
+      'other',
+    ]);
+    expect(f.service.listEvents(OWNER, { afterId: 1 }).map((e) => e.text)).toEqual([
+      'second',
+      'other',
+    ]);
+    expect(f.service.listEvents(OWNER, { taskId: 'a' }).map((e) => e.text)).toEqual([
+      'first',
+      'second',
+    ]);
+  });
+
+  it('rejects listEvents and chat for a non-owner principal', () => {
+    const f = fixture();
+    const worker: AuthorizationContext = { ...OWNER, principal: 'worker' };
+    expect(() => f.service.listEvents(worker, {})).toThrow(/only the owner/);
+    expect(() => f.service.chat(worker, 'hello')).toThrow(/only the owner/);
+  });
+
+  it('chat appends an owner event and writes an audit entry', () => {
+    const f = fixture();
+    const event = f.service.chat(OWNER, 'hello board');
+    expect(event.type).toBe('owner');
+    expect(event.text).toBe('hello board');
+    expect(event.taskId).toBeNull();
+
+    const entries = f.audit.list();
+    expect(entries.some((e) => e.action === 'agent.chat' && e.targetId === String(event.id))).toBe(
+      true,
     );
   });
 });

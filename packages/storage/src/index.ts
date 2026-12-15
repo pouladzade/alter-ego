@@ -14,6 +14,7 @@ export * from './repositories/owner-session.repository';
 export * from './repositories/grant.repository';
 export * from './repositories/approval.repository';
 export * from './repositories/agent-task.repository';
+export * from './repositories/agent-event.repository';
 export * from './repositories/audit.repository';
 export * from './repositories/action.repository';
 export * from './repositories/workflow.repository';

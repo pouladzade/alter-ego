@@ -135,3 +135,35 @@ export const failAgentTaskInputSchema = z.object({
   /** A site warning, CAPTCHA, or restriction notice: pauses the agent. */
   warning: z.boolean().default(false),
 });
+
+/* -------------------------------------------------------------------------- */
+/* Agent event log                                                            */
+/*                                                                            */
+/* Every step the browser agent takes, and every owner chat message, is one   */
+/* row in `agent_event`. The board renders these rows as a live timeline,     */
+/* with errors surfaced prominently.                                          */
+/* -------------------------------------------------------------------------- */
+
+export const agentEventTypeSchema = z.enum([
+  'owner', // chat message typed by the owner
+  'assistant', // text the agent wrote
+  'tool', // agent called a tool: text = tool name, data = input
+  'tool_result', // tool output: text = short summary, data = details
+  'status', // lifecycle: started, paused, stopped, task claimed/finished
+  'error', // anything that went wrong: text = readable message
+]);
+export type AgentEventType = z.infer<typeof agentEventTypeSchema>;
+
+export const agentEventSchema = z.object({
+  id: z.number().int(), // autoincrement, defines order
+  taskId: z.string().nullable(),
+  at: z.string(), // ISO timestamp
+  type: agentEventTypeSchema,
+  text: z.string(),
+  data: z.record(z.string(), z.unknown()).nullable(),
+});
+export type AgentEvent = z.infer<typeof agentEventSchema>;
+
+export const agentChatInputSchema = z.object({
+  message: z.string().trim().min(1).max(4000),
+});

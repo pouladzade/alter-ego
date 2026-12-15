@@ -32,6 +32,7 @@ import {
   MailImportRepository,
   MailDispatchRepository,
   AgentTaskRepository,
+  AgentEventRepository,
   JobSourceRepository,
   ProviderRepository,
   UnavailableVectorSearchAdapter,
@@ -196,6 +197,11 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       inject: [DATABASE],
     },
     {
+      provide: AgentEventRepository,
+      useFactory: (db: DatabaseConnection): AgentEventRepository => new AgentEventRepository(db),
+      inject: [DATABASE],
+    },
+    {
       provide: JobSourceRepository,
       useFactory: (db: DatabaseConnection): JobSourceRepository => new JobSourceRepository(db),
       inject: [DATABASE],
@@ -236,6 +242,7 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     MailImportRepository,
     MailDispatchRepository,
     AgentTaskRepository,
+    AgentEventRepository,
     JobSourceRepository,
     ProviderRepository,
     'VectorSearchAdapter',

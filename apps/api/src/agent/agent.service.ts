@@ -2,13 +2,15 @@ import { Inject, Injectable } from '@nestjs/common';
 import type {
   AgentClaimBlock,
   AgentClaimResult,
+  AgentEvent,
+  AgentEventType,
   AgentSettings,
   AgentTask,
   CreateAgentTaskInput,
   UpdateAgentSettingsInput,
 } from '@alter-ego/shared';
 import { SUBMISSION_KINDS } from '@alter-ego/shared';
-import { AgentTaskRepository, AuditRepository } from '@alter-ego/storage';
+import { AgentEventRepository, AgentTaskRepository, AuditRepository } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
 import { AppException, notFound } from '../errors';
@@ -39,6 +41,7 @@ function blocked(reason: AgentClaimBlock, retryAfterSeconds: number | null): Age
 export class AgentService {
   constructor(
     @Inject(AgentTaskRepository) private readonly tasks: AgentTaskRepository,
+    @Inject(AgentEventRepository) private readonly events: AgentEventRepository,
     @Inject(AuditRepository) private readonly audit: AuditRepository,
     @Inject(AGENT_CLOCK) private readonly clock: Clock,
   ) {}
@@ -142,6 +145,48 @@ export class AgentService {
       this.record('agent', 'agent.paused_on_warning', task, error);
     }
     return this.tasks.get(id) as AgentTask;
+  }
+
+  /* ------------------------------ event log ------------------------------ */
+
+  /**
+   * Records one agent event (internal; no owner check — the runner calls it).
+   * The timestamp comes from the injected clock so ordering is testable.
+   */
+  recordEvent(
+    type: AgentEventType,
+    text: string,
+    options: { taskId?: string | null; data?: Record<string, unknown> | null } = {},
+  ): AgentEvent {
+    return this.events.append({
+      taskId: options.taskId ?? null,
+      type,
+      text,
+      data: options.data ?? null,
+      at: this.clock().toISOString(),
+    });
+  }
+
+  listEvents(
+    ctx: AuthorizationContext,
+    options: { afterId?: number; taskId?: string; limit?: number } = {},
+  ): AgentEvent[] {
+    requireOwner(ctx);
+    return this.events.list(options);
+  }
+
+  chat(ctx: AuthorizationContext, message: string): AgentEvent {
+    requireOwner(ctx);
+    const event = this.recordEvent('owner', message);
+    this.audit.record({
+      actor: 'owner',
+      action: 'agent.chat',
+      decision: 'allow',
+      targetType: 'agent_event',
+      targetId: String(event.id),
+      reason: message,
+    });
+    return event;
   }
 
   /* -------------------------------- limits -------------------------------- */
