@@ -1,5 +1,12 @@
 # Gmail connector and LinkedIn-assisted job source
 
+> **Superseded in part (2026-12-15).** The owner chose a browser-first approach:
+> Gmail and LinkedIn are driven through the owner's logged-in browser, not
+> OAuth/APIs, and live actions are allowed within owner-set limits. See
+> [20](20-browser-agent.md) and [13](13-decisions.md). The OAuth connector and
+> handoff-only rules below describe the code that still exists but is no longer
+> the direction.
+
 Specification established 2026-12-12; implemented 2026-12-13; local web UI
 completion slice (secret-key panel, mailbox search & select, full reply
 pipeline) implemented 2026-12-14. The owner-assisted LinkedIn job application

@@ -1,7 +1,20 @@
 # Active context — alter-ego
 
-Updated **2026-12-14**. This file records current engineering state; the
+Updated **2026-12-15**. This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
+
+## Browser-first agent board (2026-12-15)
+
+Owner direction: Gmail and LinkedIn are driven through the owner's logged-in
+browser ([20](../20-browser-agent.md)). Built on branch
+`feat/browser-agent-board`: migration 010, `AgentTaskRepository`, `AgentService`
+(queue, limits, pause on site warning, audit), owner API, and the Agent board
+view. Evidence: `pnpm check` green (api 198, storage 61, web 10, shared 2 passed,
+1 skipped); the board was loaded in a browser against a throwaway database and a
+task was queued from the form. A live Easy Apply form was driven through the
+Playwright tools up to its screening-questions page; no application was
+submitted. Not built: agent-side claim/complete/fail endpoints and auth, the
+agent runbook, removal of the older OAuth/API code.
 
 ## Repository and review state
 
