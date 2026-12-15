@@ -64,6 +64,30 @@ line: it never invents experience, employers, degrees, skills or legal facts
 the owner has not stated; a required question that can only be answered that
 way fails the task with the question named.
 
+## Central agent: two doors onto the same data
+
+Every operation has two doors: **manual** (the board and its forms) and **AI**
+(the chat box, answered by the central agent). Both call the same service
+methods with the owner's own authorization context, so limits, validation and
+audit logging apply identically and the screens always show what the agent
+changed. The agent is one resumable Claude Agent SDK conversation. Its tools
+(`apps/api/src/agent/assistant-tools.ts`) are: read and update the profile,
+list, add and cancel tasks, runner status, start and stop, read and change the
+limits and autopilot switch, read the recent log, and `tell_browser_agent`,
+which relays an instruction to the browser agent while it works. Only that last
+tool reaches the browser agent; plain chat never does. Replies, tool calls and
+errors appear in the same live timeline as the browser agent's steps (replies
+carry `source: assistant` and no task id).
+
+Outward actions stay behind the queue: the chat agent queues an application or
+email and the runner submits it under the daily cap and pacing. The chat agent
+cannot bypass those limits and may queue a submission only when the owner asked.
+
+**Not yet connected:** memory facts, documents, cases and approvals. Reaching
+them from the chat agent needs a decision on how it relates to the grants model
+(owner-delegated full access versus per-claim grants), because those stores are
+governed by grants today.
+
 ## Verification
 
 Outcomes are confirmed from page state (for example the job appearing in
