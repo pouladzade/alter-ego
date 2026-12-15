@@ -1,0 +1,137 @@
+import { z } from 'zod';
+
+/* -------------------------------------------------------------------------- */
+/* Browser-first agent tasks                                                  */
+/*                                                                            */
+/* The app is the control plane (queue, limits, pause switch, action log). A  */
+/* browser agent (Claude with Playwright tools, attached to the owner's       */
+/* logged-in Chrome) pulls tasks, performs them in the browser, and reports   */
+/* results. No Gmail API, OAuth, or LinkedIn API is involved.                 */
+/* -------------------------------------------------------------------------- */
+
+export const agentTaskKindSchema = z.enum([
+  'linkedin_search',
+  'linkedin_apply',
+  'gmail_read',
+  'gmail_send',
+]);
+export type AgentTaskKind = z.infer<typeof agentTaskKindSchema>;
+
+/** Kinds that change the outside world and therefore count against limits. */
+export const SUBMISSION_KINDS: readonly AgentTaskKind[] = ['linkedin_apply', 'gmail_send'];
+
+export const agentTaskStatusSchema = z.enum([
+  'queued',
+  'running',
+  'succeeded',
+  'failed',
+  'cancelled',
+]);
+export type AgentTaskStatus = z.infer<typeof agentTaskStatusSchema>;
+
+const httpsLinkedInUrl = z
+  .string()
+  .url()
+  .refine((u) => {
+    try {
+      const url = new URL(u);
+      return url.protocol === 'https:' && /(^|\.)linkedin\.com$/.test(url.hostname);
+    } catch {
+      return false;
+    }
+  }, 'must be an https://linkedin.com URL');
+
+export const linkedinSearchPayloadSchema = z.object({
+  keywords: z.string().min(1).max(200),
+  location: z.string().max(200).default(''),
+  easyApplyOnly: z.boolean().default(true),
+});
+export const linkedinApplyPayloadSchema = z.object({
+  jobUrl: httpsLinkedInUrl,
+  title: z.string().max(300).optional(),
+  company: z.string().max(300).optional(),
+  /** Owner-approved answers for screening questions, keyed by a short label. */
+  answers: z.record(z.string().max(100), z.string().max(2000)).default({}),
+});
+export const gmailReadPayloadSchema = z.object({
+  query: z.string().min(1).max(500),
+  maxResults: z.number().int().min(1).max(50).default(10),
+});
+export const gmailSendPayloadSchema = z.object({
+  to: z.string().email(),
+  subject: z.string().min(1).max(300),
+  body: z.string().min(1).max(20_000),
+});
+
+export const createAgentTaskInputSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('linkedin_search'), payload: linkedinSearchPayloadSchema }),
+  z.object({ kind: z.literal('linkedin_apply'), payload: linkedinApplyPayloadSchema }),
+  z.object({ kind: z.literal('gmail_read'), payload: gmailReadPayloadSchema }),
+  z.object({ kind: z.literal('gmail_send'), payload: gmailSendPayloadSchema }),
+]);
+export type CreateAgentTaskInput = z.infer<typeof createAgentTaskInputSchema>;
+
+export const agentTaskSchema = z.object({
+  id: z.string(),
+  kind: agentTaskKindSchema,
+  status: agentTaskStatusSchema,
+  payload: z.record(z.string(), z.unknown()),
+  result: z.record(z.string(), z.unknown()).nullable(),
+  error: z.string().nullable(),
+  createdAt: z.string(),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+});
+export type AgentTask = z.infer<typeof agentTaskSchema>;
+
+export const agentSettingsSchema = z.object({
+  paused: z.boolean(),
+  pausedReason: z.string().nullable(),
+  /** Max submissions (applications + emails) per UTC day. */
+  dailyCap: z.number().int().min(0).max(500),
+  /** Minimum seconds between two submissions (owner rule: about 60). */
+  pacingSeconds: z.number().int().min(0).max(3600),
+  /** After this many submissions in a row, take a break. */
+  breakAfter: z.number().int().min(1).max(100),
+  breakMinutes: z.number().int().min(0).max(240),
+  updatedAt: z.string(),
+});
+export type AgentSettings = z.infer<typeof agentSettingsSchema>;
+
+export const updateAgentSettingsInputSchema = z
+  .object({
+    paused: z.boolean(),
+    dailyCap: z.number().int().min(0).max(500),
+    pacingSeconds: z.number().int().min(0).max(3600),
+    breakAfter: z.number().int().min(1).max(100),
+    breakMinutes: z.number().int().min(0).max(240),
+  })
+  .partial();
+export type UpdateAgentSettingsInput = z.infer<typeof updateAgentSettingsInputSchema>;
+
+/** Why `claim` returned no task. */
+export const agentClaimBlockSchema = z.enum([
+  'paused',
+  'busy',
+  'empty',
+  'daily_cap',
+  'pacing',
+  'break',
+]);
+export type AgentClaimBlock = z.infer<typeof agentClaimBlockSchema>;
+
+export const agentClaimResultSchema = z.object({
+  task: agentTaskSchema.nullable(),
+  blocked: agentClaimBlockSchema.nullable(),
+  retryAfterSeconds: z.number().int().nullable(),
+});
+export type AgentClaimResult = z.infer<typeof agentClaimResultSchema>;
+
+export const completeAgentTaskInputSchema = z.object({
+  result: z.record(z.string(), z.unknown()).default({}),
+});
+export const failAgentTaskInputSchema = z.object({
+  error: z.string().min(1).max(2000),
+  /** A site warning, CAPTCHA, or restriction notice: pauses the agent. */
+  warning: z.boolean().default(false),
+});
