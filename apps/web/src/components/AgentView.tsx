@@ -12,8 +12,12 @@ import {
   createAgentTask,
   fetchAgentSettings,
   fetchAgentTasks,
+  fetchRunner,
+  startRunner,
+  stopRunner,
   updateAgentSettings,
 } from '../api/agent';
+import type { RunnerStatus } from '../api/agent';
 import { AgentLive } from './AgentLive';
 import './agent.css';
 
@@ -83,14 +87,16 @@ function parseAnswers(text: string): Record<string, string> {
 export function AgentView() {
   const [tasks, setTasks] = useState<AgentTask[] | null>(null);
   const [settings, setSettings] = useState<AgentSettings | null>(null);
+  const [runner, setRunner] = useState<RunnerStatus>({ state: 'idle', taskId: null });
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const refresh = useCallback(async () => {
     try {
-      const [t, s] = await Promise.all([fetchAgentTasks(), fetchAgentSettings()]);
+      const [t, s, r] = await Promise.all([fetchAgentTasks(), fetchAgentSettings(), fetchRunner()]);
       setTasks(t);
       setSettings(s);
+      setRunner(r);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -174,7 +180,15 @@ export function AgentView() {
 
       <div className="ag-grid">
         <div className="ag-col">
-          <Bay running={view.running} now={now} paused={settings.paused} />
+          <Bay
+            running={view.running}
+            now={now}
+            paused={settings.paused}
+            runner={runner}
+            queued={view.queued.length}
+            onStart={() => void act(startRunner)}
+            onStop={() => void act(stopRunner)}
+          />
           <AgentLive />
           <Rack
             title="Queue"
@@ -269,16 +283,55 @@ function Capacity({
 
 /* ----------------------------------- strips -------------------------------- */
 
-function Bay({ running, now, paused }: { running: AgentTask[]; now: number; paused: boolean }) {
+function Bay({
+  running,
+  now,
+  paused,
+  runner,
+  queued,
+  onStart,
+  onStop,
+}: {
+  running: AgentTask[];
+  now: number;
+  paused: boolean;
+  runner: RunnerStatus;
+  queued: number;
+  onStart: () => void;
+  onStop: () => void;
+}) {
+  const active = runner.state !== 'idle';
+  const idleText = paused
+    ? 'Autopilot is off. Turn it on, then press Start.'
+    : queued === 0
+      ? 'The agent is idle. Add a task, then press Start.'
+      : 'The agent is idle. Press Start to work through the queue.';
   return (
     <section className="ag-bay" aria-label="Working now">
-      <h2 className="ag-h">Working now</h2>
+      <div className="ag-bay-head">
+        <h2 className="ag-h">Working now</h2>
+        {active ? (
+          <button
+            type="button"
+            className="ag-run ag-run-stop"
+            onClick={onStop}
+            disabled={runner.state === 'stopping'}
+          >
+            {runner.state === 'stopping' ? 'Stopping…' : 'Stop'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="ag-run"
+            onClick={onStart}
+            disabled={paused || queued === 0}
+          >
+            Start
+          </button>
+        )}
+      </div>
       {running.length === 0 ? (
-        <p className="ag-idle">
-          {paused
-            ? 'The agent is paused and will not pick up work.'
-            : 'The agent is idle. Tell Claude “run the agent queue” to start it.'}
-        </p>
+        <p className="ag-idle">{active ? 'Starting the next task…' : idleText}</p>
       ) : (
         running.map((t) => <Strip key={t.id} task={t} now={now} />)
       )}

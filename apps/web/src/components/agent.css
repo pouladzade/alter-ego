@@ -907,3 +907,46 @@
     flex-wrap: wrap;
   }
 }
+
+.ag-bay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ag-run {
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 8px 22px;
+  border: 2px solid #0f2a43;
+  border-radius: 6px;
+  background: #0f2a43;
+  color: #fff;
+  cursor: pointer;
+}
+
+.ag-run:hover:not(:disabled) {
+  background: #14385a;
+}
+
+.ag-run:focus-visible {
+  outline: 3px solid #e8590c;
+  outline-offset: 2px;
+}
+
+.ag-run:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ag-run-stop {
+  background: #c92a2a;
+  border-color: #c92a2a;
+}
+
+.ag-run-stop:hover:not(:disabled) {
+  background: #a61e1e;
+}

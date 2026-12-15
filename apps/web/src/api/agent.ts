@@ -29,3 +29,20 @@ export function fetchAgentEvents(afterId?: number): Promise<AgentEvent[]> {
 export function sendAgentChat(message: string): Promise<AgentEvent> {
   return postJson<AgentEvent>('/api/agent/chat', { message });
 }
+
+export interface RunnerStatus {
+  state: 'idle' | 'running' | 'stopping';
+  taskId: string | null;
+}
+
+export function fetchRunner(): Promise<RunnerStatus> {
+  return getJson<RunnerStatus>('/api/agent/runner');
+}
+
+export function startRunner(): Promise<RunnerStatus> {
+  return postJson<RunnerStatus>('/api/agent/runner/start', {});
+}
+
+export function stopRunner(): Promise<RunnerStatus> {
+  return postJson<RunnerStatus>('/api/agent/runner/stop', {});
+}
