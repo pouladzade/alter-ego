@@ -29,6 +29,7 @@ adoption. Do not present proposals as working features
 | Browser first for Gmail and LinkedIn (2026-12-15)             | Settled | Owner direction: the agent drives the owner's logged-in browser (Playwright tools); no Gmail OAuth/API; live actions allowed within owner limits ([20](20-browser-agent.md)).                                                                                                                                          |
 | Central chat agent acts as the owner (2026-12-16)             | Settled | Owner decision: the chat agent reads and changes the owner's data as the owner (owner-delegated full access, not per-claim grants). Every data-changing tool call is written to the audit log first; outward actions (applications, emails) only go through the task queue and its limits ([20](20-browser-agent.md)). |
 | Public repository, MIT license, hosted CI (2026-12-16)        | Settled | The repository is public under the MIT license. CI runs on GitHub-hosted runners, actions are pinned by SHA, outside-contributor workflows need owner approval, and `main` requires the `checks` job ([10](10-engineering.md)).                                                                                        |
+| Voice (2026-12-16)                                            | Settled | Local push-to-talk speech to text (Whisper small, English only), review before send, no cloud or browser speech services, no stored audio; "stop" bypasses the model. Spoken requests use the same agent, limits and audit as typed ones ([22](22-voice-plan.md)).                                                     |
 
 ## Foundations decisions (resolved 2026-12-13)
 
@@ -166,4 +167,3 @@ remain unexercised, and browser dispatch is still disabled
 - Proposals become settled when their gate evidence exists and is reviewed.
 - Spec changes update the affected documents in the same change; the review
   date is stamped. Unresolved gates stay visible until resolved.
-  | Voice (2026-12-16) | Local push-to-talk speech to text (Whisper small, English), review before send, no cloud or browser speech services, no stored audio; "stop" bypasses the model | Keeps audio on the laptop and spoken requests under the same limits and audit as typed ones. See [22](22-voice-plan.md). |
