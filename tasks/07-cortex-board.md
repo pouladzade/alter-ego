@@ -39,6 +39,17 @@ theming already exist from task 06; use them, add no raw colors.
    high contrast behave as components.md says (no mesh, no halo in high
    contrast).
 
+7. **Mail & Jobs view** (the old OAuth screen was removed in task 05): a new
+   `MailJobsView` for the orbit destination, as in `screens.md` ("Mail & Jobs"
+   row). It shows only what the browser agent actually retrieved: read the
+   `result`/`details` of finished `gmail_read` and `linkedin_search` tasks that
+   the existing task API already returns (inspect `apps/web/src/components/taskDetail.ts`
+   for how results are parsed and reuse it). Tabs Mail / Jobs, search box over the
+   loaded records, selected item panel, and "Queue send" / "Queue search" actions
+   that open the existing add-to-queue form on the board. No new API routes. Empty
+   text: "No mail/jobs retrieved yet." Add a pure, tested function that turns tasks
+   into display records.
+
 ## Do not
 
 - No API, schema or migration changes. No fake or demo activity.
