@@ -42,7 +42,7 @@ limits and the same audit log as a typed one.
   default.
 - Setup: a "Voice" section in Settings shows whether the model file is present,
   downloads it on request (checksum verified), and tests the microphone.
-- Language: auto-detect, with a setting to pin English or German.
+- Language: English.
 
 **Phase 2: spoken replies (text to speech).**
 
@@ -84,14 +84,14 @@ Not planned: wake word, phone or remote access, voice cloning, storing recording
 - The Cortex field gets no extra effects for voice; it keeps showing real agent events
   only.
 
-## Open decisions for the owner
+## Decisions (settled 2026-12-16)
 
-1. Which languages to support first (English and German assumed).
-2. Whisper model size: small (about 0.5 GB, fast, good) or medium (about 1.5 GB,
-   better for accents). Recommendation: small.
-3. Auto-send after transcription, or always review first. Recommendation: review.
-4. Whether browser speech recognition may exist as an opt-in fallback despite sending
-   audio to a third party. Recommendation: no.
+1. Language: English only. The transcriber is pinned to English; more languages
+   can be added later through a setting.
+2. Model: Whisper small (about 0.5 GB).
+3. The owner reviews the transcript in the chat box and sends it; auto-send is an
+   off-by-default setting.
+4. No browser speech recognition fallback: audio never goes to a third party.
 
 ## Task breakdown (for worker tasks)
 

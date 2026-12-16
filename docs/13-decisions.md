@@ -166,3 +166,4 @@ remain unexercised, and browser dispatch is still disabled
 - Proposals become settled when their gate evidence exists and is reviewed.
 - Spec changes update the affected documents in the same change; the review
   date is stamped. Unresolved gates stay visible until resolved.
+  | Voice (2026-12-16) | Local push-to-talk speech to text (Whisper small, English), review before send, no cloud or browser speech services, no stored audio; "stop" bypasses the model | Keeps audio on the laptop and spoken requests under the same limits and audit as typed ones. See [22](22-voice-plan.md). |
