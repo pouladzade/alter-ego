@@ -60,7 +60,8 @@ against a checksum committed in the repository, and loaded only from that path.
    throttled so it does not starve the agent runner. Deleted files invalidate their
    rows (already implemented).
 4. **Hybrid search.** `RetrievalService.search` runs FTS and a sqlite-vec nearest
-   neighbour query, merges them with reciprocal rank fusion, and returns the same
+   neighbour query, merges them (fusion method chosen from measurements, see the
+   spike results), and returns the same
    hit shape with citations. If vectors are unavailable it returns FTS results and
    says so in the response, not silently.
 5. **Surface.** The health panel and Settings show model state (missing,
@@ -77,11 +78,41 @@ against a checksum committed in the repository, and loaded only from that path.
 - Backups include `passage_embedding` or skip it; restore triggers a rebuild if the
   generation or model version differs.
 
+## Spike results (2026-12-16)
+
+Model `Xenova/multilingual-e5-small`, 8-bit quantized ONNX, run with
+`@huggingface/transformers` in Node on the owner's laptop (CPU). The set is
+synthetic: 36 passages (18 English and German pairs on everyday topics), 44 queries
+(28 paraphrases in English and German that share almost no words with the passage,
+8 more paraphrases, and 8 exact-term queries such as an identifier or a rare word).
+Relevant passages are both languages of the same topic.
+
+| Measure                         | Keyword (FTS5) | Vector   | Hybrid (rank fusion) |
+| ------------------------------- | -------------- | -------- | -------------------- |
+| Recall at 5, all queries        | 0.31           | **0.93** | 0.78                 |
+| Recall at 5, paraphrase queries | 0.18           | **0.93** | 0.75                 |
+| Recall at 5, exact-term queries | 0.88           | **0.94** | 0.94                 |
+
+- Cost: about 4 ms to embed one passage, 2.5 ms per query, model load under one
+  second when cached (about 55 s the first time, which is the download), 130 MB on
+  disk, about 500 MB resident memory.
+- Vector search finds the German passage for an English question and the other way
+  round; keyword search cannot.
+- Hybrid with equal rank weights was worse than vector alone, because keyword
+  matches on common words push irrelevant passages into the top five. A 0.3 weight
+  on keywords did not change the result on this small set.
+- Caveat: 36 passages is too small to tune fusion. The gate result is "vector
+  search is clearly worth adopting"; the fusion method is a phase 4 decision to be
+  measured on a larger synthetic corpus. Candidates: vector first with keyword hits
+  only as extra candidates, or score-based fusion with a keyword score threshold.
+
+Gate decision: the embedder gate closes in favour of `multilingual-e5-small`.
+
 ## Decisions for the owner
 
-1. Approve a one-time model download of about 120 MB into the data directory.
-2. Confirm multilingual (English and German) as the requirement. If documents are
-   English only, the smaller English model is cheaper and faster.
+1. Approved 2026-12-16: a one-time model download of about 130 MB into the data
+   directory.
+2. Approved 2026-12-16: multilingual (English and German) is the requirement.
 
 ## Task breakdown
 
