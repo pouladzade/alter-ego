@@ -6,6 +6,12 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Read replies aloud now also reads the reply to messages typed in Chat and on the
+  agent board, not only spoken ones. It picks an installed English or German voice,
+  waits for the browser's voice list, and shows why speech failed. New Test voice button.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

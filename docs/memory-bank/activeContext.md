@@ -5,6 +5,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-16, end of day)
 
+- **Read aloud (fixed after 0.2.0, PR #19):** typed messages on the board and in Chat
+  are read too; voice choice by language; errors shown; Test voice button. Firefox
+  installed as a Snap has no speech voices (sandbox); Chrome works. Not verified with
+  real audio. Option if wanted: local server-side speech so any browser works.
 - **Released:** PR #9 merged and 0.2.0 tagged and published on 2026-12-16 (PR #14
   bumped the version). `main` is the working base. Still needing the owner: retiring
   the self-hosted runner, history cleanup of an old local path, deleting stale
