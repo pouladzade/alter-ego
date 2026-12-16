@@ -116,7 +116,9 @@ Larger pieces can be delegated to a worker model through specs in
 [`tasks/`](../tasks/_rules.md). A spec names the files, the interfaces and the
 checks. The lead reviews the diff, runs `pnpm check`, and looks at the result in
 a browser before accepting; a worker's own report is never evidence. Workers
-commit locally only, never push, and never touch live accounts.
+commit locally only, never push, and never touch live accounts. The full process
+(worktrees, launch command, review checklist, known pitfalls) is in
+[23](23-claude-cline-workflow.md).
 
 ## Dependencies and pinning
 

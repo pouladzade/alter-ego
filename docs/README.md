@@ -36,6 +36,7 @@ built it says so; the implemented state is in
 | [20 — Browser-first agent](20-browser-agent.md)                   | Agent board, task queue, limits; Gmail/LinkedIn by browser |
 | [21 — Design brief](21-design-brief.md)                           | Brief for the UI, theme, color and icon design work        |
 | [22 — Voice plan](22-voice-plan.md)                               | Plan for speaking to the agent and hearing replies         |
+| [23 — Claude and Cline workflow](23-claude-cline-workflow.md)     | How lead and worker agents split and verify the work       |
 
 ## Settled direction
 
