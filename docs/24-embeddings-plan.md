@@ -83,8 +83,8 @@ against a checksum committed in the repository, and loaded only from that path.
 Model `Xenova/multilingual-e5-small`, 8-bit quantized ONNX, run with
 `@huggingface/transformers` in Node on the owner's laptop (CPU). The set is
 synthetic: 36 passages (18 English and German pairs on everyday topics), 44 queries
-(28 paraphrases in English and German that share almost no words with the passage,
-8 more paraphrases, and 8 exact-term queries such as an identifier or a rare word).
+(36 paraphrases in English and German that share almost no words with the passage,
+and 8 exact-term queries such as an identifier or a rare word).
 Relevant passages are both languages of the same topic.
 
 | Measure                         | Keyword (FTS5) | Vector   | Hybrid (rank fusion) |
