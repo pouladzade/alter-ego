@@ -15,10 +15,11 @@ import {
 import type { RunnerStatus } from '../api/agent';
 import type { SectionId } from '../sections';
 import { AgentLive } from './AgentLive';
+import { capacityStatus } from './capacity';
 import { CortexField } from './CortexField';
 import { cortexState } from './cortexState';
 import { TaskDetail } from './TaskDetail';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { useAgentEvents } from './useAgentEvents';
 import { KIND_LABEL, taskSubtitle, taskTitle } from './taskDetail';
 import './agent.css';
@@ -26,10 +27,6 @@ import './agent.css';
 type QueueKind = 'gmail_send' | 'linkedin_search';
 
 const POLL_MS = 3000;
-
-function utcDayStart(now: Date): number {
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-}
 
 /** When a submission task counts against the limits: finish time, or start while running. */
 function countedAt(task: AgentTask): number | null {
@@ -119,19 +116,20 @@ export function AgentView({ current, onNavigate, initialKind, onQueueConsumed }:
 
   const view = useMemo(() => {
     const list = tasks ?? [];
-    const dayStart = utcDayStart(new Date(now));
-    const counted = list
-      .map(countedAt)
-      .filter((t): t is number => t !== null)
-      .sort((a, b) => b - a);
     return {
       running: list.filter((t) => t.status === 'running'),
       queued: list.filter((t) => t.status === 'queued').reverse(),
       finished: list.filter((t) => ['succeeded', 'failed', 'cancelled'].includes(t.status)),
-      usedToday: counted.filter((t) => t >= dayStart).length,
-      lastSubmission: counted[0] ?? null,
     };
-  }, [tasks, now]);
+  }, [tasks]);
+
+  const submissions = useMemo(() => {
+    const list = tasks ?? [];
+    return list
+      .map(countedAt)
+      .filter((t): t is number => t !== null)
+      .sort((a, b) => b - a);
+  }, [tasks]);
 
   const snapshot = useMemo(() => cortexState(events, runner), [events, runner]);
 
@@ -145,12 +143,13 @@ export function AgentView({ current, onNavigate, initialKind, onQueueConsumed }:
 
   const selectedTask = tasks.find((t) => t.id === selectedId) ?? null;
 
-  const paceLeft =
-    view.lastSubmission === null ? 0 : settings.pacingSeconds - (now - view.lastSubmission) / 1000;
-  const capReached = view.usedToday >= settings.dailyCap;
+  const capacity = capacityStatus(settings, submissions, now);
 
   return (
-    <div className="ag cortex-board">
+    <div className="ag cortex-board board">
+      <h1 className="sr-only" id="board-title">
+        Agent board
+      </h1>
       {settings.paused && settings.pausedReason && (
         <p className="ag-banner" role="status">
           <strong>Stopped.</strong> {settings.pausedReason}
@@ -163,84 +162,63 @@ export function AgentView({ current, onNavigate, initialKind, onQueueConsumed }:
       )}
 
       <div className="ag-board">
-        <div className="ag-area ag-area-core">
-          <CortexField
-            snapshot={snapshot}
-            current={current}
-            onNavigate={(domain) => onNavigate(domain)}
-          />
-        </div>
+        <CortexField
+          snapshot={snapshot}
+          current={current}
+          onNavigate={(domain) => onNavigate(domain)}
+        />
 
-        <div className="ag-area ag-area-working">
-          <Bay
-            running={view.running}
-            now={now}
-            paused={settings.paused}
-            runner={runner ?? { state: 'idle', taskId: null }}
-            queued={view.queued.length}
-            onStart={() => void act(startRunner)}
-            onStop={() => void act(stopRunner)}
-            onOpen={(id) => setSelectedId(id)}
-          />
-        </div>
+        <Bay
+          running={view.running}
+          now={now}
+          paused={settings.paused}
+          runner={runner ?? { state: 'idle', taskId: null }}
+          queued={view.queued.length}
+          onStart={() => void act(startRunner)}
+          onStop={() => void act(stopRunner)}
+          onOpen={(id) => setSelectedId(id)}
+        />
 
-        <div className="ag-area ag-area-live">
-          <AgentLive events={events} streaming={streaming} feedError={feedError} />
-        </div>
+        <AgentLive events={events} streaming={streaming} feedError={feedError} />
 
-        <div className="ag-area ag-area-today">
-          <Capacity
-            settings={settings}
-            used={view.usedToday}
-            paceLeft={paceLeft}
-            capReached={capReached}
-          />
-        </div>
+        <Capacity settings={settings} capacity={capacity} />
 
-        <div className="ag-area ag-area-tasks">
-          <Rack
-            title="Queue"
-            empty="Nothing waiting. Add a job link or an email on the right."
-            tasks={view.queued}
-            now={now}
-            onOpen={(id) => setSelectedId(id)}
-          />
-          <Rack
-            title="Finished"
-            empty="Finished tasks appear here."
-            tasks={view.finished.slice(0, 30)}
-            now={now}
-            onOpen={(id) => setSelectedId(id)}
-          />
-        </div>
+        <TasksPanel
+          queued={view.queued}
+          finished={view.finished.slice(0, 30)}
+          now={now}
+          onOpen={(id) => setSelectedId(id)}
+        />
 
-        <div className="ag-area ag-area-add">
-          <AddTask
-            key={initialKind ?? 'add-task'}
-            initialKind={initialKind ?? null}
-            onCreate={(input) => act(() => createAgentTask(input))}
-            onConsumed={onQueueConsumed}
-          />
-        </div>
+        <AddTask
+          key={initialKind ?? 'add-task'}
+          initialKind={initialKind ?? null}
+          onCreate={(input) => act(() => createAgentTask(input))}
+          onConsumed={onQueueConsumed}
+        />
 
-        <details className="ag-area ag-area-about ag-disclosure">
+        <details className="panel disclosure about">
           <summary>
-            <span>About you</span>
+            <h2>About you</h2>
             <Icon name="expand" />
           </summary>
-          <Profile
-            settings={settings}
-            onSave={(patch) => act(() => updateAgentSettings(patch))}
-            onChanged={() => void refresh()}
-          />
+          <div>
+            <Profile
+              settings={settings}
+              onSave={(patch) => act(() => updateAgentSettings(patch))}
+              onChanged={() => void refresh()}
+            />
+          </div>
         </details>
 
-        <details className="ag-area ag-area-limits ag-disclosure">
+        <details className="panel disclosure limits">
           <summary>
-            <span>Limits</span>
+            <h2>Limits</h2>
             <Icon name="expand" />
           </summary>
-          <Limits settings={settings} onSave={(patch) => act(() => updateAgentSettings(patch))} />
+          <div>
+            <Limits settings={settings} onSave={(patch) => act(() => updateAgentSettings(patch))} />
+          </div>
         </details>
       </div>
 
@@ -257,40 +235,62 @@ export function AgentView({ current, onNavigate, initialKind, onQueueConsumed }:
 
 /* --------------------------------- capacity -------------------------------- */
 
+function secondsLabel(totalSeconds: number): string {
+  const s = Math.max(0, Math.ceil(totalSeconds));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  return `${m} min ${s % 60} s`;
+}
+
 function Capacity({
   settings,
-  used,
-  paceLeft,
-  capReached,
+  capacity,
 }: {
   settings: AgentSettings;
-  used: number;
-  paceLeft: number;
-  capReached: boolean;
+  capacity: ReturnType<typeof capacityStatus>;
 }) {
-  const SLOT_LIMIT = 40;
-  const slots = Math.min(settings.dailyCap, SLOT_LIMIT);
-  const status = capReached
+  const pct =
+    settings.dailyCap <= 0
+      ? 0
+      : Math.min(100, Math.round((capacity.usedToday / settings.dailyCap) * 100));
+  const nextLabel = capacity.capReached
     ? 'Daily limit reached'
-    : paceLeft > 0
-      ? `Next submission in ${clock(paceLeft)}`
-      : 'Ready for the next submission';
+    : capacity.nextInSeconds > 0
+      ? secondsLabel(capacity.nextInSeconds)
+      : 'Now';
+  const breakLabel = capacity.onBreak
+    ? `On break · ${clock(capacity.breakRemainingSeconds)} remaining`
+    : `After ${settings.breakAfter} in a row`;
   return (
-    <section className="ag-card" aria-label="Today's capacity">
-      <h2 className="ag-h">Today</h2>
-      <p className="ag-big">
-        <span className="ag-num">{used}</span>
-        <span className="ag-of"> of {settings.dailyCap}</span>
-      </p>
-      <p className="ag-muted">applications and emails sent (resets at 00:00 UTC)</p>
-      <div className="ag-slots" role="img" aria-label={`${used} of ${settings.dailyCap} used`}>
-        {Array.from({ length: slots }, (_, i) => (
-          <span key={i} className={i < used ? 'ag-slot is-used' : 'ag-slot'} />
-        ))}
+    <section className="panel today" aria-labelledby="today-title">
+      <div className="panel-heading">
+        <h2 id="today-title">Today</h2>
+        <Icon name="limit" />
       </div>
-      <p className={`ag-pace ${capReached ? 'is-stop' : paceLeft > 0 ? 'is-wait' : 'is-go'}`}>
-        {status}
-      </p>
+      <div className="capacity-count">
+        {String(capacity.usedToday).padStart(2, '0')} <small>/ {settings.dailyCap}</small>
+      </div>
+      <p className="muted">Applications sent</p>
+      <div
+        className="meter"
+        role="progressbar"
+        aria-label="Applications sent today"
+        aria-valuenow={capacity.usedToday}
+        aria-valuemax={settings.dailyCap}
+        aria-valuemin={0}
+      >
+        <div className="meter-fill" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="capacity-meta">
+        <div>
+          <span className="small muted">Next allowed</span>
+          <strong className="mono">{nextLabel}</strong>
+        </div>
+        <div>
+          <span className="small muted">Break</span>
+          <strong className="mono">{breakLabel}</strong>
+        </div>
+      </div>
     </section>
   );
 }
@@ -317,37 +317,33 @@ function Bay({
   onOpen: (id: string) => void;
 }) {
   const active = runner.state !== 'idle';
+  const stopping = runner.state === 'stopping';
   const idleText = paused
     ? 'Autopilot is off. Turn it on, then press Start.'
     : queued === 0
       ? 'The agent is idle. Add a task, then press Start.'
       : 'The agent is idle. Press Start to work through the queue.';
   return (
-    <section className="ag-bay" aria-label="Working now">
-      <div className="ag-bay-head">
-        <h2 className="ag-h">Working now</h2>
+    <section className="panel working" aria-labelledby="working-title">
+      <div className="panel-heading">
+        <h2 id="working-title">Working now</h2>
         {active ? (
-          <button
-            type="button"
-            className="ag-run ag-run-stop"
-            onClick={onStop}
-            disabled={runner.state === 'stopping'}
-          >
-            <Icon name="stop" /> {runner.state === 'stopping' ? 'Stopping…' : 'Stop'}
+          <button type="button" className="btn danger" onClick={onStop} disabled={stopping}>
+            <Icon name="stop" size="sm" /> {stopping ? 'Stop requested' : 'Stop'}
           </button>
         ) : (
           <button
             type="button"
-            className="ag-run"
+            className="btn primary"
             onClick={onStart}
             disabled={paused || queued === 0}
           >
-            <Icon name="play" /> Start
+            <Icon name="play" size="sm" /> Start
           </button>
         )}
       </div>
       {running.length === 0 ? (
-        <p className="ag-idle">{active ? 'Starting the next task…' : idleText}</p>
+        <p className="muted">{active ? 'Starting the next task…' : idleText}</p>
       ) : (
         running.map((t) => <Strip key={t.id} task={t} now={now} onOpen={onOpen} />)
       )}
@@ -355,7 +351,47 @@ function Bay({
   );
 }
 
-function Rack({
+const KIND_ICONS: Record<AgentTask['kind'], IconName> = {
+  linkedin_apply: 'apply',
+  linkedin_search: 'search',
+  gmail_send: 'mail-send',
+  gmail_read: 'mail-read',
+};
+
+const STATUS_CHIP: Record<AgentTask['status'], { icon: IconName; label: string }> = {
+  queued: { icon: 'queue', label: 'Queued' },
+  running: { icon: 'running', label: 'Running' },
+  succeeded: { icon: 'success', label: 'Succeeded' },
+  failed: { icon: 'failed', label: 'Failed' },
+  cancelled: { icon: 'cancelled', label: 'Cancelled' },
+};
+
+function TasksPanel({
+  queued,
+  finished,
+  now,
+  onOpen,
+}: {
+  queued: AgentTask[];
+  finished: AgentTask[];
+  now: number;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <section className="panel tasks" aria-label="Queue and finished tasks">
+      <TaskGroup title="Queue" empty="No queued tasks." tasks={queued} now={now} onOpen={onOpen} />
+      <TaskGroup
+        title="Finished"
+        empty="No finished tasks."
+        tasks={finished}
+        now={now}
+        onOpen={onOpen}
+      />
+    </section>
+  );
+}
+
+function TaskGroup({
   title,
   empty,
   tasks,
@@ -369,22 +405,16 @@ function Rack({
   onOpen: (id: string) => void;
 }) {
   return (
-    <section className="ag-rack" aria-label={title}>
-      <h2 className="ag-h">
-        {title} <span className="ag-count">{tasks.length}</span>
-      </h2>
+    <div className="task-group">
+      <h3>
+        {title} <span className="muted mono">{tasks.length}</span>
+      </h3>
       {tasks.length === 0 ? (
-        <p className="ag-empty">{empty}</p>
+        <p className="muted">{empty}</p>
       ) : (
-        <ul className="ag-list">
-          {tasks.map((t) => (
-            <li key={t.id}>
-              <Strip task={t} now={now} onOpen={onOpen} />
-            </li>
-          ))}
-        </ul>
+        tasks.map((t) => <Strip key={t.id} task={t} now={now} onOpen={onOpen} />)
       )}
-    </section>
+    </div>
   );
 }
 
@@ -399,22 +429,23 @@ function Strip({
 }) {
   const label = KIND_LABEL[task.kind];
   const when = task.finishedAt ?? task.startedAt ?? task.createdAt;
+  const chip = STATUS_CHIP[task.status];
   return (
     <button
       type="button"
-      className={`ag-strip st-${task.status} k-${task.kind}`}
+      className="task-strip"
       data-task-strip={task.id}
       onClick={() => onOpen(task.id)}
     >
-      <span className="ag-code" title={label.name}>
-        {label.code}
-      </span>
-      <span className="ag-strip-main">
-        <span className="ag-strip-title">{taskTitle(task) || label.name}</span>
-        <span className="ag-strip-meta">
-          <span className={`ag-lamp st-${task.status}`} aria-hidden="true" />
+      <Icon name={KIND_ICONS[task.kind]} />
+      <span className="task-strip-main">
+        <strong>{taskTitle(task) || label.name}</strong>
+        <span className="subject">
           {taskSubtitle(task)} · {relative(when, now)}
         </span>
+      </span>
+      <span className={`chip ${task.status}`}>
+        <Icon name={chip.icon} size="sm" /> {chip.label}
       </span>
     </button>
   );
@@ -424,11 +455,11 @@ function Strip({
 
 type Draft = 'linkedin_apply' | 'gmail_send' | 'linkedin_search' | 'gmail_read';
 
-const DRAFTS: ReadonlyArray<{ id: Draft; label: string }> = [
-  { id: 'linkedin_apply', label: 'Apply' },
-  { id: 'gmail_send', label: 'Email' },
-  { id: 'linkedin_search', label: 'Search jobs' },
-  { id: 'gmail_read', label: 'Read mail' },
+const DRAFTS: ReadonlyArray<{ id: Draft; label: string; icon: IconName }> = [
+  { id: 'linkedin_apply', label: 'LinkedIn apply', icon: 'apply' },
+  { id: 'linkedin_search', label: 'LinkedIn search', icon: 'search' },
+  { id: 'gmail_send', label: 'Gmail send', icon: 'mail-send' },
+  { id: 'gmail_read', label: 'Gmail read', icon: 'mail-read' },
 ];
 
 function AddTask({
@@ -460,6 +491,24 @@ function AddTask({
     }
     // The tab is initialized from initialKind via the keyed remount; run once.
   }, []);
+
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const nextBy: Record<string, number> = {
+      ArrowRight: (index + 1) % DRAFTS.length,
+      ArrowLeft: (index + DRAFTS.length - 1) % DRAFTS.length,
+      ArrowDown: (index + 2) % DRAFTS.length,
+      ArrowUp: (index + DRAFTS.length - 2) % DRAFTS.length,
+      Home: 0,
+      End: DRAFTS.length - 1,
+    };
+    const next = nextBy[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const nextId = DRAFTS[next]?.id;
+    if (nextId === undefined) return;
+    setKind(nextId);
+    document.getElementById(`tab-${nextId}`)?.focus();
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -496,40 +545,55 @@ function AddTask({
   };
 
   return (
-    <section className="ag-card" aria-label="Add a task">
-      <h2 className="ag-h">Add to queue</h2>
-      <div className="ag-seg" role="tablist" aria-label="Task type">
-        {DRAFTS.map((d) => (
+    <section className="panel add" aria-labelledby="add-title">
+      <div className="panel-heading">
+        <h2 id="add-title">Add to queue</h2>
+        <Icon name="add" />
+      </div>
+      <div className="tabs" role="tablist" aria-label="Task kind">
+        {DRAFTS.map((d, index) => (
           <button
             key={d.id}
+            id={`tab-${d.id}`}
             type="button"
             role="tab"
             aria-selected={kind === d.id}
-            className={kind === d.id ? 'is-active' : ''}
+            aria-controls="add-task-form"
+            tabIndex={kind === d.id ? 0 : -1}
+            className="tab"
             onClick={() => setKind(d.id)}
+            onKeyDown={(event) => onTabKeyDown(event, index)}
           >
-            {d.label}
+            <Icon name={d.icon} size="sm" /> {d.label}
           </button>
         ))}
       </div>
 
-      <form onSubmit={(e) => void submit(e)} className="ag-form">
+      <form
+        id="add-task-form"
+        role="tabpanel"
+        aria-label="Add task form"
+        className="queue-form"
+        onSubmit={(e) => void submit(e)}
+      >
         {kind === 'linkedin_apply' && (
           <>
-            <label>
-              Job link
+            <div className="field">
+              <label htmlFor="job-url">Job link</label>
               <input
+                id="job-url"
                 required
                 type="url"
                 placeholder="https://www.linkedin.com/jobs/view/…"
                 value={f.jobUrl}
                 onChange={(e) => set({ jobUrl: e.target.value })}
               />
-            </label>
-            <label>
-              Extra answers for this job (optional)
+            </div>
+            <div className="field">
+              <label htmlFor="apply-answers">Extra answers for this job (optional)</label>
               <textarea
-                rows={5}
+                id="apply-answers"
+                rows={4}
                 placeholder={
                   'work permit = Example Work Permit\nstart date = within 3 months\nsalary = 100000'
                 }
@@ -540,54 +604,62 @@ function AddTask({
                 One per line, as “question = answer”. These win over your profile. Anything not
                 covered is answered from your profile and resume.
               </span>
-            </label>
+            </div>
           </>
         )}
         {kind === 'gmail_send' && (
           <>
-            <label>
-              To
+            <div className="field">
+              <label htmlFor="mail-to">To</label>
               <input
+                id="mail-to"
                 required
                 type="email"
                 value={f.to}
                 onChange={(e) => set({ to: e.target.value })}
               />
-            </label>
-            <label>
-              Subject
+            </div>
+            <div className="field">
+              <label htmlFor="mail-subject">Subject</label>
               <input
+                id="mail-subject"
                 required
                 value={f.subject}
                 onChange={(e) => set({ subject: e.target.value })}
               />
-            </label>
-            <label>
-              Message
+            </div>
+            <div className="field">
+              <label htmlFor="mail-message">Message</label>
               <textarea
+                id="mail-message"
                 required
-                rows={6}
+                rows={5}
                 value={f.body}
                 onChange={(e) => set({ body: e.target.value })}
               />
-            </label>
+            </div>
           </>
         )}
         {kind === 'linkedin_search' && (
           <>
-            <label>
-              Keywords
+            <div className="field">
+              <label htmlFor="search-keywords">Keywords</label>
               <input
+                id="search-keywords"
                 required
                 value={f.keywords}
                 onChange={(e) => set({ keywords: e.target.value })}
               />
-            </label>
-            <label>
-              Location
-              <input value={f.location} onChange={(e) => set({ location: e.target.value })} />
-            </label>
-            <label className="ag-check">
+            </div>
+            <div className="field">
+              <label htmlFor="search-location">Location</label>
+              <input
+                id="search-location"
+                value={f.location}
+                onChange={(e) => set({ location: e.target.value })}
+              />
+            </div>
+            <label className="ag-check field">
               <input
                 type="checkbox"
                 checked={f.easy}
@@ -598,17 +670,18 @@ function AddTask({
           </>
         )}
         {kind === 'gmail_read' && (
-          <label>
-            Gmail search
+          <div className="field">
+            <label htmlFor="mail-query">Gmail search</label>
             <input
+              id="mail-query"
               required
               placeholder="from:hosting-support newer_than:7d"
               value={f.query}
               onChange={(e) => set({ query: e.target.value })}
             />
-          </label>
+          </div>
         )}
-        <button type="submit" className="ag-primary">
+        <button type="submit" className="btn primary">
           Add to queue
         </button>
       </form>
@@ -632,23 +705,23 @@ function Limits({
     breakMinutes: String(settings.breakMinutes),
   });
   const field = (key: keyof typeof v, label: string, unit: string) => (
-    <label>
-      {label}
+    <div className="field">
+      <label htmlFor={`limit-${key}`}>{label}</label>
       <span className="ag-unit">
         <input
+          id={`limit-${key}`}
           inputMode="numeric"
           value={v[key]}
           onChange={(e) => setV((p) => ({ ...p, [key]: e.target.value.replace(/\D/g, '') }))}
         />
         {unit}
       </span>
-    </label>
+    </div>
   );
   return (
-    <section className="ag-card" aria-label="Limits">
-      <h2 className="ag-h">Limits</h2>
+    <div className="queue-form">
       <form
-        className="ag-form ag-limits"
+        className="queue-form"
         onSubmit={(e) => {
           e.preventDefault();
           void onSave({
@@ -663,14 +736,14 @@ function Limits({
         {field('pacingSeconds', 'Between submissions', 'sec')}
         {field('breakAfter', 'Break after', 'in a row')}
         {field('breakMinutes', 'Break length', 'min')}
-        <button type="submit" className="ag-ghost">
+        <button type="submit" className="btn primary">
           Save limits
         </button>
       </form>
       <p className="ag-help">
         Any site warning or CAPTCHA stops the agent until you resume it here.
       </p>
-    </section>
+    </div>
   );
 }
 
@@ -706,22 +779,22 @@ function Profile({
     }
   }
   return (
-    <section className="ag-card" aria-label="About you">
-      <h2 className="ag-h">About you</h2>
-      <div className="ag-form">
-        <label>
-          Paste anything about you
+    <div className="queue-form">
+      <div className="queue-form">
+        <div className="field">
+          <label htmlFor="profile-paste">Paste anything about you</label>
           <textarea
+            id="profile-paste"
             rows={4}
             placeholder="Your resume, a LinkedIn About section, an email with your details…"
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
             disabled={reading}
           />
-        </label>
+        </div>
         <button
           type="button"
-          className="ag-ghost"
+          className="btn"
           disabled={reading || pasted.trim().length === 0}
           onClick={() => void fill()}
         >
@@ -734,15 +807,16 @@ function Profile({
         )}
       </div>
       <form
-        className="ag-form"
+        className="queue-form"
         onSubmit={(e) => {
           e.preventDefault();
           void onSave({ profile: text }).then(() => setSaved(true));
         }}
       >
-        <label>
-          Your standing answers
+        <div className="field">
+          <label htmlFor="profile-answers">Your standing answers</label>
           <textarea
+            id="profile-answers"
             rows={7}
             placeholder={
               'work permit = Example Work Permit\nstart date = within 3 months\nlanguages = English fluent, German B1\nsalary = 90000 per year\nlocation = Berlin, hybrid or remote'
@@ -757,11 +831,11 @@ function Profile({
             Write it once. The agent fills every form from this, your saved LinkedIn resume and the
             job posting, and lists any answer it had to choose itself in the task result.
           </span>
-        </label>
-        <button type="submit" className="ag-ghost" disabled={!dirty}>
+        </div>
+        <button type="submit" className="btn primary" disabled={!dirty}>
           {saved && !dirty ? 'Saved' : 'Save profile'}
         </button>
       </form>
-    </section>
+    </div>
   );
 }

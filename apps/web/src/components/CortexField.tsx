@@ -66,9 +66,6 @@ export function CortexField({ snapshot, current, onNavigate }: CortexFieldProps)
 
   return (
     <section className="core cortex-field" data-state={snapshot.kind} aria-label="Agent state">
-      <div className="core-header">
-        <h2 aria-hidden="true">Agent board</h2>
-      </div>
       <div className="orbit-stage">
         <div className="sphere-canvas">
           <svg viewBox="0 0 800 520" aria-hidden="true" focusable={false} className="cortex-svg">
@@ -171,10 +168,10 @@ export function CortexField({ snapshot, current, onNavigate }: CortexFieldProps)
             );
           })}
         </nav>
-        <div className="core-readout" role="status" aria-live="polite">
-          <h2>{readout.title}</h2>
-          <p>{readout.description}</p>
-        </div>
+      </div>
+      <div className="core-readout" role="status" aria-live="polite">
+        <h2>{readout.title}</h2>
+        <p>{readout.description}</p>
       </div>
     </section>
   );

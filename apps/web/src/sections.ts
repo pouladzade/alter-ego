@@ -35,7 +35,7 @@ export const SECTION_ICONS: Record<SectionId, IconName | undefined> = {
 export const SECTIONS: readonly Section[] = [
   {
     id: 'agent',
-    label: 'Agent',
+    label: 'Agent board',
     description: 'Queue, limits, and live status for the browser agent.',
   },
   {

@@ -583,7 +583,7 @@
   padding: 0 0.4rem;
   border-radius: 999px;
   background: var(--ag-stop);
-  color: #fff;
+  color: var(--on-danger);
   font-family: var(--ag-mono);
   font-size: 0.72rem;
   font-weight: 700;
@@ -683,13 +683,13 @@
 
 .lv-owner .ag-lv-bubble {
   background: var(--ag-run);
-  color: #fff;
+  color: var(--on-accent);
   border-bottom-right-radius: 2px;
 }
 
 .lv-assistant .ag-lv-bubble {
   background: var(--ag-apply);
-  color: #fff;
+  color: var(--on-accent);
   border-bottom-left-radius: 2px;
 }
 

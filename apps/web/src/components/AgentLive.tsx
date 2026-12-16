@@ -79,21 +79,23 @@ export function AgentLive({ events, streaming, feedError }: AgentLiveProps) {
   };
 
   return (
-    <section className="ag-card ag-live" aria-label="Live agent activity">
-      <header className="ag-live-head">
-        <h2 className="ag-h">Live</h2>
-        {errors > 0 && (
-          <span
-            className="ag-live-errbadge"
-            aria-label={`${errors} error${errors === 1 ? '' : 's'} shown`}
-          >
-            {errors}
-          </span>
-        )}
-        <div className="ag-live-filters" role="group" aria-label="Timeline filter">
+    <section className="panel live" aria-label="Live agent activity">
+      <div className="live-top">
+        <div className="panel-heading">
+          <h2>Live</h2>
+          {errors > 0 && (
+            <span
+              className="ag-live-errbadge"
+              aria-label={`${errors} error${errors === 1 ? '' : 's'} shown`}
+            >
+              {errors}
+            </span>
+          )}
+        </div>
+        <div className="filter" role="group" aria-label="Filter activity">
           <button
             type="button"
-            className={filter === 'all' ? 'is-active' : ''}
+            className="btn"
             aria-pressed={filter === 'all'}
             onClick={() => setFilter('all')}
           >
@@ -101,14 +103,14 @@ export function AgentLive({ events, streaming, feedError }: AgentLiveProps) {
           </button>
           <button
             type="button"
-            className={filter === 'errors' ? 'is-active' : ''}
+            className="btn"
             aria-pressed={filter === 'errors'}
             onClick={() => setFilter('errors')}
           >
             Errors only
           </button>
         </div>
-      </header>
+      </div>
 
       {!streaming && feedError && (
         <p className="ag-live-note" role="status">
@@ -162,11 +164,7 @@ export function AgentLive({ events, streaming, feedError }: AgentLiveProps) {
         />
         <div className="ag-live-chat-foot">
           <span className="ag-help">Enter sends. Shift+Enter adds a new line.</span>
-          <button
-            type="submit"
-            className="ag-primary ag-live-send"
-            disabled={!message.trim() || sending}
-          >
+          <button type="submit" className="btn primary" disabled={!message.trim() || sending}>
             {sending ? 'Sending…' : 'Send'}
           </button>
         </div>

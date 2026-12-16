@@ -13,17 +13,11 @@ import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
 import { MailJobsView } from './components/MailJobsView';
 import { CommandRail } from './components/CommandRail';
-import { Icon } from './components/Icon';
 import { ProviderView } from './components/ProviderView';
 import { Wordmark } from './components/Brand';
-import { SECTIONS, SECTION_ICONS, type SectionId } from './sections';
+import { SECTIONS, type SectionId } from './sections';
 
 type QueueKind = 'gmail_send' | 'linkedin_search';
-
-function navIcon(id: SectionId) {
-  const name = SECTION_ICONS[id];
-  return name ? <Icon name={name} /> : null;
-}
 
 type HealthState =
   | { kind: 'loading' }
@@ -121,77 +115,58 @@ export function App() {
         onSignOut={() => void performSignOut(() => void refreshAuth())}
       />
 
-      <div className="layout">
-        <nav className="sidebar" aria-label="Primary">
-          <ul>
-            {SECTIONS.map((section) => (
-              <li key={section.id}>
-                <button
-                  type="button"
-                  className={section.id === active ? 'nav-item active' : 'nav-item'}
-                  onClick={() => setActive(section.id)}
-                >
-                  {navIcon(section.id)}
-                  {section.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      {active === 'agent' ? (
+        <main className="main main-bleed">
+          <AgentView
+            current={active}
+            onNavigate={(section) => setActive(section)}
+            initialKind={queueKind}
+            onQueueConsumed={() => setQueueKind(null)}
+          />
+        </main>
+      ) : (
+        <main className="main">
+          {active !== 'mail-jobs' && (
+            <>
+              <h2>{activeSection ? activeSection.label : 'Chat'}</h2>
+              <p>{activeSection ? activeSection.description : ''}</p>
+            </>
+          )}
 
-        {active === 'agent' ? (
-          <main className="main main-bleed">
-            <AgentView
-              current={active}
-              onNavigate={(section) => setActive(section)}
-              initialKind={queueKind}
-              onQueueConsumed={() => setQueueKind(null)}
+          {active === 'chat' && <ChatView />}
+          {active === 'memory' && <MemoryView />}
+          {active === 'documents' && <DocumentsView />}
+          {active === 'cases' && <CasesView />}
+          {active === 'grants' && <GrantsView />}
+          {active === 'approvals' && <ApprovalsView />}
+          {active === 'activity' && <ActivityView />}
+          {active === 'settings' && <ProviderView />}
+          {active === 'mail-jobs' && (
+            <MailJobsView
+              onQueue={(kind) => {
+                setQueueKind(kind);
+                setActive('agent');
+              }}
             />
-          </main>
-        ) : (
-          <main className="main">
-            {active !== 'mail-jobs' && (
-              <>
-                <h2>{activeSection ? activeSection.label : 'Chat'}</h2>
-                <p>{activeSection ? activeSection.description : ''}</p>
-              </>
+          )}
+
+          {active !== 'chat' &&
+            active !== 'memory' &&
+            active !== 'documents' &&
+            active !== 'cases' &&
+            active !== 'mail-jobs' &&
+            active !== 'grants' &&
+            active !== 'approvals' &&
+            active !== 'activity' &&
+            active !== 'settings' && (
+              <p className="muted">
+                This view is part of the V1 plan and is not yet implemented in this stage.
+              </p>
             )}
 
-            {active === 'chat' && <ChatView />}
-            {active === 'memory' && <MemoryView />}
-            {active === 'documents' && <DocumentsView />}
-            {active === 'cases' && <CasesView />}
-            {active === 'grants' && <GrantsView />}
-            {active === 'approvals' && <ApprovalsView />}
-            {active === 'activity' && <ActivityView />}
-            {active === 'settings' && <ProviderView />}
-            {active === 'mail-jobs' && (
-              <MailJobsView
-                onQueue={(kind) => {
-                  setQueueKind(kind);
-                  setActive('agent');
-                }}
-              />
-            )}
-
-            {active !== 'chat' &&
-              active !== 'memory' &&
-              active !== 'documents' &&
-              active !== 'cases' &&
-              active !== 'mail-jobs' &&
-              active !== 'grants' &&
-              active !== 'approvals' &&
-              active !== 'activity' &&
-              active !== 'settings' && (
-                <p className="muted">
-                  This view is part of the V1 plan and is not yet implemented in this stage.
-                </p>
-              )}
-
-            <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
-          </main>
-        )}
-      </div>
+          <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
+        </main>
+      )}
     </div>
   );
 }
