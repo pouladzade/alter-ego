@@ -13,8 +13,9 @@ view. Evidence: `pnpm check` green (api 198, storage 61, web 10, shared 2 passed
 1 skipped); the board was loaded in a browser against a throwaway database and a
 task was queued from the form. A live Easy Apply form was driven through the
 Playwright tools up to its screening-questions page; no application was
-submitted. Not built: agent-side claim/complete/fail endpoints and auth, and
-the agent runbook.
+submitted. What followed on the same branch: the event and chat endpoints, the
+Live panel, the task detail panel, and then the session runner and the central
+chat agent (see the 2026-12-16 sections below).
 
 Event and chat endpoints: `GET /api/agent/events` (query values
 validated: `afterId`/`limit` non-negative integers, `taskId` a string; bad
@@ -93,6 +94,59 @@ same-payload task; Cancel; drawer full width with no horizontal overflow at
 360 px). Evidence: `pnpm check` green (api 245 passed, storage 71, web 60,
 shared 2, 1 skipped).
 
+## Session runner, central chat agent, and operations tooling (2026-12-16)
+
+- **Session runner** (`AgentRunner`, `apps/api/src/agent/agent.runner.ts`):
+  `POST /api/agent/runner/start` and `/stop` drive the queue. Start returns
+  immediately and the loop claims the oldest allowed task; one task runs at a
+  time. Before each session `ensureBrowser` (`browser.ts`) probes the CDP
+  endpoint `http://127.0.0.1:<port>` and, when Chrome is not up, launches the
+  owner's Chrome detached on the saved profile (`~/.alter-ego/browser-profile`,
+  debug port 9222; overrides `ALTER_EGO_BROWSER_PROFILE`,
+  `ALTER_EGO_BROWSER_PORT`, `ALTER_EGO_CHROME_PATH`) as a normal window with no
+  automation flags. The session is one Claude Agent SDK conversation restricted
+  to the Playwright tools plus `report_task_result`; owner chat reaches it only
+  when the central agent relays it (`data.relay`). Stop interrupts the session
+  and the task is marked failed; a stop pressed while the browser is still
+  opening is honored. `recoverInterrupted()` runs on module init and fails
+  every task left `running` by a previous process, and a task whose session
+  ends without reporting is failed — a restart can never block the queue.
+  Verified live once (2026-12-16): a read-only LinkedIn search ran end to end
+  and returned job links; nothing was submitted. An application and an email
+  have not been run through the board yet.
+- **Central chat agent with audited tools** (`assistant-tools.ts`,
+  owner-delegated 2026-12-16): one resumable conversation that reads and
+  updates the profile, lists/adds/cancels tasks, reads and changes runner
+  status, limits and the autopilot switch, reads the recent log, relays
+  instructions to the browser agent (`tell_browser_agent` — the only tool that
+  reaches it), reads facts, searches documents and memory, lists
+  documents/goals/cases, and can remember, correct or withdraw facts
+  ("owner_stated" → accepted, "extracted" → proposed). Every data-changing
+  tool call writes `assistant.tool.<name>` to the audit log before it runs;
+  reads write none. It cannot yet change goals, cases, drafts or approvals.
+- **Profile import**: `POST /api/agent/profile/import` extracts facts from
+  pasted text and merges them into the standing profile; the pasted text is
+  never stored or audited (the `agent_profile.imported` audit row records only
+  lengths).
+- **Smoke test and version tooling**: `pnpm smoke` (`tools/smoke.mjs`, run
+  after `pnpm build`) boots the built API on a throwaway data directory and
+  exercises health, setup, the agent queue, runner status, the event log and
+  CSRF enforcement with no model, no browser, no network. `pnpm versions:check`
+  (`tools/version.mjs`) keeps every workspace package on the same version. Both
+  run in CI.
+- **Public repository with hosted CI**: the repository was made public on
+  2026-12-16. CI (`.github/workflows/ci.yml`) runs the full check plus the
+  smoke test on GitHub-hosted runners with pinned actions and read-only token
+  permissions; the security workflow (`security.yml`) runs a production
+  dependency audit and a secret scan on push/PR/schedule, Dependabot is
+  configured, and `main` requires the `checks` job. Outside contributors'
+  workflows need approval.
+- **Cortex design system**: the design brief output is committed under
+  `design/cortex/` (`tokens.css`, `icons.svg`, `components.md`, `screens.md`,
+  `ux-notes.md`). Implementation is pending: task 06 adds the foundation
+  (tokens, self-hosted fonts, theming, icons) and task 07 the board, command
+  rail and orbit navigation, both on `feat/browser-agent-board`.
+
 ## OAuth/API integrations removed (2026-12-16)
 
 Task 05 (`tasks/05-remove-oauth-integrations.md`, on
@@ -113,18 +167,28 @@ passed.
 
 ## Repository and review state
 
-- The private repository is `pouladzade/alter-ego`. PRs #1–#6 merged
-  foundations, memory core, authority, conversations/domains, operations, and
-  provider execution. PR #7 (`feat/v1-gmail`) contains the Gmail connector and
-  LinkedIn-assisted job source; inspect GitHub for its current merge state.
+- The repository `pouladzade/alter-ego` was made public on 2026-12-16. PRs
+  #1–#6 merged foundations, memory core, authority, conversations/domains,
+  operations, and provider execution; PRs #7 and #8 carried the Gmail
+  connector and the LinkedIn-assisted job source, whose code was removed on
+  `feat/browser-agent-board` when the browser agent superseded them. GitHub is
+  authoritative for merge state.
+- CI runs on GitHub-hosted runners (pinned actions, read-only token
+  permissions) with a required `checks` job, plus a scheduled security
+  workflow (dependency audit, secret scan) and Dependabot.
 - Operations (PR #5) verified a clean linux-x64 install/launch/health/stop plus
   backup/restore end-to-end. Provider execution (PR #6) is merged but its
   dedicated-home login and live smoke remain unexercised (synthetic only).
-- Cline does implementation work; Codex supervises architecture, security,
-  tests, and PR review. Synthetic tests only. No live personal-account actions.
+- Implementation follows the worker-task model in `tasks/_rules.md`: the lead
+  writes the spec, a worker implements it, and the lead reviews the diff and
+  runs `pnpm check`. Synthetic tests only. No live personal-account actions.
 
 ## Product capabilities now implemented on branches
 
+- Browser-first agent for Gmail and LinkedIn: task queue with submission
+  limits, live event timeline, session runner over the owner's signed-in
+  Chrome, central chat agent with audited tools, profile paste-to-fill, and a
+  task detail panel.
 - Owner setup and sign-in, scoped grants, exact approvals, audit, lease fencing,
   and stale draft invalidation.
 - SQLite identity, claims with provenance and temporal validity, relationships,
@@ -168,12 +232,11 @@ passed.
    implemented and is reported truthfully. Browser/email dispatch remain
    disabled; dedicated-home login and live smoke remain unexercised.
 2. The Gmail connector was removed (2026-12-16); the browser agent is the only
-   path for Gmail and LinkedIn. Browser/email action adapters and
-   reconciliation still need verification on synthetic fixtures before
-   dispatch is enabled.
-3. Implement and verify external browser/email action adapters and
-   reconciliation on synthetic fixtures before enabling dispatch. Add a local
-   embedder only after the model size, quality, and packaging gate is measured.
+   path for Gmail and LinkedIn. A read-only LinkedIn search has been verified
+   live; an application and an email have not been run through the board yet.
+3. Verify the submission kinds (an application, an email) end to end before
+   the owner relies on them, and add a local embedder only after the model
+   size, quality, and packaging gate is measured.
 
 The Gmail connector + LinkedIn-assisted job source were built on
 `feat/v1-gmail` and its follow-up branches, hardened through a supervisor
