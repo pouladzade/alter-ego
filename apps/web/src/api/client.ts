@@ -9,6 +9,11 @@ export function clearCsrfToken(): void {
   csrfToken = null;
 }
 
+/** Adds the CSRF header to a header map for hand-built unsafe requests. */
+export function csrfHeaders(base: Record<string, string> = {}): Record<string, string> {
+  return csrfToken ? { ...base, 'X-CSRF-Token': csrfToken } : base;
+}
+
 /** Minimal JSON client over the application API, with credentials and CSRF. */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase();

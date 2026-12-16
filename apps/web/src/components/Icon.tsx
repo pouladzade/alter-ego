@@ -4,7 +4,7 @@ import type { JSX } from 'react';
  * The Cortex icon sprite lives in `public/icons.svg` (a copy of
  * `design/cortex/icons.svg`). Icons render through `<use href="/icons.svg#id">`
  * so they inherit `currentColor` and theme with the page. The ids below are the
- * complete typed union of the 50 symbols in the sprite.
+ * complete typed union of the 51 symbols in the sprite.
  */
 export const ICON_IDS = [
   'autopilot',
@@ -57,6 +57,7 @@ export const ICON_IDS = [
   'tool',
   'result',
   'history',
+  'mic',
 ] as const;
 
 export type IconName = (typeof ICON_IDS)[number];
