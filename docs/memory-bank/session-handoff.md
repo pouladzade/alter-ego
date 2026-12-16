@@ -206,9 +206,9 @@ Personal runtime memory never belongs in these files.
 
 ## Update 2026-12-16 (late)
 
-- The branch is pushed; PR #9 is open and unmerged. Pending owner approval: merge,
-  version 0.2.0 and tag, retiring the self-hosted runner, history cleanup of an old
-  local path, deleting stale remote branches.
+- Done with the owner's approval: PR #9 merged, version 0.2.0 tagged (v0.2.0) and
+  released. Pending owner approval: retiring the self-hosted runner, history cleanup
+  of an old local path, deleting stale remote branches.
 - Voice: the chat mic button is built; local whisper.cpp and the Whisper small
   model live in `~/.alter-ego/voice/` (outside the repo, not committed). Source
   `~/.alter-ego/voice/env.sh` before starting the app to turn voice on. Next:

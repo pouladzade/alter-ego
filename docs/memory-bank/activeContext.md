@@ -5,8 +5,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-16, end of day)
 
-- **Branch/PR:** `feat/browser-agent-board`, PR #9 open and not merged (merge, tag
-  and release need the owner). All work below is pushed.
+- **Released:** PR #9 merged and 0.2.0 tagged and published on 2026-12-16 (PR #14
+  bumped the version). `main` is the working base. Still needing the owner: retiring
+  the self-hosted runner, history cleanup of an old local path, deleting stale
+  remote branches.
 - **Standing rules from the owner:** the worker CLI gets no new tasks, the lead
   implements ([23](../23-claude-cline-workflow.md)); always update this memory bank;
   no AI text in commits; live actions only through the app's Agent board.
