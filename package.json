@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "A personal digital representative with shared identity, evidence-backed memory, and controlled authority.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "engines": {
     "node": ">=22.12.0",
     "pnpm": ">=9.0.0"
@@ -21,7 +21,9 @@
     "format:check": "prettier --check .",
     "docs:check": "node tools/docs-check.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm format:check && pnpm docs:check",
-    "prepare": "husky"
+    "prepare": "husky",
+    "smoke": "node tools/smoke.mjs",
+    "versions:check": "node tools/version.mjs check"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs}": [
