@@ -3,6 +3,33 @@
 Updated **2026-12-16**. This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
+## Latest state (2026-12-16, end of day)
+
+- **Branch/PR:** `feat/browser-agent-board`, PR #9 open and not merged (merge, tag
+  and release need the owner). All work below is pushed.
+- **Standing rules from the owner:** the worker CLI gets no new tasks, the lead
+  implements ([23](../23-claude-cline-workflow.md)); always update this memory bank;
+  no AI text in commits; live actions only through the app's Agent board.
+- **Design:** Cortex applied to every screen (themes, high contrast, icon sprite,
+  board prototype parity). The legacy CSS alias blocks are gone; code uses tokens.
+- **Voice, done and verified:** backend (`/api/voice/*`) plus the chat mic button
+  (`useVoiceInput`, `api/voice.ts`): press to record, press to stop, transcript
+  goes into the message box for review, nothing is sent automatically, audio is
+  never stored. Local engine installed under `~/.alter-ego/voice/` (whisper.cpp
+  built there, Whisper small model, checksum matched the published value);
+  `~/.alter-ego/voice/env.sh` exports the two environment variables. Verified
+  end to end on a throwaway instance with a real WebM clip (correct text). Not yet
+  verified: real microphone in the browser. Still to build: Settings voice section,
+  "stop" shortcut that bypasses the model, "I heard…" card, spoken replies,
+  hands-free mode, German dictation (the engine is fixed to English today).
+- **Embeddings:** plan in [24](../24-embeddings-plan.md); spike done and recorded
+  (multilingual-e5-small: recall at 5 of 0.93 vs 0.31 keyword on a synthetic
+  English/German set; hybrid with equal rank fusion was worse, 0.78). Owner
+  approved the ~130 MB model download and the English+German requirement. The
+  embedder is **not built**: search is still keyword-only and health still says
+  unavailable. Next: embedder adapter and checksum-verified model fetch, indexing
+  and backfill, hybrid search (fusion chosen from measurements), Settings surface.
+
 ## Cortex design foundation (task 06, branch feat/cortex-foundation) — Done (verified)
 
 - Token layer: `apps/web/src/styles/tokens.css` is a verbatim copy of `design/cortex/tokens.css` and is imported first in `main.tsx`; `apps/web/public/icons.svg` is a verbatim copy of `design/cortex/icons.svg` (50 symbols); `components/Icon.tsx` (from the earlier attempt, reviewed and kept) types the 50 ids and renders `<use href="/icons.svg#id">`, `aria-hidden` unless `label` is given.

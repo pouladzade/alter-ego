@@ -203,3 +203,18 @@ Personal runtime memory never belongs in these files.
   migrations are unchanged.
 - Verified live once: a read-only search and one real application, through the
   runner. Everything else is synthetic.
+
+## Update 2026-12-16 (late)
+
+- The branch is pushed; PR #9 is open and unmerged. Pending owner approval: merge,
+  version 0.2.0 and tag, retiring the self-hosted runner, history cleanup of an old
+  local path, deleting stale remote branches.
+- Voice: the chat mic button is built; local whisper.cpp and the Whisper small
+  model live in `~/.alter-ego/voice/` (outside the repo, not committed). Source
+  `~/.alter-ego/voice/env.sh` before starting the app to turn voice on. Next:
+  Settings voice section, stop shortcut, confirmation card, spoken replies.
+- Embeddings: plan and spike are done ([24](../24-embeddings-plan.md)); the owner
+  approved the model download and multilingual use. The implementation has not
+  started; do it in the phase order of that document.
+- Keep this memory bank current after every change ([23](../23-claude-cline-workflow.md)
+  and the owner's standing instruction).

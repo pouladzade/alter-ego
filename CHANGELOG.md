@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Push-to-talk voice input in Chat: local transcription with whisper.cpp, review
+  before sending, audio never stored.
 - Browser-first agent for LinkedIn and Gmail: task queue, submission limits (daily
   cap, pacing, breaks), autopilot switch, automatic pause on a site warning.
 - Agent board as the landing view, with Start and Stop, a live timeline of every

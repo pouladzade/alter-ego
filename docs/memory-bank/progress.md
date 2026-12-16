@@ -88,8 +88,22 @@ not a working feature.
   CSRF, 5 MB, 413/415). Tests use a fake transcriber. Evidence: `pnpm check`
   green (api 195, storage 71, web 55, shared 2, 1 skipped) and `pnpm smoke`
   passed.
-- **Web voice (phase 1 UI + phases 2-3)** — not started; mic control, the
-  Settings voice section, confirmation, and spoken replies are later work.
+- **Chat mic button (done, verified by tests and an API round trip)** — press to
+  record, press to stop, transcript fills the message box for review; not sent
+  automatically. Local whisper.cpp and the Whisper small model are installed
+  outside the repo (`~/.alter-ego/voice/`); a real WebM clip transcribed correctly
+  through the API. Not yet tried with a real microphone in the browser.
+- **Voice, remaining** — Settings voice section, "stop" shortcut, "I heard…"
+  confirmation card, spoken replies, hands-free mode, German dictation.
+
+## Embeddings (2026-12-16)
+
+- **Spike (done)** — recorded in [24](../24-embeddings-plan.md): vector search
+  0.93 recall at 5 vs 0.31 keyword on a synthetic bilingual set; cost about 4 ms
+  per passage, 130 MB on disk, about 500 MB memory. Gate closed for
+  `multilingual-e5-small`.
+- **Implementation (not started)** — embedder adapter and model fetch, indexing
+  and backfill job, hybrid search, Settings surface.
 
 ## Confirmed non-goals during development
 
