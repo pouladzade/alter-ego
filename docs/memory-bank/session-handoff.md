@@ -53,7 +53,7 @@ Vitest tests, ESLint/Prettier/Husky/commitlint. pnpm modular monolith:
 
 ## Repository and git state (verified 2026-12-14)
 
-Current feature worktree: `/home/mcmurphy/projects/alter-ego-v1-ready`.
+Current feature worktree: a separate git worktree.
 Remote `origin` = `git@github.com:pouladzade/alter-ego.git` (private repo).
 `main` was at merge commit `41710c4` (PR #7) when PR #8 was opened. GitHub is
 authoritative for its current merge state:
