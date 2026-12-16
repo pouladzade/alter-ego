@@ -15,6 +15,7 @@ import {
   EvidenceRepository,
   VaultRepository,
   SearchRepository,
+  EmbeddingRepository,
   OwnerCredentialRepository,
   OwnerSessionRepository,
   GrantRepository,
@@ -31,9 +32,10 @@ import {
   SecretRepository,
   MailImportRepository,
   MailDispatchRepository,
+  AgentTaskRepository,
+  AgentEventRepository,
   JobSourceRepository,
   ProviderRepository,
-  UnavailableVectorSearchAdapter,
 } from '@alter-ego/storage';
 
 /** DI token for the single application-owned SQLite connection. */
@@ -190,6 +192,16 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       inject: [DATABASE],
     },
     {
+      provide: AgentTaskRepository,
+      useFactory: (db: DatabaseConnection): AgentTaskRepository => new AgentTaskRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: AgentEventRepository,
+      useFactory: (db: DatabaseConnection): AgentEventRepository => new AgentEventRepository(db),
+      inject: [DATABASE],
+    },
+    {
       provide: JobSourceRepository,
       useFactory: (db: DatabaseConnection): JobSourceRepository => new JobSourceRepository(db),
       inject: [DATABASE],
@@ -200,8 +212,9 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       inject: [DATABASE],
     },
     {
-      provide: 'VectorSearchAdapter',
-      useValue: new UnavailableVectorSearchAdapter(),
+      provide: EmbeddingRepository,
+      useFactory: (db: DatabaseConnection): EmbeddingRepository => new EmbeddingRepository(db),
+      inject: [DATABASE],
     },
   ],
   exports: [
@@ -213,6 +226,7 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     EvidenceRepository,
     VaultRepository,
     SearchRepository,
+    EmbeddingRepository,
     OwnerCredentialRepository,
     OwnerSessionRepository,
     GrantRepository,
@@ -229,9 +243,10 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     SecretRepository,
     MailImportRepository,
     MailDispatchRepository,
+    AgentTaskRepository,
+    AgentEventRepository,
     JobSourceRepository,
     ProviderRepository,
-    'VectorSearchAdapter',
   ],
 })
 export class StorageModule {}

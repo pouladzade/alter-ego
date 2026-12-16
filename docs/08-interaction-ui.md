@@ -25,6 +25,14 @@ flowchart TD
 surfaces structured questions as items the owner can answer directly. Messages
 link to the runs, cases, and evidence behind them.
 
+**Agent board** — the landing view for the browser agent
+([20](20-browser-agent.md)): autopilot switch, Start and Stop, a live timeline of
+every step and error, a chat box that talks to the central agent, the queue and
+finished lists, today's capacity against the limits, forms to add tasks, the
+owner's profile ("About you", with paste-to-fill), and the limits. Clicking a task
+opens a detail drawer with what was asked, the result, the answers the agent
+chose itself, errors, per-task activity, cost, and "Run again".
+
 **Tasks** — goals and cases with state, progress, blocked reasons, and
 pause/stop controls. A paused goal keeps its state and stops scheduling
 ([07](07-agents-workflows.md)).

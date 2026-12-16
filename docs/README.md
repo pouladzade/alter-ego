@@ -6,32 +6,38 @@ and [supervisor handoff](memory-bank/session-handoff.md) first.
 Established: **2026-12-12**. Reviewed: **2026-12-13**. Product: **alter-ego**.
 
 This directory is the canonical design for a new personal digital representative.
-It specifies intended behavior; it does not claim that the application already
-exists.
+It specifies intended behavior. Where a document describes something not yet
+built it says so; the implemented state is in
+[progress](memory-bank/progress.md).
 
 ## Read in this order
 
-| Document                                                          | Purpose                                                  |
-| ----------------------------------------------------------------- | -------------------------------------------------------- |
-| [01 — Product](01-product.md)                                     | Vision, scope, user experience, success criteria         |
-| [02 — Architecture](02-architecture.md)                           | Stack, modules, processes, boundaries                    |
-| [03 — Memory and knowledge graph](03-memory-knowledge-graph.md)   | Identity, claims, relationships, time, learning          |
-| [04 — Data model](04-data-model.md)                               | Canonical records, constraints, lifecycle                |
-| [05 — Documents and retrieval](05-documents-retrieval.md)         | Vault ingestion, text search, vectors, evidence          |
-| [06 — Security and authority](06-security-authority.md)           | Access, disclosure, approvals, isolation                 |
-| [07 — Agents and workflows](07-agents-workflows.md)               | Delegation, scheduling, recovery, external actions       |
-| [08 — Interaction and UI](08-interaction-ui.md)                   | Chat, memory editing, approvals, activity                |
-| [09 — Domains](09-domains.md)                                     | Jobs, email, housing, future capabilities                |
-| [10 — Engineering](10-engineering.md)                             | TypeScript, repository layout, conventions, verification |
-| [11 — Installation and operations](11-installation-operations.md) | Packaging, backups, updates, diagnostics                 |
-| [12 — Roadmap and validation](12-roadmap-validation.md)           | Evidence required before implementation and release      |
-| [13 — Decisions](13-decisions.md)                                 | Decisions, trade-offs, open questions, change policy     |
-| [14 — References](14-references.md)                               | Primary sources and verification notes                   |
-| [15 — API and tool contracts](15-api-tool-contracts.md)           | Application, provider, event, and tool interfaces        |
-| [16 — Operations implementation](16-operations.md)                | Installer, launch, backup/restore, retention (Stage 5)   |
-| [17 — Provider execution](17-provider-execution.md)               | Codex app-server adapter, isolation, runs, usage         |
-| [18 — Gmail connector and LinkedIn](18-gmail-linkedin.md)         | V1 Gmail connector + LinkedIn-assisted job source        |
-| [19 — Google Cloud setup guide](19-google-cloud-setup.md)         | Owner steps: Desktop OAuth client, Gmail API, provider   |
+| Document                                                          | Purpose                                                    |
+| ----------------------------------------------------------------- | ---------------------------------------------------------- |
+| [01 — Product](01-product.md)                                     | Vision, scope, user experience, success criteria           |
+| [02 — Architecture](02-architecture.md)                           | Stack, modules, processes, boundaries                      |
+| [03 — Memory and knowledge graph](03-memory-knowledge-graph.md)   | Identity, claims, relationships, time, learning            |
+| [04 — Data model](04-data-model.md)                               | Canonical records, constraints, lifecycle                  |
+| [05 — Documents and retrieval](05-documents-retrieval.md)         | Vault ingestion, text search, vectors, evidence            |
+| [06 — Security and authority](06-security-authority.md)           | Access, disclosure, approvals, isolation                   |
+| [07 — Agents and workflows](07-agents-workflows.md)               | Delegation, scheduling, recovery, external actions         |
+| [08 — Interaction and UI](08-interaction-ui.md)                   | Chat, memory editing, approvals, activity                  |
+| [09 — Domains](09-domains.md)                                     | Jobs, email, housing, future capabilities                  |
+| [10 — Engineering](10-engineering.md)                             | TypeScript, repository layout, conventions, verification   |
+| [11 — Installation and operations](11-installation-operations.md) | Packaging, backups, updates, diagnostics                   |
+| [12 — Roadmap and validation](12-roadmap-validation.md)           | Evidence required before implementation and release        |
+| [13 — Decisions](13-decisions.md)                                 | Decisions, trade-offs, open questions, change policy       |
+| [14 — References](14-references.md)                               | Primary sources and verification notes                     |
+| [15 — API and tool contracts](15-api-tool-contracts.md)           | Application, provider, event, and tool interfaces          |
+| [16 — Operations implementation](16-operations.md)                | Installer, launch, backup/restore, retention (Stage 5)     |
+| [17 — Provider execution](17-provider-execution.md)               | Codex app-server adapter, isolation, runs, usage           |
+| [18 — Gmail connector and LinkedIn](18-gmail-linkedin.md)         | Superseded: removed V1 Gmail connector + job source        |
+| [19 — Google Cloud setup guide](19-google-cloud-setup.md)         | Superseded OAuth setup; provider login steps remain        |
+| [20 — Browser-first agent](20-browser-agent.md)                   | Agent board, task queue, limits; Gmail/LinkedIn by browser |
+| [21 — Design brief](21-design-brief.md)                           | Brief for the UI, theme, color and icon design work        |
+| [22 — Voice plan](22-voice-plan.md)                               | Plan for speaking to the agent and hearing replies         |
+| [23 — Claude and Cline workflow](23-claude-cline-workflow.md)     | How lead and worker agents split and verify the work       |
+| [24 — Embeddings plan](24-embeddings-plan.md)                     | Local multilingual embeddings and hybrid search plan       |
 
 ## Settled direction
 

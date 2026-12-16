@@ -1,22 +1,262 @@
 # Active context — alter-ego
 
-Updated **2026-12-14**. This file records current engineering state; the
+Updated **2026-12-16** (embeddings built). This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
+
+## Latest state (2026-12-16, end of day)
+
+- **Branch/PR:** `feat/browser-agent-board`, PR #9 open and not merged (merge, tag
+  and release need the owner). All work below is pushed.
+- **Standing rules from the owner:** the worker CLI gets no new tasks, the lead
+  implements ([23](../23-claude-cline-workflow.md)); always update this memory bank;
+  no AI text in commits; live actions only through the app's Agent board.
+- **Design:** Cortex applied to every screen (themes, high contrast, icon sprite,
+  board prototype parity). The legacy CSS alias blocks are gone; code uses tokens.
+- **Voice, built and verified** ([22](../22-voice-plan.md) "As built"): shared
+  `VoiceDock` (`apps/web/src/voice/`) on the board's message box and on Chat:
+  microphone with silence auto-stop, "I heard" card, spoken commands (stop, pause
+  autopilot, mute), optional read-aloud, hands-free (3 s review, refused while the
+  agent works), English and German (`ALTER_EGO_WHISPER_LANGUAGE`, default auto).
+  Spoken board messages are logged with `data.via = "voice"`. Local engine under
+  `~/.alter-ego/voice/` (`env.sh` exports the variables). Verified in a browser on a
+  throwaway instance: fake microphone playing a speech clip transcribed correctly,
+  hands-free loop, stop command, card then send, the central agent answered.
+  Not verified: a real microphone, real speech output (browser voices), long
+  hands-free sessions. Not built: Settings model download and microphone test.
+- **Embeddings, built and verified:** `multilingual-e5-small` (English and German)
+  runs locally. Migration 13 adds the vector blob; `EmbeddingRepository` does an
+  exact cosine scan; `apps/api/src/embeddings/` has the checksum-verified model
+  download (owner-triggered from Settings), the background indexing and the
+  status/download/rebuild routes; `RetrievalService.search` is now async and
+  returns meaning-based matches first, keyword matches after; the chat agent's
+  `memory_search` uses it. Settings has "Search by meaning" and "Voice input"
+  panels. Verified on a throwaway instance with the real model: recall at 5 of
+  0.93 (paraphrase) and 0.94 (exact terms) on a synthetic bilingual set, same as
+  the spike. A 0.80 minimum similarity (measured) drops off-topic matches. Not done: tuning
+  the keyword/vector mix on a real corpus. Settings panels checked in a browser.
+  The owner still has to press "Download model" in Settings on their own data.
+
+## Cortex design foundation (task 06, branch feat/cortex-foundation) — Done (verified)
+
+- Token layer: `apps/web/src/styles/tokens.css` is a verbatim copy of `design/cortex/tokens.css` and is imported first in `main.tsx`; `apps/web/public/icons.svg` is a verbatim copy of `design/cortex/icons.svg` (50 symbols); `components/Icon.tsx` (from the earlier attempt, reviewed and kept) types the 50 ids and renders `<use href="/icons.svg#id">`, `aria-hidden` unless `label` is given.
+- Fonts: Space Grotesk, Inter, IBM Plex Mono self-hosted via `@fontsource/*` (added to `apps/web/package.json`), imported in `main.tsx`, no CDN.
+- Theme: `hooks/useTheme.ts` (`Theme | system | light | dark`, separate high-contrast toggle, `data-theme`/`data-contrast` on `<html>`, persisted in `localStorage`, system default) plus `components/ThemeControl` in the header; an inline script in `index.html` sets the attributes before first paint. Pure logic covered by `hooks/useTheme.test.ts` (5 tests pass).
+- Variables: `styles.css` and `components/agent.css` keep their legacy names as compatibility alias blocks resolving onto the token layer (dark-mode `prefers-color-scheme` blocks removed; theme now driven by `data-theme`). Hard-coded brand colors in `.ag-run` / `.ag-run-stop` / switch knob mapped to tokens.
+- Icons: `Icon` used in the nav (chat, memory, document, case, approval, grant, activity, settings) and Agent board (autopilot, play, stop).
+- Verified: `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm format:check`, `pnpm docs:check` pass; `pnpm smoke` passes. `pnpm test`: all 13 runnable web tests pass; `taskDetail.test.ts` and `useAgentEvents.test.ts` fail on module resolution of `@alter-ego/shared` — pre-existing on the base commit `a9ff604`, verified identical with this task's changes stashed, unrelated to this task.
+- No browser available in this environment; theme rendering in light/dark/high-contrast was verified by CSS review, not by browser.
+
+## Cortex board, command rail and orbit navigation (task 07) — Done (verified)
+
+On `feat/cortex-board` (from `feat/browser-agent-board`) the Cortex board is
+implemented end to end. Pure modules are unit tested: `cortexGeometry.ts`
+(96-vertex Fibonacci sphere, deterministic, three nearest-neighbour edges per
+vertex, five reference curves), `cortexState.ts` (the event + runner reducer
+into idle / running / tool-call / tool-result / error / stopping / disconnected
+with a small tool→domain table; unknown tools light no pathway, no events means
+no pathway), and `mailJobs.ts` (finished `gmail_read` / `linkedin_search` tasks
+→ mail/job display records via the existing `resultCards` parsing). New
+components: `CommandRail` (persistent header: inline wordmark, keyboard menu,
+agent state text, explicit On/Off autopilot switch, Start/Stop that never asks
+for confirmation and stays visible while running), `CortexField` (inline SVG
+sphere built from the pure geometry plus the eight orbit destination links),
+`MailJobsView`, and the inline `Brand` wordmark/mark. `App.tsx` gains the
+`mail-jobs` section and wires orbit/keyboard navigation onto the existing
+state-based view switching; `AgentView` restyles into the board grid (core,
+working, live, today, queue + finished, add-to-queue, About you, Limits) and
+owns the single `useAgentEvents` feed now shared with `AgentLive`.
+`main.tsx` imports `styles/cortex.css`; `index.html` links `favicon.svg` copied
+to `apps/web/public/`. Evidence: `pnpm check` green and `pnpm smoke` passed; the
+board was reviewed by code/CSS only, not in a browser (no browser available).
+
+## Browser-first agent board (2026-12-15)
+
+## Browser-first agent board (2026-12-15)
+
+Owner direction: Gmail and LinkedIn are driven through the owner's logged-in
+browser ([20](../20-browser-agent.md)). Built on branch
+`feat/browser-agent-board`: migration 010, `AgentTaskRepository`, `AgentService`
+(queue, limits, pause on site warning, audit), owner API, and the Agent board
+view. Evidence: `pnpm check` green (api 198, storage 61, web 10, shared 2 passed,
+1 skipped); the board was loaded in a browser against a throwaway database and a
+task was queued from the form. A live Easy Apply form was driven through the
+Playwright tools up to its screening-questions page; no application was
+submitted. What followed on the same branch: the event and chat endpoints, the
+Live panel, the task detail panel, and then the session runner and the central
+chat agent (see the 2026-12-16 sections below).
+
+Event and chat endpoints: `GET /api/agent/events` (query values
+validated: `afterId`/`limit` non-negative integers, `taskId` a string; bad
+values are standard `VALIDATION` errors), `POST /api/agent/chat` (session +
+CSRF protected like the other owner routes, body validated with
+`agentChatInputSchema`, returns the created `AgentEvent`), and
+`GET /api/agent/events/stream` (Server-Sent Events: flushes events after
+`Last-Event-ID` (or `afterId` query), polls `listEvents` every 500 ms, sends
+`: ping` every 15 s, and clears all timers on client disconnect). The polling
+pump lives in `apps/api/src/agent/event-stream.ts` as an injectable class over
+`{ list, send, schedule }` and is unit tested with fake timers (initial flush,
+poll cadence, ping cadence, stop leaves zero timers). The web API client gains
+`fetchAgentEvents(afterId?)` and `sendAgentChat(message)`; no board UI yet.
+Evidence: `pnpm check` green — api 213 passed, storage 71, web 12, 1 skipped.
+
+The board's **Live panel** is implemented: `AgentLive` renders the agent event
+timeline next to the "Working now" bay, fed by `useAgentEvents`
+(`apps/web/src/components/useAgentEvents.ts`): an `AgentEventFeed` opens
+`EventSource('/api/agent/events/stream')` first and, on a stream/connection
+error (or a server `event: error` frame), closes the stream and falls back to
+polling `fetchAgentEvents(lastId)` every 2 s; frames are zod-validated, ids
+deduplicated/ordered, the window is capped at 500 rows (oldest dropped), and
+stop() closes the stream and clears pending timers. Timeline rows by type:
+owner right/orange, assistant left/navy, tool as a collapsed mono line
+(expandable input JSON), tool_result indented/muted with expandable details,
+status as centered small-caps dividers, errors as never-collapsed red blocks;
+a red badge counts errors in the visible window; All/Errors-only filter
+chips; stick-to-bottom auto-scroll with a "Jump to latest" button when the
+owner scrolls up; the log is `role="log" aria-live="polite"`. The chat box
+(multi-line textarea, Enter sends, Shift+Enter new line, Send disabled while
+empty/sending, `sendAgentChat`, failure keeps the typed text and shows the
+error under the box) and the empty state use plain wording. Feed logic and
+helpers (`trimEvents`, `isNearBottom`, `errorCount`) are unit tested with
+faked stream/fetch/schedule deps (streaming order, malformed frames, fallback
+polling cadence and last-id handoff, cap). A pre-existing narrow-screen
+overflow was fixed in `styles.css` (the nowrap nav forced the layout grid
+wide; the sidebar/main grid items now get `min-width: 0` at ≤640 px), and
+`vite.config.ts` pre-bundles the workspace shared package
+(`optimizeDeps.include`) so the dev server resolves its CommonJS named
+exports. Evidence: `pnpm check` green (api 214 passed, storage 71, web 25,
+shared 2, 1 skipped); the panel was exercised in a browser at 1280 px and
+360 px against a throwaway database: chat round-trip, Shift+Enter, failed
+send keeps text, tool/tool_result expansion, error badge, filters, jump to
+latest, SSE delivery of synthetic events, and the live fallback (API killed →
+polling note shown → API restarted → new event arrived via polling).
+
+The board's **task detail panel** is implemented: every strip (queued, running,
+finished) is a keyboard-focusable button that opens a right-hand drawer
+(`TaskDetail`, `role="dialog"` labelled by its heading; Esc and a Close button
+close it, focus moves to Close on open and returns to the strip on close).
+Strips show the task identity (apply: job title and company, falling back to
+the link host; send: recipient and subject; search: keywords and location;
+read: the query) plus, for finished tasks, the outcome, the duration
+(`finishedAt - startedAt`, like `2m 41s`) and the first error line for
+failures. The drawer sections, each only when it has content: header (kind
+label, status chip, copyable task id), timing (local created/started/finished
+plus duration), what was asked per kind (including the owner's extra answers
+as a two-column table), result (`summary` prominently; the "Answers the agent
+chose itself" table with the note "Check these. They were not in your
+profile."; card lists for every array-of-objects result key with the common
+fields first and the rest as small key/value text; label/value rows for the
+remaining keys; a collapsed pretty-JSON raw result), the full error plus its
+error events for failures, the task's activity timeline (shared `EventRow`
+component extracted from `AgentLive`, loaded with `fetchAgentEvents` filtered
+by `taskId`/`limit` and polled every 2 s with `afterId` while the task runs,
+with a final fetch when it finishes), the summed `data.costUsd` estimate, and
+actions (Run again for failed/cancelled tasks via a zod-validated payload
+rebuild, Cancel for queued; a failed call shows under the buttons and keeps
+the panel open). Pure helpers live in `taskDetail.ts` (`formatDuration`,
+`taskTitle`, `taskSubtitle`, `assumedAnswers`, `resultCards`, `resultRows`,
+`eventCost`, `taskRerunInput`); they tolerate missing/malformed untrusted data
+and are unit tested. Verified in a browser at 1280 px and 360 px against a
+throwaway database on port 3199 (strips; panels for a succeeded, failed,
+queued and cancelled task; Esc plus focus return; Run again creating a
+same-payload task; Cancel; drawer full width with no horizontal overflow at
+360 px). Evidence: `pnpm check` green (api 245 passed, storage 71, web 60,
+shared 2, 1 skipped).
+
+## Session runner, central chat agent, and operations tooling (2026-12-16)
+
+- **Session runner** (`AgentRunner`, `apps/api/src/agent/agent.runner.ts`):
+  `POST /api/agent/runner/start` and `/stop` drive the queue. Start returns
+  immediately and the loop claims the oldest allowed task; one task runs at a
+  time. Before each session `ensureBrowser` (`browser.ts`) probes the CDP
+  endpoint `http://127.0.0.1:<port>` and, when Chrome is not up, launches the
+  owner's Chrome detached on the saved profile (`~/.alter-ego/browser-profile`,
+  debug port 9222; overrides `ALTER_EGO_BROWSER_PROFILE`,
+  `ALTER_EGO_BROWSER_PORT`, `ALTER_EGO_CHROME_PATH`) as a normal window with no
+  automation flags. The session is one Claude Agent SDK conversation restricted
+  to the Playwright tools plus `report_task_result`; owner chat reaches it only
+  when the central agent relays it (`data.relay`). Stop interrupts the session
+  and the task is marked failed; a stop pressed while the browser is still
+  opening is honored. `recoverInterrupted()` runs on module init and fails
+  every task left `running` by a previous process, and a task whose session
+  ends without reporting is failed — a restart can never block the queue.
+  Verified live once (2026-12-16): a read-only LinkedIn search ran end to end
+  and returned job links; nothing was submitted. An application and an email
+  have not been run through the board yet.
+- **Central chat agent with audited tools** (`assistant-tools.ts`,
+  owner-delegated 2026-12-16): one resumable conversation that reads and
+  updates the profile, lists/adds/cancels tasks, reads and changes runner
+  status, limits and the autopilot switch, reads the recent log, relays
+  instructions to the browser agent (`tell_browser_agent` — the only tool that
+  reaches it), reads facts, searches documents and memory, lists
+  documents/goals/cases, and can remember, correct or withdraw facts
+  ("owner_stated" → accepted, "extracted" → proposed). Every data-changing
+  tool call writes `assistant.tool.<name>` to the audit log before it runs;
+  reads write none. It cannot yet change goals, cases, drafts or approvals.
+- **Profile import**: `POST /api/agent/profile/import` extracts facts from
+  pasted text and merges them into the standing profile; the pasted text is
+  never stored or audited (the `agent_profile.imported` audit row records only
+  lengths).
+- **Smoke test and version tooling**: `pnpm smoke` (`tools/smoke.mjs`, run
+  after `pnpm build`) boots the built API on a throwaway data directory and
+  exercises health, setup, the agent queue, runner status, the event log and
+  CSRF enforcement with no model, no browser, no network. `pnpm versions:check`
+  (`tools/version.mjs`) keeps every workspace package on the same version. Both
+  run in CI.
+- **Public repository with hosted CI**: the repository was made public on
+  2026-12-16. CI (`.github/workflows/ci.yml`) runs the full check plus the
+  smoke test on GitHub-hosted runners with pinned actions and read-only token
+  permissions; the security workflow (`security.yml`) runs a production
+  dependency audit and a secret scan on push/PR/schedule, Dependabot is
+  configured, and `main` requires the `checks` job. Outside contributors'
+  workflows need approval.
+- **Cortex design system**: the design brief output is committed under
+  `design/cortex/` (`tokens.css`, `icons.svg`, `components.md`, `screens.md`,
+  `ux-notes.md`). Implementation is pending: task 06 adds the foundation
+  (tokens, self-hosted fonts, theming, icons) and task 07 the board, command
+  rail and orbit navigation, both on `feat/browser-agent-board`.
+
+## OAuth/API integrations removed (2026-12-16)
+
+Task 05 (`tasks/05-remove-oauth-integrations.md`, on
+`feat/browser-agent-board`): the superseded OAuth/API path was removed end to
+end — `apps/api/src/integrations/` (OAuth flow, loopback callback controller,
+Gmail API client, PKCE, transport, mail/jobs services, controller, module),
+its registration in `app.module.ts` and the global-prefix exclusion in
+`main.ts`, the "Mail & Jobs" web screen (its view component, the
+`api/integrations` client and its test, the nav entry and route), and every
+test that covered only the removed code (gmail-api, gmail-oauth,
+oauth-callback, integrations e2e, message-id, key-provider, redact,
+secret-key). Storage tables, migrations, and
+repositories are unchanged; the shared mail schemas stay because the storage
+repositories import their types. Docs 18/19 now mark the connector as
+superseded and the changelog records the removal. Evidence: `pnpm check` green
+(api 170 passed, storage 71, web 55, shared 2, 1 skipped) and `pnpm smoke`
+passed.
 
 ## Repository and review state
 
-- The private repository is `pouladzade/alter-ego`. PRs #1–#6 merged
-  foundations, memory core, authority, conversations/domains, operations, and
-  provider execution. PR #7 (`feat/v1-gmail`) contains the Gmail connector and
-  LinkedIn-assisted job source; inspect GitHub for its current merge state.
+- The repository `pouladzade/alter-ego` was made public on 2026-12-16. PRs
+  #1–#6 merged foundations, memory core, authority, conversations/domains,
+  operations, and provider execution; PRs #7 and #8 carried the Gmail
+  connector and the LinkedIn-assisted job source, whose code was removed on
+  `feat/browser-agent-board` when the browser agent superseded them. GitHub is
+  authoritative for merge state.
+- CI runs on GitHub-hosted runners (pinned actions, read-only token
+  permissions) with a required `checks` job, plus a scheduled security
+  workflow (dependency audit, secret scan) and Dependabot.
 - Operations (PR #5) verified a clean linux-x64 install/launch/health/stop plus
   backup/restore end-to-end. Provider execution (PR #6) is merged but its
   dedicated-home login and live smoke remain unexercised (synthetic only).
-- Cline does implementation work; Codex supervises architecture, security,
-  tests, and PR review. Synthetic tests only. No live personal-account actions.
+- Implementation follows the worker-task model in `tasks/_rules.md`: the lead
+  writes the spec, a worker implements it, and the lead reviews the diff and
+  runs `pnpm check`. Synthetic tests only. No live personal-account actions.
 
 ## Product capabilities now implemented on branches
 
+- Browser-first agent for Gmail and LinkedIn: task queue with submission
+  limits, live event timeline, session runner over the owner's signed-in
+  Chrome, central chat agent with audited tools, profile paste-to-fill, and a
+  task detail panel.
 - Owner setup and sign-in, scoped grants, exact approvals, audit, lease fencing,
   and stale draft invalidation.
 - SQLite identity, claims with provenance and temporal validity, relationships,
@@ -59,29 +299,21 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
    and both token counts were observed. Automatic memory extraction is not
    implemented and is reported truthfully. Browser/email dispatch remain
    disabled; dedicated-home login and live smoke remain unexercised.
-2. The Gmail connector is synthetically verified with the provider and
-   operations baseline. Owner OAuth activation and live send validation remain
-   unperformed; development uses synthetic fixtures only.
-3. Implement and verify external browser/email action adapters and
-   reconciliation on synthetic fixtures before enabling dispatch. Add a local
-   embedder only after the model size, quality, and packaging gate is measured.
+2. The Gmail connector was removed (2026-12-16); the browser agent is the only
+   path for Gmail and LinkedIn. A read-only LinkedIn search has been verified
+   live; an application and an email have not been run through the board yet.
+3. Verify the submission kinds (an application, an email) end to end before
+   the owner relies on them, and add a local embedder only after the model
+   size, quality, and packaging gate is measured.
 
-The Gmail connector + LinkedIn-assisted job source are implemented on
-`feat/v1-gmail` (see [18-gmail-linkedin.md](../18-gmail-linkedin.md)). A
-follow-up supervisor review produced further hardening, now applied and under
-test: OAuth PKCE (S256) with a short-lived one-time state and optional desktop
-client secret, completed through an actual loopback callback at
-`http://127.0.0.1:3000/oauth2callback` (public page clears the ephemeral code
-from history, then makes a same-origin authenticated CSRF-protected POST); a
-passphrase-derived at-rest key whose salt + verifier live in the SQLite
-`app_meta` table (portable with backup/restore) with a zeroize-on-`lock()`
-lifecycle; single-mailbox From/To enforcement and bracket-balanced Message-ID
-validation plus RFC 2047 long-subject folding; `in:sent` + SENT-label
-`rfc822msgid` reconciliation that keeps absence-of-Sent pending and never lets
-an incoming-only match confirm a send; and HTTPS-only LinkedIn links with
-validated job-alert provenance. This is synthetic-only; the connector remains
-configured-but-disconnected until the owner supplies a client id and completes
-OAuth.
+The Gmail connector + LinkedIn-assisted job source were built on
+`feat/v1-gmail` and its follow-up branches, hardened through a supervisor
+review pass (OAuth PKCE with a one-time state, passphrase-derived at-rest
+keys, mailbox validation, `rfc822msgid` reconciliation, HTTPS-only LinkedIn
+links), and **removed on 2026-12-16**: the browser agent superseded them
+([20](../20-browser-agent.md), [18](../18-gmail-linkedin.md)). The storage
+tables and migrations remain; the mail/job repositories are
+unused-but-harmless.
 
 The **Gmail UI completion slice** is implemented on
 `feat/v1-gmail-linkedin-ready` (synthetic tests only, no live account):
@@ -108,10 +340,11 @@ The **Gmail UI completion slice** is implemented on
   authorization URL, the reply pipeline through approve/authorize with scoped
   act+disclose grants, and the truthful no-connection dispatch block (zero
   dispatch rows, action left in `Approved`). Success/reconcile paths are
-  covered by the synthetic e2e suite with the fake Gmail client.
+  covered by the synthetic e2e suite with the fake Gmail client. This slice
+  was removed on 2026-12-16 together with the connector.
 
-V1 is **not complete**. There is no live provider login/smoke, browser, or mail
-dispatch yet, and the Gmail connector is synthetic-only. See
+V1 is **not complete**. There is no live provider login/smoke yet, and Gmail
+and LinkedIn run only through the browser agent. See
 [`progress.md`](progress.md) for stage and validation-gate status.
 
 ## LinkedIn-assisted job application V1 slice (2026-12-14)
@@ -189,3 +422,21 @@ Applied to `feat/v1-gmail-linkedin-ready` after the review findings:
 
 Owner activation gates remain: provider dedicated-home login/live smoke, Gmail
 OAuth activation, and any live account use are unperformed.
+
+## Voice transcription API (backend, 2026-12-16)
+
+On this branch the backend half of the voice plan ([22](../22-voice-plan.md),
+phase 1) is implemented in `apps/api/src/voice/`: a `Transcriber` interface and
+a `WhisperCppTranscriber` adapter (runs a local `whisper.cpp` command with
+`execFile`, English, 60 s timeout, trimmed text; WebM/Ogg are converted to
+16 kHz WAV with ffmpeg first), a `VoiceService` that writes the upload to a
+private temp dir, transcribes it and always deletes the file, and two owner
+routes — `GET /api/voice/status` (`{ available, reason? }`) and
+`POST /api/voice/transcribe` (session + CSRF, 5 MB raw `audio/webm` /
+`audio/wav` / `audio/ogg`, 413/415 app errors, returns only `{ text }`).
+Engine paths come from `ALTER_EGO_WHISPER_PATH`, `ALTER_EGO_WHISPER_MODEL` and
+`ALTER_EGO_FFMPEG_PATH`; shared zod schemas are in `packages/shared/src/voice.ts`.
+Tests use a fake transcriber (no model download, no real recognition).
+Evidence: `pnpm check` green — api 195 passed, storage 71, web 55, shared 2,
+1 skipped — and `pnpm smoke` passed. The mic control, Settings voice section and
+spoken replies remain the later web/phase work; audio is never kept or logged.

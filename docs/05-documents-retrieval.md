@@ -52,13 +52,13 @@ and German queries. Honest limits: FTS5 provides tokenization and phrase
 queries, not morphological analysis; recall expectations must be measured, not
 assumed.
 
-**Vector search (proposed).** Embeddings are stored in `passage_embedding` rows
-with `embedder_ref` and `model_version` pinned per row, enabling similarity
-search through an embedded SQLite vector extension (`sqlite-vec` is the
-candidate to validate in a spike). The embedder choice is a **Gate**: prefer a
-local model to avoid per-query subscription costs, but verify portability,
-runtime cost, and quality before adoption ([12](12-roadmap-validation.md),
-[13](13-decisions.md)).
+**Vector search (implemented).** Embeddings are stored in `passage_embedding` rows
+(the vector itself in a `vector` blob) with `embedder_ref` and `model_version`
+pinned per row. The model is `multilingual-e5-small`, run locally; the nearest
+passages are found by an exact scan, which is fast at personal-archive size
+(`sqlite-vec` stays available if that ever stops being true). Search returns
+meaning-based matches first and keyword matches after them. The gate closed on
+measured results: [24](24-embeddings-plan.md).
 
 Both indexes record build metadata in `index_generation`: a monotonic change
 sequence (or equivalent) marking the exact set of passage insert, edit, and

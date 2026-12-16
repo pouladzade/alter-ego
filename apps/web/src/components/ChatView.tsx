@@ -7,6 +7,14 @@ import {
   sendMessage,
 } from '../api/conversations';
 import { fetchProviderStatus } from '../api/provider';
+import { VoiceDock } from '../voice/VoiceDock';
+
+function providerChip(availability: string): string {
+  if (availability === 'available') return 'success';
+  if (availability === 'blocked') return 'warning';
+  if (availability === 'unavailable') return 'danger';
+  return 'neutral';
+}
 
 /**
  * Chat entry point. Owner messages are persisted; replies come only from
@@ -18,9 +26,10 @@ export function ChatView() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
-
+  const [sending, setSending] = useState(false);
   const refreshProvider = useCallback(async () => {
     try {
       setProviderStatus(await fetchProviderStatus());
@@ -37,10 +46,10 @@ export function ChatView() {
     try {
       const list = await listConversations();
       setConversations(list);
-      setError(null);
+      setLoadError(null);
       return list;
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setLoadError(err instanceof Error ? err.message : String(err));
       return [];
     }
   }, []);
@@ -48,9 +57,9 @@ export function ChatView() {
   const refreshMessages = useCallback(async (conversationId: string) => {
     try {
       setMessages(await listMessages(conversationId));
-      setError(null);
+      setLoadError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setLoadError(err instanceof Error ? err.message : String(err));
     }
   }, []);
 
@@ -71,35 +80,55 @@ export function ChatView() {
       setMessages([]);
       await refreshConversations();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setLoadError(err instanceof Error ? err.message : String(err));
     }
   }
 
-  async function onSend(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeId || draft.trim().length === 0) return;
+  /** Sends a message and returns the replies, joined, so voice can read them aloud. */
+  async function submit(body: string, clearDraft: boolean): Promise<string> {
+    if (!activeId || body.trim().length === 0 || sending) return '';
+    setSending(true);
+    setSendError(null);
     try {
-      const sent = await sendMessage(activeId, draft.trim());
-      setDraft('');
+      const sent = await sendMessage(activeId, body.trim());
+      if (clearDraft) setDraft('');
       setMessages((prev) => [...prev, ...sent]);
+      return sent
+        .filter((m) => m.author !== 'owner')
+        .map((m) => m.body)
+        .join(' ');
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setSendError(err instanceof Error ? err.message : String(err));
+      throw err;
+    } finally {
+      setSending(false);
     }
+  }
+
+  function onSend(e: React.FormEvent) {
+    e.preventDefault();
+    void submit(draft, true).catch(() => undefined);
   }
 
   return (
-    <section>
-      <div className="actions" style={{ marginBottom: '0.75rem' }}>
-        <button type="button" onClick={() => void onNewConversation()}>
+    <section className="view">
+      <div className="toolbar">
+        <button type="button" className="btn" onClick={() => void onNewConversation()}>
           New conversation
         </button>
         {providerStatus && (
-          <span className={`review-state ${providerStatus.availability}`}>
+          <span className={`chip ${providerChip(providerStatus.availability)}`}>
             provider: {providerStatus.availability}
           </span>
         )}
       </div>
-      {error && <p className="error">{error}</p>}
+
+      {loadError && (
+        <div className="error-block" role="alert">
+          <h3>Conversation could not be loaded.</h3>
+          <p>{loadError}</p>
+        </div>
+      )}
 
       <div className="chat-layout">
         <ul className="chat-threads">
@@ -107,7 +136,8 @@ export function ChatView() {
             <li key={conversation.id}>
               <button
                 type="button"
-                className={conversation.id === activeId ? 'nav-item active' : 'nav-item'}
+                className={`btn ${conversation.id === activeId ? '' : 'quiet'}`}
+                aria-current={conversation.id === activeId ? 'true' : undefined}
                 onClick={() => {
                   setActiveId(conversation.id);
                   void refreshMessages(conversation.id);
@@ -120,30 +150,52 @@ export function ChatView() {
         </ul>
 
         <div className="chat-pane">
-          <ul className="chat-messages">
-            {messages.map((message) => (
-              <li key={message.id} className={`chat-message ${message.author}`}>
-                <span className="chat-author">{message.author}</span>
-                <span>{message.body}</span>
-              </li>
-            ))}
-            {messages.length === 0 && (
-              <li className="muted">
-                No messages yet. Try <code>/help</code> for available local commands.
-              </li>
-            )}
-          </ul>
+          {messages.length === 0 ? (
+            <p className="empty">No messages yet.</p>
+          ) : (
+            <ul className="chat-messages">
+              {messages.map((message) => (
+                <li key={message.id} className={`chat-message ${message.author}`}>
+                  <span className="chat-author">{message.author}</span>
+                  <span>{message.body}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {sending && <p className="notice">Assistant is preparing a reply.</p>}
+
           <form className="chat-form" onSubmit={(e) => void onSend(e)}>
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Message (e.g. /help)"
-              disabled={!activeId}
+              disabled={!activeId || sending}
+              aria-label="Message"
             />
-            <button type="submit" disabled={!activeId || draft.trim().length === 0}>
-              Send
+            <button
+              type="submit"
+              className="btn primary"
+              disabled={!activeId || sending || draft.trim().length === 0}
+            >
+              {sending ? 'Sending…' : 'Send'}
             </button>
           </form>
+
+          <VoiceDock
+            disabled={!activeId || sending}
+            onSend={(text) => submit(text, false)}
+            onEdit={(text) =>
+              setDraft((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text))
+            }
+          />
+
+          {sendError && (
+            <div className="error-block" role="alert">
+              <h3>Message could not be sent. Draft preserved.</h3>
+              <p>{sendError}</p>
+            </div>
+          )}
         </div>
       </div>
     </section>

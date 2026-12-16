@@ -1,32 +1,5 @@
 :root {
-  color-scheme: light dark;
-  --bg: #f6f7f9;
-  --panel: #ffffff;
-  --border: #e2e5ea;
-  --text: #1b1f24;
-  --muted: #5c6570;
-  --accent: #2563eb;
-  --accent-soft: #dbeafe;
-  --ok: #15803d;
-  --unavailable: #b45309;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #101317;
-    --panel: #1a1f26;
-    --border: #2c333d;
-    --text: #e6e9ee;
-    --muted: #9aa3ad;
-    --accent: #60a5fa;
-    --accent-soft: #1e3a5f;
-  }
+  font-family: var(--font-ui);
 }
 
 * {
@@ -35,7 +8,7 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
 }
 
@@ -50,8 +23,8 @@ body {
   align-items: baseline;
   gap: 0.75rem;
   padding: 0.9rem 1.25rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
 }
 
 .brand {
@@ -60,7 +33,7 @@ body {
 }
 
 .subtitle {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 
@@ -71,8 +44,8 @@ body {
 }
 
 .sidebar {
-  border-right: 1px solid var(--border);
-  background: var(--panel);
+  border-right: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
   padding: 0.75rem 0;
 }
 
@@ -95,34 +68,36 @@ body {
 }
 
 .nav-item:hover {
-  background: var(--accent-soft);
+  background: var(--accent-tint);
 }
 
 .nav-item.active {
-  background: var(--accent-soft);
+  background: var(--accent-tint);
   font-weight: 600;
   border-left: 3px solid var(--accent);
 }
 
 .main {
+  margin: 0 auto;
+  width: 100%;
   padding: 1.5rem 2rem;
   max-width: 780px;
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .health-panel {
   margin-top: 1.5rem;
   padding: 1rem 1.25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .health-panel.error {
-  border-color: var(--unavailable);
+  border-color: var(--danger);
 }
 
 .health-row {
@@ -136,11 +111,11 @@ body {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--unavailable);
+  background: var(--danger);
 }
 
 .status-dot.ok {
-  background: var(--ok);
+  background: var(--success);
 }
 
 .capability-list {
@@ -152,25 +127,25 @@ body {
 }
 
 .capability-list li.ok {
-  color: var(--ok);
+  color: var(--success);
 }
 
 .capability-list li.unavailable {
-  color: var(--unavailable);
+  color: var(--danger);
 }
 
 button {
   font: inherit;
   color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 0.35rem 0.7rem;
   cursor: pointer;
 }
 
 .error {
-  color: var(--unavailable);
+  color: var(--danger);
 }
 
 .claim-form,
@@ -185,9 +160,9 @@ button {
 .claim-form select,
 .search-form input {
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--surface-raised);
   color: var(--text);
 }
 
@@ -208,9 +183,9 @@ button {
   align-items: center;
   gap: 1rem;
   padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .claim-actions {
@@ -222,7 +197,7 @@ button {
   font-size: 0.75rem;
   padding: 0.1rem 0.4rem;
   border-radius: 4px;
-  background: var(--accent-soft);
+  background: var(--accent-tint);
 }
 
 .review-state.superseded,
@@ -234,14 +209,14 @@ button {
 .evidence-panel {
   margin-top: 1rem;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .citation {
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .upload {
@@ -252,9 +227,9 @@ button {
 .auth-panel {
   max-width: 420px;
   padding: 1.5rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .auth-panel form {
@@ -266,9 +241,9 @@ button {
 .auth-panel input {
   flex: 1;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--surface-raised);
   color: var(--text);
 }
 
@@ -286,9 +261,9 @@ button {
 .grant-form input,
 .grant-form select {
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--surface-raised);
   color: var(--text);
 }
 
@@ -306,9 +281,9 @@ button {
 .approval-list li,
 .audit-list li {
   padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .grant-list li.revoked,
@@ -323,19 +298,19 @@ button {
 }
 
 .ok {
-  color: var(--ok);
+  color: var(--success);
 }
 
 .denied {
-  color: var(--unavailable);
+  color: var(--danger);
 }
 
 .panel {
   margin-top: 1.25rem;
   padding: 1rem 1.25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .chat-layout {
@@ -349,7 +324,7 @@ button {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--border-subtle);
 }
 
 .chat-pane {
@@ -372,14 +347,14 @@ button {
   display: grid;
   gap: 0.2rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .chat-author {
   font-size: 0.75rem;
-  color: var(--muted);
+  color: var(--text-muted);
   text-transform: uppercase;
 }
 
@@ -388,7 +363,7 @@ button {
 }
 
 .chat-message.system .chat-author {
-  color: var(--unavailable);
+  color: var(--danger);
 }
 
 .chat-form {
@@ -399,17 +374,17 @@ button {
 .chat-form input {
   flex: 1;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--surface-raised);
   color: var(--text);
 }
 
 .claim-form textarea {
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--surface-raised);
   color: var(--text);
   width: 100%;
   font: inherit;
@@ -432,7 +407,14 @@ button {
 
   .sidebar {
     border-right: none;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-subtle);
+    /* The nowrap nav list scrolls inside the sidebar; without this the grid
+       track is forced as wide as the whole list and the board overflows. */
+    min-width: 0;
+  }
+
+  .main {
+    min-width: 0;
   }
 
   .sidebar ul {
@@ -443,4 +425,36 @@ button {
   .nav-item {
     white-space: nowrap;
   }
+}
+
+/* Full-bleed views (the agent board) supply their own padding and background. */
+.main.main-bleed {
+  padding: 0;
+  max-width: none;
+}
+
+/* Appearance control in the header: theme buttons plus a high-contrast toggle.
+   Colors come from the Cortex token layer so the control follows light, dark
+   and high contrast without any hard-coded colors of its own. */
+.theme-control {
+  display: inline-flex;
+  gap: 0.25rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.125rem;
+  background: var(--surface-raised);
+}
+.theme-control button {
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  padding: 0.2rem 0.5rem;
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.theme-control button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
 }

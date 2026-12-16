@@ -239,14 +239,14 @@ describe('documents, search, and evidence (e2e)', () => {
 });
 
 describe('authorization and capability honesty', () => {
-  it('denies a worker principal and reports vector search as unavailable', () => {
+  it('denies a worker principal and reports vector search as unavailable', async () => {
     const retrieval = app.get(RetrievalService);
-    expect(() =>
+    await expect(
       retrieval.search(
         { principal: 'worker', purpose: 'test', grantee: { kind: 'run', id: 'run-1' } },
         'anything',
       ),
-    ).toThrow(/PERMISSION_DENIED|owner principal/);
+    ).rejects.toThrow(/PERMISSION_DENIED|owner principal/);
 
     const capability = retrieval.vectorCapability();
     expect(capability.available).toBe(false);

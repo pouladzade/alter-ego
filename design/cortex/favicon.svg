@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <style>
+    .background { fill: #5536AD; }
+    .symbol { color: #FFFFFF; }
+    @media (prefers-color-scheme: dark) {
+      .background { fill: #B4A0FF; }
+      .symbol { color: #08090D; }
+    }
+  </style>
+  <rect class="background" width="32" height="32" rx="6"/>
+  <g class="symbol" transform="translate(2 2) scale(1.1666667)">
+  <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.75"/>
+  <path d="M8 7 16 10 10 17Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+  <g fill="currentColor">
+    <circle cx="8" cy="7" r="1.5"/>
+    <circle cx="16" cy="10" r="1.5"/>
+    <circle cx="10" cy="17" r="1.5"/>
+  </g>
+  </g>
+</svg>

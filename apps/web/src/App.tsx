@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AuthStatus, HealthReport } from '@alter-ego/shared';
 import { fetchHealth } from './api/health';
-import { fetchAuthStatus } from './api/auth';
+import { fetchAuthStatus, refreshCsrf } from './api/auth';
 import { AuthView, performSignOut } from './components/AuthView';
-import { refreshCsrf } from './api/auth';
+import { AgentView } from './components/AgentView';
 import { MemoryView } from './components/MemoryView';
 import { DocumentsView } from './components/DocumentsView';
 import { GrantsView } from './components/GrantsView';
@@ -11,74 +11,13 @@ import { ApprovalsView } from './components/ApprovalsView';
 import { ActivityView } from './components/ActivityView';
 import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
-import { IntegrationsView } from './components/IntegrationsView';
+import { MailJobsView } from './components/MailJobsView';
+import { CommandRail } from './components/CommandRail';
 import { ProviderView } from './components/ProviderView';
+import { CortexMark, Wordmark } from './components/Brand';
+import { SECTIONS, type SectionId } from './sections';
 
-type SectionId =
-  | 'chat'
-  | 'memory'
-  | 'documents'
-  | 'cases'
-  | 'approvals'
-  | 'grants'
-  | 'activity'
-  | 'mail'
-  | 'settings';
-
-interface Section {
-  id: SectionId;
-  label: string;
-  description: string;
-}
-
-const SECTIONS: readonly Section[] = [
-  {
-    id: 'chat',
-    label: 'Chat',
-    description:
-      'One conversation entry point for questions, directions, and structured clarifications.',
-  },
-  {
-    id: 'memory',
-    label: 'Memory',
-    description: 'Browse and correct claims with review state and supersession history.',
-  },
-  {
-    id: 'documents',
-    label: 'Documents',
-    description: 'Vault intake, extraction, and retrieval over rebuildable search indexes.',
-  },
-  {
-    id: 'cases',
-    label: 'Cases',
-    description: 'Goals and domain cases with state, progress, and pause/stop controls.',
-  },
-  {
-    id: 'approvals',
-    label: 'Approvals',
-    description: 'Review exact payloads before any external effect is dispatched.',
-  },
-  {
-    id: 'grants',
-    label: 'Grants',
-    description: 'Scoped read/process/disclose/act authority for runs, agents, and cases.',
-  },
-  {
-    id: 'activity',
-    label: 'Activity',
-    description: 'A timeline of runs, actions, disclosures, and usage accounting.',
-  },
-  {
-    id: 'mail',
-    label: 'Mail & Jobs',
-    description: 'Gmail connector and LinkedIn-assisted job sources with owner handoff.',
-  },
-  {
-    id: 'settings',
-    label: 'Settings',
-    description: 'Accounts, provider authentication, backups, and diagnostics.',
-  },
-];
+type QueueKind = 'gmail_send' | 'linkedin_search';
 
 type HealthState =
   | { kind: 'loading' }
@@ -89,9 +28,10 @@ type AuthState =
   { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; status: AuthStatus };
 
 export function App() {
-  const [active, setActive] = useState<SectionId>('chat');
+  const [active, setActive] = useState<SectionId>('agent');
   const [health, setHealth] = useState<HealthState>({ kind: 'loading' });
   const [auth, setAuth] = useState<AuthState>({ kind: 'loading' });
+  const [queueKind, setQueueKind] = useState<QueueKind | null>(null);
 
   const refreshHealth = useCallback(async () => {
     setHealth({ kind: 'loading' });
@@ -154,7 +94,8 @@ export function App() {
     return (
       <div className="app">
         <header className="header">
-          <span className="brand">alter-ego</span>
+          <CortexMark className="brand-mark-icon" />
+          <Wordmark className="brand-mark" />
           <span className="subtitle">personal digital representative</span>
         </header>
         <main className="main">
@@ -168,38 +109,30 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="header">
-        <span className="brand">alter-ego</span>
-        <span className="subtitle">personal digital representative</span>
-        <button
-          type="button"
-          className="signout"
-          onClick={() => void performSignOut(() => void refreshAuth())}
-        >
-          Sign out
-        </button>
-      </header>
+      <CommandRail
+        active={active}
+        sections={SECTIONS}
+        onNavigate={(section) => setActive(section)}
+        onSignOut={() => void performSignOut(() => void refreshAuth())}
+      />
 
-      <div className="layout">
-        <nav className="sidebar" aria-label="Primary">
-          <ul>
-            {SECTIONS.map((section) => (
-              <li key={section.id}>
-                <button
-                  type="button"
-                  className={section.id === active ? 'nav-item active' : 'nav-item'}
-                  onClick={() => setActive(section.id)}
-                >
-                  {section.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
+      {active === 'agent' ? (
+        <main className="main main-bleed">
+          <AgentView
+            current={active}
+            onNavigate={(section) => setActive(section)}
+            initialKind={queueKind}
+            onQueueConsumed={() => setQueueKind(null)}
+          />
+        </main>
+      ) : (
         <main className="main">
-          <h2>{activeSection ? activeSection.label : 'Chat'}</h2>
-          <p>{activeSection ? activeSection.description : ''}</p>
+          {active !== 'mail-jobs' && (
+            <header className="screen-head">
+              <h1 className="screen-title">{activeSection ? activeSection.label : 'Chat'}</h1>
+              <p className="screen-lede">{activeSection ? activeSection.description : ''}</p>
+            </header>
+          )}
 
           {active === 'chat' && <ChatView />}
           {active === 'memory' && <MemoryView />}
@@ -208,25 +141,21 @@ export function App() {
           {active === 'grants' && <GrantsView />}
           {active === 'approvals' && <ApprovalsView />}
           {active === 'activity' && <ActivityView />}
-          {active === 'mail' && <IntegrationsView />}
           {active === 'settings' && <ProviderView />}
-          {active !== 'chat' &&
-            active !== 'memory' &&
-            active !== 'documents' &&
-            active !== 'cases' &&
-            active !== 'grants' &&
-            active !== 'approvals' &&
-            active !== 'activity' &&
-            active !== 'mail' &&
-            active !== 'settings' && (
-              <p className="muted">
-                This view is part of the V1 plan and is not yet implemented in this stage.
-              </p>
-            )}
+          {active === 'mail-jobs' && (
+            <MailJobsView
+              onQueue={(kind) => {
+                setQueueKind(kind);
+                setActive('agent');
+              }}
+            />
+          )}
 
-          <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
+          {active !== 'mail-jobs' && (
+            <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
+          )}
         </main>
-      </div>
+      )}
     </div>
   );
 }
@@ -234,19 +163,24 @@ export function App() {
 function HealthPanel({ health, onRefresh }: { health: HealthState; onRefresh: () => void }) {
   if (health.kind === 'loading') {
     return (
-      <section className="health-panel">
-        <span className="muted">Checking setup…</span>
+      <section className="panel">
+        <p className="muted">Checking setup…</p>
       </section>
     );
   }
 
   if (health.kind === 'error') {
     return (
-      <section className="health-panel error">
-        <p>Setup status unavailable: {health.message}</p>
-        <button type="button" onClick={onRefresh}>
-          Retry
-        </button>
+      <section className="panel">
+        <div className="error-block">
+          <h3>Setup status unavailable</h3>
+          <p>{health.message}</p>
+        </div>
+        <div className="toolbar">
+          <button type="button" className="btn" onClick={onRefresh}>
+            Retry
+          </button>
+        </div>
       </section>
     );
   }
@@ -262,14 +196,14 @@ function HealthPanel({ health, onRefresh }: { health: HealthState; onRefresh: ()
   ];
 
   return (
-    <section className="health-panel">
+    <section className="panel">
       <div className="health-row">
         <span className={`status-dot ${report.status}`} aria-hidden="true" />
         <strong>Status: {report.status}</strong>
         <span className="muted">
           v{report.version} · {report.setup.migrationsApplied} migration(s)
         </span>
-        <button type="button" onClick={onRefresh}>
+        <button type="button" className="btn" onClick={onRefresh}>
           Refresh
         </button>
       </div>

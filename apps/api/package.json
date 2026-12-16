@@ -15,12 +15,15 @@
   "dependencies": {
     "@alter-ego/shared": "workspace:*",
     "@alter-ego/storage": "workspace:*",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.346",
+    "@huggingface/transformers": "^4.3.2",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",
     "multer": "2.5.0",
     "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2"
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@nestjs/testing": "12.6.3",

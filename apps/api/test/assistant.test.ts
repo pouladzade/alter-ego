@@ -1,0 +1,315 @@
+import { describe, it, expect } from 'vitest';
+import {
+  openDatabase,
+  runMigrations,
+  allMigrations,
+  AgentEventRepository,
+  AgentTaskRepository,
+  ActionRepository,
+  AuditRepository,
+  CaseRepository,
+  ClaimRepository,
+  DraftRepository,
+  EntityRepository,
+  EvidenceRepository,
+  RelationshipRepository,
+  VaultRepository,
+} from '@alter-ego/storage';
+import type { AuthorizationContext } from '../src/authorization/authorization-context';
+import { AgentService } from '../src/agent/agent.service';
+import { AgentRunner } from '../src/agent/agent.runner';
+import { AssistantService } from '../src/agent/assistant.service';
+import type { DocumentsService } from '../src/documents/documents.service';
+import type { DomainsService } from '../src/domains/domains.service';
+import { KnowledgeService } from '../src/knowledge/knowledge.service';
+import type { RetrievalService } from '../src/retrieval/retrieval.service';
+import { buildAssistantTools } from '../src/agent/assistant-tools';
+import type { ToolSpec } from '../src/agent/assistant-tools';
+import type { TurnEvent, TurnInput, TurnRunner } from '../src/agent/assistant-turn';
+
+const OWNER: AuthorizationContext = {
+  principal: 'owner',
+  purpose: 'test',
+  grantee: { kind: 'owner', id: 'owner' },
+};
+
+function setup(turn: TurnRunner = async function* () {}) {
+  const db = openDatabase(':memory:');
+  runMigrations(db, allMigrations);
+  const agent = new AgentService(
+    new AgentTaskRepository(db),
+    new AgentEventRepository(db),
+    new AuditRepository(db),
+    () => new Date('2026-12-16T10:00:00.000Z'),
+  );
+  const runner = new AgentRunner(agent, () => {
+    throw new Error('no browser in tests');
+  });
+  const knowledge = new KnowledgeService(
+    new EntityRepository(db),
+    new ClaimRepository(db),
+    new RelationshipRepository(db),
+    new EvidenceRepository(db),
+    new VaultRepository(db),
+    new ActionRepository(db),
+    new DraftRepository(db),
+    new CaseRepository(db),
+  );
+  const retrieval = { search: () => [] } as unknown as RetrievalService;
+  const documents = { listDocuments: () => [] } as unknown as DocumentsService;
+  const domains = { listGoals: () => [], listCases: () => [] } as unknown as DomainsService;
+  const assistant = new AssistantService(
+    agent,
+    runner,
+    turn,
+    knowledge,
+    retrieval,
+    documents,
+    domains,
+  );
+  const tools = buildAssistantTools(OWNER, {
+    agent,
+    runner,
+    knowledge,
+    retrieval,
+    documents,
+    domains,
+  });
+  const tool = (name: string): ToolSpec => {
+    const found = tools.find((t) => t.name === name);
+    if (!found) throw new Error(`no tool ${name}`);
+    return found;
+  };
+  return { agent, runner, assistant, tool, knowledge, db };
+}
+
+describe('assistant tools', () => {
+  it('reads and updates the profile through the same service as the screen', async () => {
+    const { agent, tool } = setup();
+    expect(await tool('get_profile').run({})).toEqual({ profile: '' });
+    await tool('update_profile').run({ profile: 'work permit = Example Work Permit' });
+    expect(agent.getSettings(OWNER).profile).toBe('work permit = Example Work Permit');
+    expect(await tool('get_profile').run({})).toEqual({
+      profile: 'work permit = Example Work Permit',
+    });
+  });
+
+  it('queues, lists and cancels tasks and rejects invalid ones', async () => {
+    const { agent, tool } = setup();
+    const added = (await tool('add_task').run({
+      kind: 'gmail_read',
+      payload: { query: 'from:hosting-support', maxResults: 3 },
+    })) as { id: string; status: string };
+    expect(added.status).toBe('queued');
+    expect(agent.list(OWNER)).toHaveLength(1);
+
+    const listed = (await tool('list_tasks').run({ status: 'queued' })) as { id: string }[];
+    expect(listed.map((t) => t.id)).toEqual([added.id]);
+
+    await expect(
+      Promise.resolve().then(() =>
+        tool('add_task').run({
+          kind: 'linkedin_apply',
+          payload: { jobUrl: 'http://evil.example' },
+        }),
+      ),
+    ).rejects.toThrow(/invalid task/);
+
+    const cancelled = (await tool('cancel_task').run({ id: added.id })) as { status: string };
+    expect(cancelled.status).toBe('cancelled');
+  });
+
+  it('changes limits and the autopilot switch but never exposes or touches the profile through them', async () => {
+    const { agent, tool } = setup();
+    agent.updateSettings(OWNER, { profile: 'secret = value' });
+    const updated = (await tool('update_settings').run({ dailyCap: 5, paused: true })) as Record<
+      string,
+      unknown
+    >;
+    expect(updated['dailyCap']).toBe(5);
+    expect(updated['paused']).toBe(true);
+    expect('profile' in updated).toBe(false);
+    expect('profile' in ((await tool('get_settings').run({})) as object)).toBe(false);
+    expect(agent.getSettings(OWNER).profile).toBe('secret = value');
+    await expect(
+      Promise.resolve().then(() => tool('update_settings').run({ dailyCap: -1 })),
+    ).rejects.toThrow(/invalid settings/);
+  });
+
+  it('shows recent events, optionally only errors', async () => {
+    const { agent, tool } = setup();
+    agent.recordEvent('status', 'started');
+    agent.recordEvent('error', 'login expired');
+    const all = (await tool('recent_events').run({})) as { type: string }[];
+    expect(all.map((e) => e.type)).toEqual(['status', 'error']);
+    const errors = (await tool('recent_events').run({ errorsOnly: true })) as { text: string }[];
+    expect(errors.map((e) => e.text)).toEqual(['login expired']);
+  });
+
+  it('relays instructions to the browser agent only through tell_browser_agent', async () => {
+    const { agent, tool } = setup();
+    await tool('tell_browser_agent').run({ message: 'skip the cover letter' });
+    const events = agent.listEvents(OWNER);
+    expect(events.at(-1)?.data).toMatchObject({ relay: true, text: 'skip the cover letter' });
+  });
+
+  it('reports the runner state', async () => {
+    const { tool } = setup();
+    expect(await tool('runner_status').run({})).toEqual({ state: 'idle', taskId: null });
+  });
+});
+
+describe('assistant memory tools', () => {
+  it('remembers, corrects and withdraws facts through the knowledge service', async () => {
+    const { knowledge, tool } = setup();
+    const added = (await tool('memory_add_fact').run({
+      field: 'work_permit',
+      value: 'Example Work Permit',
+      valueType: 'text',
+      source: 'owner_stated',
+    })) as { id: string; reviewState: string };
+    expect(added.reviewState).toBe('accepted');
+    const facts = (await tool('memory_facts').run({})) as { id: string; value: string }[];
+    expect(facts.map((f) => f.value)).toEqual(['Example Work Permit']);
+    expect(knowledge.listCurrent(OWNER)).toHaveLength(1);
+
+    const corrected = (await tool('memory_correct_fact').run({
+      id: added.id,
+      value: 'Example Work Permit (Germany)',
+    })) as { id: string };
+    const after = (await tool('memory_facts').run({ field: 'work_permit' })) as {
+      id: string;
+      value: string;
+    }[];
+    expect(after.map((f) => f.id)).toEqual([corrected.id]);
+    expect(after[0]?.value).toBe('Example Work Permit (Germany)');
+
+    await tool('memory_withdraw_fact').run({ id: corrected.id });
+    expect(await tool('memory_facts').run({})).toEqual([]);
+  });
+
+  it('keeps extracted facts proposed until the owner accepts them', async () => {
+    const { tool } = setup();
+    const added = (await tool('memory_add_fact').run({
+      field: 'employer',
+      value: 'Example GmbH',
+      source: 'extracted',
+    })) as { reviewState: string };
+    expect(added.reviewState).toBe('proposed');
+  });
+
+  it('rejects values that do not match the declared type', async () => {
+    const { tool } = setup();
+    await expect(
+      Promise.resolve().then(() =>
+        tool('memory_add_fact').run({ field: 'age', value: 'not a number', valueType: 'integer' }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('marks every data-changing tool as a write and leaves reads unmarked', () => {
+    const { tool } = setup();
+    for (const name of [
+      'update_profile',
+      'add_task',
+      'cancel_task',
+      'start_runner',
+      'stop_runner',
+      'update_settings',
+      'tell_browser_agent',
+      'memory_add_fact',
+      'memory_correct_fact',
+      'memory_withdraw_fact',
+    ]) {
+      expect(tool(name).writes, name).toBe(true);
+    }
+    for (const name of [
+      'get_profile',
+      'list_tasks',
+      'memory_facts',
+      'memory_search',
+      'cases_list',
+    ]) {
+      expect(tool(name).writes, name).toBeUndefined();
+    }
+  });
+});
+
+describe('AssistantService', () => {
+  it('audits every write tool call before running it, and not reads', async () => {
+    const turn: TurnRunner = async function* (input: TurnInput): AsyncGenerator<TurnEvent> {
+      await Promise.resolve();
+      const run = (name: string, args: Record<string, unknown>) =>
+        input.tools.find((t) => t.name === name)?.run(args);
+      await run('get_profile', {});
+      await run('update_profile', { profile: 'a = b' });
+      yield { kind: 'assistant', text: 'done' };
+    };
+    const { assistant, db } = setup(turn);
+    assistant.send(OWNER, 'save a = b');
+    await assistant.idle();
+    const rows = db
+      .prepare("SELECT action, actor FROM audit_log WHERE action LIKE 'assistant.tool.%'")
+      .all() as { action: string; actor: string }[];
+    expect(rows).toEqual([{ action: 'assistant.tool.update_profile', actor: 'assistant' }]);
+  });
+
+  it('records the owner message, answers from the model and logs tool calls', async () => {
+    const turn: TurnRunner = async function* (input: TurnInput): AsyncGenerator<TurnEvent> {
+      await Promise.resolve();
+      yield { kind: 'session', id: 'sess-1' };
+      yield { kind: 'tool', name: 'mcp__assistant__get_profile', input: {} };
+      yield { kind: 'tool_result', summary: '{"profile":""}', isError: false };
+      yield { kind: 'assistant', text: `You said: ${input.text}` };
+      yield { kind: 'result', ok: true, text: 'ok', costUsd: 0.01 };
+    };
+    const { agent, assistant } = setup(turn);
+    const sent = assistant.send(OWNER, 'what is my profile?');
+    expect(sent.type).toBe('owner');
+    await assistant.idle();
+    const types = agent.listEvents(OWNER).map((e) => e.type);
+    expect(types).toEqual(['owner', 'tool', 'tool_result', 'assistant']);
+    const reply = agent.listEvents(OWNER).find((e) => e.type === 'assistant');
+    expect(reply?.text).toBe('You said: what is my profile?');
+    expect(reply?.data).toMatchObject({ source: 'assistant' });
+    expect(agent.listEvents(OWNER).find((e) => e.type === 'tool')?.text).toBe('get_profile');
+  });
+
+  it('keeps one conversation across messages and runs turns one at a time', async () => {
+    const seen: (string | null)[] = [];
+    let running = 0;
+    let overlap = false;
+    const turn: TurnRunner = async function* (input) {
+      running += 1;
+      if (running > 1) overlap = true;
+      seen.push(input.sessionId);
+      yield { kind: 'session', id: 'sess-1' };
+      await new Promise((r) => setTimeout(r, 20));
+      yield { kind: 'assistant', text: 'done' };
+      running -= 1;
+    };
+    const { assistant } = setup(turn);
+    assistant.send(OWNER, 'one');
+    assistant.send(OWNER, 'two');
+    await assistant.idle();
+    expect(seen).toEqual([null, 'sess-1']);
+    expect(overlap).toBe(false);
+  });
+
+  it('shows a readable error when the model connection fails', async () => {
+    const turn: TurnRunner = () => {
+      throw new Error('Claude Code was not found');
+    };
+    const { agent, assistant } = setup(turn);
+    assistant.send(OWNER, 'hello');
+    await assistant.idle();
+    const err = agent.listEvents(OWNER).find((e) => e.type === 'error');
+    expect(err?.text).toContain('Claude Code was not found');
+  });
+
+  it('rejects non-owners', () => {
+    const { assistant } = setup();
+    const worker = { ...OWNER, principal: 'worker' } as unknown as AuthorizationContext;
+    expect(() => assistant.send(worker, 'hi')).toThrow();
+  });
+});

@@ -39,33 +39,42 @@ export function AuthView({ status, onAuthenticated }: AuthViewProps) {
   const heading = status.configured ? 'Sign in' : 'First-launch setup';
 
   return (
-    <div className="auth-panel">
-      <h2>{heading}</h2>
-      <p className="muted">
+    <section className="panel auth-panel">
+      <h1 className="screen-title">{heading}</h1>
+      <p className="screen-lede">
         {status.configured
           ? 'Enter your owner passphrase to unlock the local dashboard.'
           : 'Choose a passphrase (at least 8 characters). It protects this local installation; it is hashed and never shown again.'}
       </p>
       <form
+        className="form"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
-        <input
-          type="password"
-          autoComplete={status.configured ? 'current-password' : 'new-password'}
-          placeholder="Owner passphrase"
-          value={passphrase}
-          minLength={status.configured ? 1 : 8}
-          onChange={(event) => setPassphrase(event.target.value)}
-        />
-        <button type="submit" disabled={busy || passphrase.length === 0}>
-          {busy ? 'Working…' : status.configured ? 'Sign in' : 'Create passphrase'}
+        <div className="field">
+          <label htmlFor="owner-passphrase">Owner passphrase</label>
+          <input
+            id="owner-passphrase"
+            type="password"
+            autoComplete={status.configured ? 'current-password' : 'new-password'}
+            value={passphrase}
+            minLength={status.configured ? 1 : 8}
+            onChange={(event) => setPassphrase(event.target.value)}
+          />
+        </div>
+        <button type="submit" className="btn primary" disabled={busy || passphrase.length === 0}>
+          {busy ? 'Signing in…' : status.configured ? 'Sign in' : 'Create passphrase'}
         </button>
       </form>
-      {error && <p className="error">Sign-in failed: {error}</p>}
-    </div>
+      {error && (
+        <div className="error-block" role="alert">
+          <h3>{status.configured ? 'Sign in failed' : 'Setup failed'}</h3>
+          <p>{error}</p>
+        </div>
+      )}
+    </section>
   );
 }
 

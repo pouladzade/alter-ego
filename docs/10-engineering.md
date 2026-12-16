@@ -77,10 +77,48 @@ framework requires a default export.
 
 ## Continuous integration
 
-CI runs: lint, typecheck, unit/domain tests, build, and documentation checks
-(Markdown link validation and Mermaid syntax). CI never fabricates application
-test results; gates in [12](12-roadmap-validation.md) define what must be true
-at each stage.
+The repository is public, so CI runs on GitHub-hosted runners (never on the
+owner's machine) with read-only token permissions. Every action is pinned to a
+full commit SHA; Dependabot proposes weekly updates for npm packages and
+actions. Outside contributors' pull requests need the owner's approval before
+any workflow runs.
+
+`CI` (every pull request and push to `main`) runs: install with a frozen
+lockfile, build, lint, typecheck, tests, format check, documentation checks
+(Markdown link validation and Mermaid syntax), version consistency
+(`pnpm versions:check`), and a smoke test (`pnpm smoke`) that boots the built
+app on a temporary data directory and exercises sign-in, the task queue, the
+event log and the CSRF and session guards.
+
+`Security` (pull requests, pushes to `main`, and weekly) runs `pnpm audit` on
+production dependencies (fails on high severity) and a gitleaks scan of the full
+git history. `main` requires the `checks` job to pass before merging and forbids
+force pushes and deletion.
+
+CI never fabricates application test results; gates in
+[12](12-roadmap-validation.md) define what must be true at each stage. What CI
+cannot cover: the browser agent against real sites. That stays a manual live
+check by the owner ([20](20-browser-agent.md)).
+
+## Versioning and releases
+
+Semantic versioning, one version for the whole workspace (`0.y.z` until the
+first stable release). `node tools/version.mjs bump <x.y.z>` sets every package
+to the same version and `pnpm versions:check` fails CI if they drift. Changes
+are recorded in [CHANGELOG.md](../CHANGELOG.md) under "Unreleased" as they land.
+To release: move the entries under a new version heading, bump the version,
+merge through a pull request, then the owner tags `vX.Y.Z` on `main` (annotated
+tag, plain message). Tagging and pushing need the owner's authorization.
+
+## Worker tasks
+
+Larger pieces can be delegated to a worker model through specs in
+[`tasks/`](../tasks/_rules.md). A spec names the files, the interfaces and the
+checks. The lead reviews the diff, runs `pnpm check`, and looks at the result in
+a browser before accepting; a worker's own report is never evidence. Workers
+commit locally only, never push, and never touch live accounts. The full process
+(worktrees, launch command, review checklist, known pitfalls) is in
+[23](23-claude-cline-workflow.md).
 
 ## Dependencies and pinning
 
@@ -93,9 +131,12 @@ at each stage.
 
 ## Git conventions
 
-- Branch-first workflow; no direct pushes to main. Conventional Commits.
+- Branch-first workflow; no direct pushes to main (branch protection requires the
+  `checks` CI job). Conventional Commits.
 - Pull requests use the repository template and a review checklist.
 - No AI tool attribution in commits, tags, branches, or PRs (repository rule).
+- The repository is public and MIT licensed ([LICENSE](../LICENSE)). Use
+  synthetic data only; never commit personal data or credentials.
 
 ## Definition of done for a change
 

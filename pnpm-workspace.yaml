@@ -6,6 +6,8 @@ allowBuilds:
   better-sqlite3: true
   esbuild: true
   husky: true
+  onnxruntime-node: false
+  protobufjs: false
 
 minimumReleaseAgeExclude:
   - tsx@4.23.16

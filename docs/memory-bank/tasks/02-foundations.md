@@ -1,4 +1,4 @@
-You are the implementation worker continuing alter-ego. Work only in /home/mcmurphy/projects/alter-ego. The owner now explicitly says: "don't stop, and use cline and finish the version 1". Supervisor continues to review each stage; you implement. Current task is reviewed specification corrections, clean LOCAL Git bootstrap, and application foundations. Do not stop for owner confirmation for authorized work. Do not spawn agents.
+You are the implementation worker continuing alter-ego. Work only in the repository root. The owner now explicitly says: "don't stop, and use cline and finish the version 1". Supervisor continues to review each stage; you implement. Current task is reviewed specification corrections, clean LOCAL Git bootstrap, and application foundations. Do not stop for owner confirmation for authorized work. Do not spawn agents.
 
 1. Fix these supervisor review findings in docs:
 

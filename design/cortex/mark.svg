@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" role="img" aria-labelledby="mark-title">
+  <title id="mark-title">Alter Ego Cortex mark</title>
+  <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.75"/>
+  <path d="M8 7 16 10 10 17Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+  <g fill="currentColor">
+    <circle cx="8" cy="7" r="1.5"/>
+    <circle cx="16" cy="10" r="1.5"/>
+    <circle cx="10" cy="17" r="1.5"/>
+  </g>
+</svg>

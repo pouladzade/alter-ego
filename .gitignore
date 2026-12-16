@@ -11,6 +11,14 @@ coverage/
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*.pass
+*.passphrase
 
 # Runtime state, databases, and private vault (lives outside the repository)
 .alter-ego/
@@ -32,6 +40,12 @@ playwright-report/
 blob-report/
 test-results/
 .playwright-mcp/
+
+# Editor and local scratch
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
 
 # Local agent config and git worktrees
 .claude/

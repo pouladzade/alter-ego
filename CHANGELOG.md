@@ -1,0 +1,65 @@
+# Changelog
+
+All notable changes are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[semantic versioning](https://semver.org/) ([release process](docs/10-engineering.md)).
+
+## [Unreleased]
+
+### Added
+
+- Search by meaning: a local multilingual embedding model (English and German),
+  downloaded on request with checksum verification, indexes documents in the
+  background; search returns meaning-based matches first. Settings show the state.
+- Voice for the agent and Chat: push-to-talk with automatic stop, English and German,
+  local transcription with whisper.cpp, an "I heard" check before sending, spoken
+  commands (stop, pause autopilot, mute), optional spoken replies, hands-free mode,
+  audio never stored.
+- Browser-first agent for LinkedIn and Gmail: task queue, submission limits (daily
+  cap, pacing, breaks), autopilot switch, automatic pause on a site warning.
+- Agent board as the landing view, with Start and Stop, a live timeline of every
+  agent step and error, an owner chat box, task strips and a task detail drawer
+  (what was asked, result, answers the agent chose itself, errors, activity, cost,
+  "Run again").
+- Session runner that drives the owner's own signed-in Chrome profile, relays
+  owner instructions into the running session, recovers tasks left running by a
+  restart, and honors Stop at any moment.
+- Central chat agent with audited tools over the app's data: profile, tasks,
+  runner, limits, activity log, memory facts, documents, goals and cases. Every
+  data-changing tool call is written to the audit log first.
+- Standing owner profile and "paste anything to fill my profile".
+- Event log with live Server-Sent Events stream and chat endpoint.
+- Smoke test (`pnpm smoke`), workspace version tooling (`pnpm versions:check`),
+  security workflow (dependency audit, secret scan), Dependabot configuration.
+- MIT license; design brief for the interface and theme work.
+- Local voice transcription: `GET /api/voice/status` and
+  `POST /api/voice/transcribe` (owner session + CSRF, 5 MB raw audio) using a
+  local `whisper.cpp` process (English) with configurable executable, model,
+  and ffmpeg paths ([docs/22-voice-plan.md](docs/22-voice-plan.md)).
+
+### Changed
+
+- CI runs on GitHub-hosted runners with pinned actions and read-only token
+  permissions.
+- The repository is public; outside contributors' workflows need approval.
+
+### Fixed
+
+- A stop pressed while the browser was still opening is now honored.
+- An event-stream read failure ends the stream cleanly instead of risking a crash.
+
+### Removed
+
+- The superseded OAuth and API integrations for Gmail and LinkedIn: the
+  "Mail & Jobs" screen and its routes, the Gmail OAuth flow and its loopback
+  callback route, the Gmail API client, the encrypted at-rest refresh-token
+  store, and the mail/jobs integration services. Gmail and LinkedIn now run
+  only through the browser agent
+  ([docs/20-browser-agent.md](docs/20-browser-agent.md)). Database tables and
+  migrations are unchanged.
+
+## [0.1.0]
+
+Initial implementation: foundations, memory core, authority, conversations and
+domains, operations, provider execution, and the first Gmail and LinkedIn
+connector.

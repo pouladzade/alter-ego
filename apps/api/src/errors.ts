@@ -10,6 +10,8 @@ export type ErrorCode =
   | 'AUTH_FAILURE'
   | 'LEASE_CONFLICT'
   | 'UNSUPPORTED_CAPABILITY'
+  | 'UNSUPPORTED_MEDIA_TYPE'
+  | 'TRANSCRIPTION_FAILED'
   | 'PAYLOAD_TOO_LARGE';
 
 /** A typed, machine-readable application error mapped to an HTTP response. */
@@ -53,4 +55,12 @@ export function authFailure(message: string): AppException {
 
 export function unsupported(message: string): AppException {
   return new AppException('UNSUPPORTED_CAPABILITY', message, 422);
+}
+
+export function unsupportedMediaType(message: string): AppException {
+  return new AppException('UNSUPPORTED_MEDIA_TYPE', message, 415);
+}
+
+export function transcriptionFailed(message: string): AppException {
+  return new AppException('TRANSCRIPTION_FAILED', message, 500);
 }

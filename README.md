@@ -7,23 +7,15 @@ Start with the [project documentation](docs/README.md). It describes the
 TypeScript application, personal knowledge graph, document vault, workflows,
 web interface, and implementation gates.
 
-**Status:** Stage 0 — Foundations and the Stage 1 memory core are implemented
-(2026-12-13). The pnpm TypeScript workspace builds and the application runs as a
-loopback NestJS API serving a React/Vite dashboard. Stage 1 adds the typed
-temporal memory graph (one owner identity, entities, claims with
-provenance/review/supersession, evidence, relationships), the private document
-vault (content-hash versioning, path-traversal protection, restrictive
-permissions, streaming upload limits), plain text + PDF extraction, FTS5 keyword
-search with citations, a truthful vector-adapter boundary (no local embedder
-adopted yet), and owner-UI endpoints + React pages for memory and documents.
-Stages 2 (authority) and 3 (conversations + first domain) are implemented on
-`feat/v1-conversations-domains`; Stage 5 adds the installer, one-command launch,
-and consistent backup/restore with retention (see
-[docs/16-operations.md](docs/16-operations.md)). Provider/browser integration
-remain staged through [docs/12-roadmap-validation.md](docs/12-roadmap-validation.md).
-The legacy Python prototype — its tools, tests, task instructions, personal
-records, and databases — has been removed, and local Git history was reset to a
-clean, reviewed snapshot.
+**Status:** the foundations, memory core, authority, conversations, domains,
+operations and provider layers are implemented, and Gmail and LinkedIn now run
+through a **browser-first agent**: an Agent board (task queue, limits, autopilot
+switch, live timeline, task detail), a session runner that drives the owner's own
+signed-in Chrome, and a central chat agent that can read and change the app's
+data with audited tools. Every operation has two doors, manual screens and chat,
+over the same services. See [docs/20-browser-agent.md](docs/20-browser-agent.md).
+Remaining work is tracked in
+[docs/memory-bank/progress.md](docs/memory-bank/progress.md).
 
 ## Develop
 
@@ -32,6 +24,38 @@ clean, reviewed snapshot.
 - `pnpm dev` — build the web UI and start the API (serves the UI and API from
   one process on `http://127.0.0.1:3000`).
 - `pnpm check` — lint, typecheck, test, build, format check, and docs checks.
+- `pnpm smoke` — boots the built app on a temporary data directory and exercises
+  the main routes (run after `pnpm build`).
+- `pnpm versions:check` — every workspace package is on the same version.
+
+### Browser agent configuration
+
+The agent needs the installed Claude Code (signed in) and Google Chrome. It uses
+your existing Claude login; no API key is required. Optional environment
+variables:
+
+| Variable                    | Default                        | Purpose                                    |
+| --------------------------- | ------------------------------ | ------------------------------------------ |
+| `ALTER_EGO_CLAUDE_PATH`     | `claude` on `PATH`             | Claude Code executable                     |
+| `ALTER_EGO_AGENT_MODEL`     | `claude-sonnet-5-5`            | Model for the chat agent and the runner    |
+| `ALTER_EGO_BROWSER_PROFILE` | `~/.alter-ego/browser-profile` | Chrome profile holding your saved sign-ins |
+| `ALTER_EGO_BROWSER_PORT`    | `9222`                         | Local debug port the agent attaches to     |
+| `ALTER_EGO_CHROME_PATH`     | `google-chrome` on `PATH`      | Chrome executable                          |
+
+Sign in to LinkedIn and Gmail once in that Chrome profile (a normal window); the
+agent reuses the saved session and never asks for passwords.
+
+## Voice transcription
+
+Speech to text runs locally with `whisper.cpp` (English). Configure it with the
+optional environment variables below and check `GET /api/voice/status` to see
+whether the executable and model are present.
+
+| Variable                  | Default  | Purpose                                            |
+| ------------------------- | -------- | -------------------------------------------------- |
+| `ALTER_EGO_WHISPER_PATH`  | _unset_  | `whisper.cpp` executable                           |
+| `ALTER_EGO_WHISPER_MODEL` | _unset_  | Whisper model file path                            |
+| `ALTER_EGO_FFMPEG_PATH`   | `ffmpeg` | Converts WebM/Ogg audio to WAV before transcribing |
 
 ## Install and run (Linux-first, no developer Node setup)
 

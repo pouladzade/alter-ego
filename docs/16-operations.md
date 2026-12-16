@@ -36,9 +36,11 @@ claims a capability that has not been tested.
 
 **Honest limits:**
 
-- There is **no provider or browser helper** to supervise in V1: those
-  integrations are not implemented (Stage 4 is blocked on the provider adapter
-  gate) and the app reports them as unavailable.
+- The launcher supervises only the API process. The browser agent (see
+  "Browser agent" below) starts Chrome detached and leaves it running; it is
+  not a supervised helper. The provider adapter gate remains open: live
+  provider login and smoke are unexercised, and the app reports that
+  honestly.
 - `tools/install.sh` downloads the Node runtime on first run and therefore
   needs network access. It has been exercised end-to-end on a clean linux-x64
   checkout (see "Clean-target validation" below); other platforms and targets
@@ -175,10 +177,139 @@ unreadable**. The UX remains optional and has not been reviewed by the owner.
   unreleased pins only after the operator has confirmed no backup is still
   running; it is never invoked automatically.
 
+## Browser agent
+
+Gmail and LinkedIn run through the browser-first agent
+([20](20-browser-agent.md)): the application is the control plane and a session
+runner drives the owner's signed-in Chrome through the Playwright tools. This
+section records the operational facts; every claim is what the code in
+`apps/api/src/agent/` implements today.
+
+### Configuration (environment variables)
+
+The runner needs the installed Claude Code (signed in) and Google Chrome. All
+settings are optional environment variables:
+
+| Variable                    | Default                        | Purpose                                    |
+| --------------------------- | ------------------------------ | ------------------------------------------ |
+| `ALTER_EGO_CLAUDE_PATH`     | `claude` on `PATH`             | Claude Code executable                     |
+| `ALTER_EGO_AGENT_MODEL`     | `claude-sonnet-5-5`            | Model for the chat agent and the runner    |
+| `ALTER_EGO_BROWSER_PROFILE` | `~/.alter-ego/browser-profile` | Chrome profile holding your saved sign-ins |
+| `ALTER_EGO_BROWSER_PORT`    | `9222`                         | Local debug port the agent attaches to     |
+| `ALTER_EGO_CHROME_PATH`     | `google-chrome` on `PATH`      | Chrome executable                          |
+
+The owner signs in to LinkedIn and Gmail once in that Chrome profile (a normal
+window); the agent reuses the saved session and never sees a password.
+
+### Browser profile and debug port
+
+`browserConfig` (in `apps/api/src/agent/browser.ts`) resolves the profile
+directory, the debug port, and the Chrome executable (searched on `PATH` as
+`google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser`). Before
+each session `ensureBrowser` probes `GET /json/version` on the CDP endpoint
+`http://127.0.0.1:<port>`; when Chrome is not up it launches it detached as a
+normal window (`--user-data-dir=<profile>`,
+`--remote-debugging-port=<port>`, no automation flags) and waits up to 15 s for
+the port. Chrome is left running after the task. The profile is browser state,
+not application state: it lives outside the data directory, the sign-ins stay
+in it, and it is not part of `pnpm ops` backups.
+
+### Starting and stopping the runner
+
+- Start and stop from the Agent board's Start/Stop button or with
+  `POST /api/agent/runner/start` and `POST /api/agent/runner/stop` (owner
+  session and CSRF token). Start returns immediately and the loop runs in the
+  API process; only one task runs at a time and the oldest allowed task is
+  claimed first.
+- Stop interrupts the current session and the task is marked failed
+  ("stopped by the owner"). A stop pressed while the browser was still opening
+  is honored.
+- The runner also stops by itself when the queue is empty, the autopilot switch
+  is off, the daily submission cap is reached, or a scheduled break is running;
+  the reason is written to the event log.
+- The submission limits (daily cap 20, 60 s between submissions, break after 10)
+  are enforced by `AgentService`, not by agent goodwill; reads are not rate
+  limited.
+
+### Restart behavior
+
+On startup the runner calls `recoverInterrupted()`: every task a previous
+process left in `running` is marked failed ("interrupted: the app restarted
+while this task was running") and an error event is recorded, so a crash or
+restart can never block the queue forever. A task whose agent session ends
+without reporting a result is also marked failed.
+
+### Where events and audit rows are stored
+
+- Every agent step and every owner chat message is one row in the `agent_event`
+  table (migration `011-agent-events`: autoincrement id, ISO timestamps), served
+  by `GET /api/agent/events` and streamed over
+  `GET /api/agent/events/stream` (SSE).
+- Data-changing owner actions and the chat agent's data-changing tool calls are
+  rows in the `audit_log` table (migration `003-authority`). An assistant tool
+  row (`assistant.tool.<name>`) is written before the tool runs; reads write
+  none.
+- Both tables live in the SQLite database in the data directory
+  (`~/.local/share/alter-ego` on Linux, `ALTER_EGO_DATA_DIR` overrides) and are
+  included in `pnpm ops` backups like everything else.
+
+### Smoke test
+
+`pnpm smoke` (run after `pnpm build`) boots the built API on a throwaway
+temporary data directory and exercises the main routes end to end — health,
+first-launch setup, the agent queue (create, list, validation), runner status,
+the event log, and CSRF enforcement on state-changing calls — with no model, no
+browser, and no network.
+
+### Backup
+
+Back up the data directory — the SQLite database including `agent_task`,
+`agent_event` and `audit_log`, plus the vault — with
+`pnpm ops backup --output <dir>`; restore with `pnpm ops restore --backup <dir>`
+after stopping the application (the lifecycle lock refuses an online restore).
+See "Backup and restore" above. The Chrome profile under
+`~/.alter-ego/browser-profile` is not part of these backups.
+
+## Voice
+
+Local push-to-talk speech to text ([22](22-voice-plan.md)) is implemented: the board's
+message box and the Chat screen have a mic button (press to record; it stops when
+you stop talking; an "I heard" card shows the text and nothing is sent unseen),
+spoken commands (stop, pause autopilot, mute), optional spoken replies and a
+hands-free mode ([22](22-voice-plan.md)), on top of `GET /api/voice/status` (a capability check) and
+`POST /api/voice/transcribe`, which accepts up to 5 MB of raw `audio/webm`,
+`audio/wav` or `audio/ogg` (owner session and CSRF protected) and returns only
+the transcribed text. The audio is written to a private temp directory,
+transcribed by a local `whisper.cpp` process (language detected automatically, English or German), and deleted immediately
+(also on failure); nothing is stored or logged beyond the returned text. WebM
+and Ogg uploads are converted to 16 kHz mono WAV with ffmpeg before
+transcription.
+
+### Configuration (environment variables)
+
+| Variable                     | Default  | Purpose                                                                    |
+| ---------------------------- | -------- | -------------------------------------------------------------------------- |
+| `ALTER_EGO_WHISPER_PATH`     | _unset_  | `whisper.cpp` executable                                                   |
+| `ALTER_EGO_WHISPER_MODEL`    | _unset_  | Whisper model file path                                                    |
+| `ALTER_EGO_FFMPEG_PATH`      | `ffmpeg` | Converts WebM/Ogg audio to WAV before transcribing                         |
+| `ALTER_EGO_WHISPER_LANGUAGE` | `auto`   | Spoken language: `auto` detects English and German, or a code such as `en` |
+
+### Installing the engine
+
+Needs `ffmpeg`, a C++ compiler and `cmake`. Build `whisper.cpp` from its
+repository (`cmake -B build && cmake --build build --target whisper-cli`),
+download the `ggml-small.bin` model with the script in its `models/` folder,
+compare the file's SHA-1 with the value in `models/README.md`, then export
+`ALTER_EGO_WHISPER_PATH` (the `whisper-cli` binary) and `ALTER_EGO_WHISPER_MODEL`
+before starting the app. Keep the engine outside the repository (for example
+under `~/.alter-ego/voice/`). A test: transcribe the repository's sample clip with
+`whisper-cli --model <model> --language en --file samples/jfk.wav`.
+
 ## Diagnostics and honest capability status
 
 `GET /api/health` reports real status: database, full-text search, vector
-extension, embedding (unavailable — no pinned embedder), provider (unavailable),
+extension, embedding (available once the local model is downloaded and verified),
+provider (unavailable),
 browser (unavailable), backup, and retention. `pnpm ops doctor` prints the same
 information from the command line. There is no telemetry and no fabricated
 capability status.

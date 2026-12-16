@@ -1,0 +1,137 @@
+# Browser-first agent
+
+Settled by the owner on 2026-12-15 ([13](13-decisions.md)). Gmail and LinkedIn
+are operated through the owner's logged-in browser instead of OAuth or APIs.
+The application is the **control plane**; a browser agent does the clicking.
+
+## How it fits together
+
+- The owner logs into Gmail and LinkedIn once in a normal browser. The agent
+  drives that session with the Playwright browser tools. No tokens are stored
+  by this application.
+- The application holds a **task queue** and **limits**
+  (`agent_task`, `agent_settings`, migration 010). Task kinds: `linkedin_search`,
+  `linkedin_apply`, `gmail_read`, `gmail_send`.
+- The agent claims one task at a time, performs it in the browser, and reports
+  success or failure. Every transition is written to the audit log.
+- The owner works in the **Agent board** (default view): master pause switch,
+  today's capacity, the queue, finished tasks, an add-task form, limits, and a
+  **Live** panel with the agent's activity timeline and an owner chat box.
+
+## Limits (enforced in `AgentService`, not by agent goodwill)
+
+Limits apply to submissions (`linkedin_apply`, `gmail_send`); reads are not
+rate limited here.
+
+| Limit                | Default | Behavior                                              |
+| -------------------- | ------- | ----------------------------------------------------- |
+| Per day              | 20      | No new submission after the cap; resets at 00:00 UTC. |
+| Between submissions  | 60 s    | A claim is refused until the gap has passed.          |
+| Break after N in row | 10      | Then a break of `break_minutes` (default 15).         |
+| Site warning         | —       | Reporting a warning or CAPTCHA pauses everything.     |
+
+Only one task runs at a time. A blocked submission does not hold up reads
+queued behind it.
+
+## Live timeline and chat
+
+The board's Live panel shows every agent step as a timeline: owner messages
+right-aligned, agent text left-aligned, tool calls as compact mono lines with
+expandable input, tool results indented with expandable details, lifecycle
+changes as centered dividers, and errors as red blocks that are never
+collapsed. The panel header counts the errors in view, and the timeline can be
+filtered to errors only. New rows are followed automatically unless the owner
+has scrolled up, in which case a "Jump to latest" button appears.
+
+Events arrive over the SSE stream; if the stream cannot be opened, the panel
+falls back to polling the event endpoint every two seconds. At most 500 rows
+are kept, dropping the oldest.
+
+The chat box at the bottom sends an owner message to the agent; Enter sends
+and Shift+Enter inserts a new line. A failed send shows the error under the
+box and keeps the typed text.
+
+## Screening questions
+
+The owner writes standing answers once in the board's "About you" box (work
+permit, start date, languages, salary, location). The agent fills every form
+from, in order: the task's own `answers`, that profile, what LinkedIn already
+holds (resume, saved answers) and the job posting. It does not stop to ask.
+Where a question is not covered exactly it picks the truthful option closest to
+what the owner stated, and lists every answer it chose itself in the task
+result under `assumed`, so the owner can review them afterwards. The one hard
+line: it never invents experience, employers, degrees, skills or legal facts
+the owner has not stated; a required question that can only be answered that
+way fails the task with the question named.
+
+## Central agent: two doors onto the same data
+
+Every operation has two doors: **manual** (the board and its forms) and **AI**
+(the chat box, answered by the central agent). Both call the same service
+methods with the owner's own authorization context, so limits, validation and
+audit logging apply identically and the screens always show what the agent
+changed. The agent is one resumable Claude Agent SDK conversation. Its tools
+(`apps/api/src/agent/assistant-tools.ts`) are: read and update the profile,
+list, add and cancel tasks, runner status, start and stop, read and change the
+limits and autopilot switch, read the recent log, and `tell_browser_agent`,
+which relays an instruction to the browser agent while it works. Only that last
+tool reaches the browser agent; plain chat never does. Replies, tool calls and
+errors appear in the same live timeline as the browser agent's steps (replies
+carry `source: assistant` and no task id).
+
+Outward actions stay behind the queue: the chat agent queues an application or
+email and the runner submits it under the daily cap and pacing. The chat agent
+cannot bypass those limits and may queue a submission only when the owner asked.
+
+**Memory and documents (owner-delegated, decided 2026-12-16).** The chat agent
+acts as the owner, not through per-claim grants. It can read facts, search
+documents and memory, and list documents, goals and cases. It can remember a
+fact (`memory_add_fact`; "owner_stated" facts become accepted, "extracted" ones
+stay proposed), correct one (the old value is kept as history) and withdraw
+one. Every tool that changes data or acts writes an `assistant.tool.<name>`
+entry to the audit log before it runs; reads write none. It cannot yet change
+goals, cases, drafts or approvals: those still need the manual screens.
+
+## Routes
+
+All routes are owner-session protected; unsafe methods also need the CSRF token.
+
+| Route                                                 | Purpose                                                          |
+| ----------------------------------------------------- | ---------------------------------------------------------------- |
+| `GET/POST /api/agent/tasks`, `POST .../:id/cancel`    | List, queue, cancel tasks                                        |
+| `GET/PATCH /api/agent/settings`                       | Autopilot switch, limits, profile                                |
+| `GET /api/agent/runner`, `POST .../start`, `.../stop` | Runner status, start, stop                                       |
+| `GET /api/agent/events`, `GET .../events/stream`      | Event log (filters `afterId`, `taskId`, `limit`) and live stream |
+| `POST /api/agent/chat`                                | Owner message to the central agent                               |
+| `POST /api/agent/profile/import`                      | Paste text, merge the extracted facts into the profile           |
+
+## Verification
+
+Outcomes are confirmed from page state (for example the job appearing in
+LinkedIn's Applied list), never from text matching.
+
+## Status
+
+Built and tested: schema, repository, `AgentService` limits, the owner API for
+tasks and settings, the event log with its endpoints and live stream, the
+session runner (`GET /api/agent/runner`, `POST /api/agent/runner/start` and
+`/stop`), and the Agent board with its live timeline, chat box and Start/Stop.
+
+**How a run works.** Start claims the oldest allowed task, opens the owner's own
+Chrome on the saved profile (`~/.alter-ego/browser-profile`, debug port 9222,
+override with `ALTER_EGO_BROWSER_PROFILE`, `ALTER_EGO_BROWSER_PORT`,
+`ALTER_EGO_CHROME_PATH`) and starts one Claude Agent SDK session that drives it
+through the Playwright tools. The session may use only those tools and a
+`report_task_result` tool; anything else is denied. Every step is written to the
+event log, owner chat messages are relayed into the session, and a task whose
+agent ends without reporting is marked failed. Tasks left running by a crash are
+marked failed on the next start. The session uses the installed Claude Code
+(`ALTER_EGO_CLAUDE_PATH`, default `claude` on PATH) and its existing login;
+`ALTER_EGO_AGENT_MODEL` picks the model (default `claude-sonnet-5-5`).
+
+**Verified live (2026-12-16):** a read-only LinkedIn search ran end to end
+against the signed-in browser and returned job links; nothing was submitted.
+**Not built yet:** a model and connection setting in the UI, and job search
+results and mail previews on the board. The older OAuth/API code was removed on
+2026-12-16; the board is now the only path for Gmail and LinkedIn. An
+application and an email have not yet been run through the board.

@@ -1,5 +1,4 @@
 import 'reflect-metadata';
-import { RequestMethod } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'node:fs';
@@ -60,12 +59,7 @@ async function bootstrap(): Promise<void> {
   // Route SIGTERM/SIGINT to Nest's graceful shutdown so the lock is released
   // on a clean stop (launch.sh sends these signals to stop the supervised app).
   app.enableShutdownHooks();
-  // The OAuth loopback callback must live at the root (not under `/api`)
-  // because the redirect URI `http://127.0.0.1:3000/oauth2callback` is pinned
-  // in the Google Cloud OAuth client configuration.
-  app.setGlobalPrefix('api', {
-    exclude: [{ path: 'oauth2callback', method: RequestMethod.GET }],
-  });
+  app.setGlobalPrefix('api');
   app.disable('x-powered-by');
 
   // Serve the built React static assets from the same process. The API global
@@ -78,8 +72,8 @@ async function bootstrap(): Promise<void> {
   }
 
   // Serve the repository docs (owner guides) under /docs so the local UI can
-  // link them (e.g. the Google Cloud setup guide). Markdown is served as-is;
-  // this is reference material, never application data.
+  // link them. Markdown is served as-is; this is reference material, never
+  // application data.
   const docsDir = resolve(__dirname, '../../../docs');
   if (existsSync(docsDir)) {
     app.useStaticAssets(docsDir, { prefix: '/docs/', index: false });

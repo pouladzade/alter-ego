@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ThemeControl } from './ThemeControl';
+import { SearchSettings } from './SearchSettings';
+import { VoiceSettings } from './VoiceSettings';
 import type {
   CandidateClaim,
   Claim,
@@ -122,34 +125,53 @@ export function ProviderView() {
   }
 
   return (
-    <div>
-      {error && <p className="error">{error}</p>}
+    <div className="view">
+      {error && (
+        <div className="error-block" role="alert">
+          <div className="panel-heading">
+            <h2>Previous settings remain active.</h2>
+          </div>
+          <p>{error}</p>
+        </div>
+      )}
 
       <section className="panel">
-        <h3>Provider</h3>
+        <div className="panel-heading">
+          <h2>Display</h2>
+        </div>
+        <ThemeControl />
+      </section>
+
+      <SearchSettings />
+      <VoiceSettings />
+
+      <section className="panel">
+        <div className="panel-heading">
+          <h2>Provider</h2>
+        </div>
         {status ? (
-          <ul className="capability-list">
-            <li className={status.availability === 'available' ? 'ok' : 'unavailable'}>
-              availability: {status.availability}
-            </li>
-            <li>auth mode: {status.authMode}</li>
-            <li>account: {status.accountType ?? 'unknown'}</li>
-            <li>effective sandbox: {status.effectiveSandboxMode ?? 'n/a'}</li>
-            {status.reason && <li className="denied">reason: {status.reason}</li>}
+          <ul className="list">
+            <li className="list-row">availability: {status.availability}</li>
+            <li className="list-row">auth mode: {status.authMode}</li>
+            <li className="list-row">account: {status.accountType ?? 'unknown'}</li>
+            <li className="list-row">effective sandbox: {status.effectiveSandboxMode ?? 'n/a'}</li>
+            {status.reason && <li className="list-row">reason: {status.reason}</li>}
           </ul>
         ) : (
-          <p className="muted">Loading provider status…</p>
+          <p className="notice">Loading provider status…</p>
         )}
-        <div className="actions">
-          <button type="button" onClick={() => void onProbe()}>
+        <div className="row-actions">
+          <button type="button" className="btn" onClick={() => void onProbe()}>
             Re-probe isolation
           </button>
         </div>
       </section>
 
       <section className="panel">
-        <h3>Draft run</h3>
-        <div className="claim-form">
+        <div className="panel-heading">
+          <h2>Draft run</h2>
+        </div>
+        <div className="inline-form">
           <select value={caseId} onChange={(e) => setCaseId(e.target.value)}>
             <option value="">select case</option>
             {cases.map((c) => (
@@ -158,24 +180,24 @@ export function ProviderView() {
               </option>
             ))}
           </select>
-          <button type="button" disabled={!caseId} onClick={() => void onDraft()}>
+          <button type="button" className="btn" disabled={!caseId} onClick={() => void onDraft()}>
             Run bounded draft
           </button>
-          <button type="button" disabled={!caseId} onClick={() => void onGrant()}>
+          <button type="button" className="btn" disabled={!caseId} onClick={() => void onGrant()}>
             Grant case processing + selected claims
           </button>
         </div>
-        <p className="muted">
+        <p className="notice">
           Select the specific claims to authorize for this case. Claim access is claim-granular:
           only checked claims are shared with the provider; unselected claims stay hidden even when
           they belong to the same owner subject.
         </p>
         {ownerClaims.length === 0 ? (
-          <p className="muted">No current owner claims to select.</p>
+          <p className="notice">No current owner claims to select.</p>
         ) : (
-          <ul className="grant-list">
+          <ul className="list">
             {ownerClaims.map((claim) => (
-              <li key={claim.id}>
+              <li key={claim.id} className="list-row">
                 <label>
                   <input
                     type="checkbox"
@@ -191,55 +213,73 @@ export function ProviderView() {
       </section>
 
       <section className="panel">
-        <h3>Runs</h3>
-        <ul className="grant-list">
+        <div className="panel-heading">
+          <h2>Runs</h2>
+        </div>
+        <ul className="list">
           {runs.map((run) => (
-            <li key={run.id}>
+            <li key={run.id} className="list-row">
               <strong>
                 {run.kind} · {run.state}
               </strong>{' '}
-              <span className="muted">{run.createdAt}</span>
-              {run.blockedReason && <span className="denied"> · {run.blockedReason}</span>}
-              {run.error && <span className="denied"> · {run.error}</span>}
+              <span className="row-sub">{run.createdAt}</span>
+              {run.blockedReason && <span className="row-sub"> · {run.blockedReason}</span>}
+              {run.error && <span className="row-sub"> · {run.error}</span>}
               {run.state === 'running' && (
-                <button type="button" onClick={() => void onCancel(run.id)}>
+                <button type="button" className="btn" onClick={() => void onCancel(run.id)}>
                   cancel
                 </button>
               )}
             </li>
           ))}
         </ul>
-        {runs.length === 0 && <p className="muted">No provider runs yet.</p>}
+        {runs.length === 0 && <p className="notice">No provider runs yet.</p>}
       </section>
 
       <section className="panel">
-        <h3>Usage</h3>
-        <ul className="grant-list">
+        <div className="panel-heading">
+          <h2>Usage</h2>
+        </div>
+        <ul className="list">
           {usage.map((u) => (
-            <li key={u.id}>
+            <li key={u.id} className="list-row">
               {u.model} · in {u.inputTokens} / out {u.outputTokens}
             </li>
           ))}
         </ul>
-        {usage.length === 0 && <p className="muted">No usage recorded.</p>}
+        {usage.length === 0 && <p className="notice">No usage recorded.</p>}
       </section>
 
       <section className="panel">
-        <h3>Candidate memory claims</h3>
-        <ul className="grant-list">
+        <div className="panel-heading">
+          <h2>Candidate memory claims</h2>
+        </div>
+        <ul className="list">
           {claims.map((claim) => (
-            <li key={claim.id}>
+            <li key={claim.id} className="list-row">
               <strong>
                 {claim.field}: {claim.value}
               </strong>{' '}
-              <span className={`review-state ${claim.state}`}>{claim.state}</span>
-              <div className="muted">{claim.proposal}</div>
+              <span
+                className={`chip ${claim.state === 'accepted' ? 'succeeded' : claim.state === 'rejected' ? 'failed' : 'queued'}`}
+              >
+                {claim.state}
+              </span>
+              <div className="row-sub">{claim.proposal}</div>
               {claim.state === 'pending' && (
-                <div className="actions">
-                  <button type="button" onClick={() => void onDecide(claim.id, 'accepted')}>
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => void onDecide(claim.id, 'accepted')}
+                  >
                     accept
                   </button>
-                  <button type="button" onClick={() => void onDecide(claim.id, 'rejected')}>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => void onDecide(claim.id, 'rejected')}
+                  >
                     reject
                   </button>
                 </div>
@@ -248,7 +288,7 @@ export function ProviderView() {
           ))}
         </ul>
         {claims.length === 0 && (
-          <p className="muted">
+          <p className="notice">
             No candidate claims. Automatic memory extraction is not implemented, so the provider
             does not propose memory; any claim here would require owner acceptance before it becomes
             memory.

@@ -7,6 +7,10 @@ import { providerMigration } from './006-provider';
 import { mailConnectorMigration } from './007-mail-connector';
 import { mailConnectorHardeningMigration } from './008-mail-connector-hardening';
 import { jobsApplicationAssistMigration } from './009-jobs-application-assist';
+import { agentTasksMigration } from './010-agent-tasks';
+import { agentEventsMigration } from './011-agent-events';
+import { agentProfileMigration } from './012-agent-profile';
+import { embeddingVectorsMigration } from './013-embedding-vectors';
 import type { Migration } from '../migrate';
 
 /** All migrations in the order they must apply. */
@@ -20,4 +24,8 @@ export const allMigrations: Migration[] = [
   mailConnectorMigration,
   mailConnectorHardeningMigration,
   jobsApplicationAssistMigration,
+  agentTasksMigration,
+  agentEventsMigration,
+  agentProfileMigration,
+  embeddingVectorsMigration,
 ];
