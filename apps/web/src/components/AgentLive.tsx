@@ -1,17 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { AgentEvent } from '@alter-ego/shared';
 import { sendAgentChat } from '../api/agent';
 import { EventRow } from './EventRow';
-import { errorCount, isNearBottom, useAgentEvents } from './useAgentEvents';
+import { errorCount, isNearBottom } from './useAgentEvents';
 
 type Filter = 'all' | 'errors';
 
+interface AgentLiveProps {
+  events: AgentEvent[];
+  streaming: boolean;
+  feedError: string | null;
+}
+
 /**
  * Live panel of the Agent board: a timeline of what the agent is doing (with
- * errors clearly visible) plus a chat box to talk to it. Events arrive over
- * the SSE stream, with a two-second polling fallback (see `useAgentEvents`).
+ * errors clearly visible) plus a chat box to talk to it. Events arrive from the
+ * shared event feed owned by the board (see `useAgentEvents`).
  */
-export function AgentLive() {
-  const { events, streaming, error } = useAgentEvents();
+export function AgentLive({ events, streaming, feedError }: AgentLiveProps) {
   const [filter, setFilter] = useState<Filter>('all');
   const [atBottom, setAtBottom] = useState(true);
   const [message, setMessage] = useState('');
@@ -104,9 +110,9 @@ export function AgentLive() {
         </div>
       </header>
 
-      {!streaming && error && (
+      {!streaming && feedError && (
         <p className="ag-live-note" role="status">
-          {error}
+          {feedError}
         </p>
       )}
 

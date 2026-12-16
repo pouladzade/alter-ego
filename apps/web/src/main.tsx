@@ -10,6 +10,7 @@ import '@fontsource/space-grotesk';
 import '@fontsource/inter';
 import '@fontsource/ibm-plex-mono';
 import './styles.css';
+import './styles/cortex.css';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {

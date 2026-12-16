@@ -13,11 +13,17 @@ import {
   updateAgentSettings,
 } from '../api/agent';
 import type { RunnerStatus } from '../api/agent';
+import type { SectionId } from '../sections';
 import { AgentLive } from './AgentLive';
+import { CortexField } from './CortexField';
+import { cortexState } from './cortexState';
 import { TaskDetail } from './TaskDetail';
 import { Icon } from './Icon';
+import { useAgentEvents } from './useAgentEvents';
 import { KIND_LABEL, taskSubtitle, taskTitle } from './taskDetail';
 import './agent.css';
+
+type QueueKind = 'gmail_send' | 'linkedin_search';
 
 const POLL_MS = 3000;
 
@@ -59,13 +65,21 @@ function parseAnswers(text: string): Record<string, string> {
   return answers;
 }
 
-export function AgentView() {
+export interface AgentViewProps {
+  current: string;
+  onNavigate: (section: SectionId) => void;
+  initialKind?: QueueKind | null;
+  onQueueConsumed?: () => void;
+}
+
+export function AgentView({ current, onNavigate, initialKind, onQueueConsumed }: AgentViewProps) {
   const [tasks, setTasks] = useState<AgentTask[] | null>(null);
   const [settings, setSettings] = useState<AgentSettings | null>(null);
-  const [runner, setRunner] = useState<RunnerStatus>({ state: 'idle', taskId: null });
+  const [runner, setRunner] = useState<RunnerStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { events, streaming, error: feedError } = useAgentEvents();
 
   const refresh = useCallback(async () => {
     try {
@@ -75,6 +89,7 @@ export function AgentView() {
       setRunner(r);
       setError(null);
     } catch (err) {
+      setRunner(null);
       setError(err instanceof Error ? err.message : String(err));
     }
   }, []);
@@ -118,6 +133,8 @@ export function AgentView() {
     };
   }, [tasks, now]);
 
+  const snapshot = useMemo(() => cortexState(events, runner), [events, runner]);
+
   if (!settings || !tasks) {
     return (
       <div className="ag">
@@ -133,18 +150,7 @@ export function AgentView() {
   const capReached = view.usedToday >= settings.dailyCap;
 
   return (
-    <div className="ag">
-      <header className="ag-top">
-        <div>
-          <p className="ag-eyebrow">Browser agent</p>
-          <h1 className="ag-title">Agent board</h1>
-        </div>
-        <MasterSwitch
-          settings={settings}
-          onToggle={() => void act(() => updateAgentSettings({ paused: !settings.paused }))}
-        />
-      </header>
-
+    <div className="ag cortex-board">
       {settings.paused && settings.pausedReason && (
         <p className="ag-banner" role="status">
           <strong>Stopped.</strong> {settings.pausedReason}
@@ -156,19 +162,42 @@ export function AgentView() {
         </p>
       )}
 
-      <div className="ag-grid">
-        <div className="ag-col">
+      <div className="ag-board">
+        <div className="ag-area ag-area-core">
+          <CortexField
+            snapshot={snapshot}
+            current={current}
+            onNavigate={(domain) => onNavigate(domain)}
+          />
+        </div>
+
+        <div className="ag-area ag-area-working">
           <Bay
             running={view.running}
             now={now}
             paused={settings.paused}
-            runner={runner}
+            runner={runner ?? { state: 'idle', taskId: null }}
             queued={view.queued.length}
             onStart={() => void act(startRunner)}
             onStop={() => void act(stopRunner)}
             onOpen={(id) => setSelectedId(id)}
           />
-          <AgentLive />
+        </div>
+
+        <div className="ag-area ag-area-live">
+          <AgentLive events={events} streaming={streaming} feedError={feedError} />
+        </div>
+
+        <div className="ag-area ag-area-today">
+          <Capacity
+            settings={settings}
+            used={view.usedToday}
+            paceLeft={paceLeft}
+            capReached={capReached}
+          />
+        </div>
+
+        <div className="ag-area ag-area-tasks">
           <Rack
             title="Queue"
             empty="Nothing waiting. Add a job link or an email on the right."
@@ -185,21 +214,34 @@ export function AgentView() {
           />
         </div>
 
-        <aside className="ag-col ag-side">
-          <Capacity
-            settings={settings}
-            used={view.usedToday}
-            paceLeft={paceLeft}
-            capReached={capReached}
+        <div className="ag-area ag-area-add">
+          <AddTask
+            key={initialKind ?? 'add-task'}
+            initialKind={initialKind ?? null}
+            onCreate={(input) => act(() => createAgentTask(input))}
+            onConsumed={onQueueConsumed}
           />
-          <AddTask onCreate={(input) => act(() => createAgentTask(input))} />
+        </div>
+
+        <details className="ag-area ag-area-about ag-disclosure">
+          <summary>
+            <span>About you</span>
+            <Icon name="expand" />
+          </summary>
           <Profile
             settings={settings}
             onSave={(patch) => act(() => updateAgentSettings(patch))}
             onChanged={() => void refresh()}
           />
+        </details>
+
+        <details className="ag-area ag-area-limits ag-disclosure">
+          <summary>
+            <span>Limits</span>
+            <Icon name="expand" />
+          </summary>
           <Limits settings={settings} onSave={(patch) => act(() => updateAgentSettings(patch))} />
-        </aside>
+        </details>
       </div>
 
       {selectedTask && (
@@ -210,29 +252,6 @@ export function AgentView() {
         />
       )}
     </div>
-  );
-}
-
-/* ------------------------------ master switch ------------------------------ */
-
-function MasterSwitch({ settings, onToggle }: { settings: AgentSettings; onToggle: () => void }) {
-  const on = !settings.paused;
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      className={`ag-switch ${on ? 'is-on' : 'is-off'}`}
-      onClick={onToggle}
-    >
-      <span className="ag-switch-label">
-        <Icon name="autopilot" /> {on ? 'Autopilot on' : 'Paused'}
-      </span>
-      <span className="ag-switch-track" aria-hidden="true">
-        <span className="ag-switch-knob" />
-      </span>
-      <span className="ag-switch-hint">{on ? 'Click to stop' : 'Click to resume'}</span>
-    </button>
   );
 }
 
@@ -412,8 +431,16 @@ const DRAFTS: ReadonlyArray<{ id: Draft; label: string }> = [
   { id: 'gmail_read', label: 'Read mail' },
 ];
 
-function AddTask({ onCreate }: { onCreate: (input: CreateAgentTaskInput) => Promise<void> }) {
-  const [kind, setKind] = useState<Draft>('linkedin_apply');
+function AddTask({
+  initialKind,
+  onCreate,
+  onConsumed,
+}: {
+  initialKind?: QueueKind | null;
+  onCreate: (input: CreateAgentTaskInput) => Promise<void>;
+  onConsumed?: (() => void) | undefined;
+}) {
+  const [kind, setKind] = useState<Draft>(initialKind ?? 'linkedin_apply');
   const [f, setF] = useState({
     jobUrl: '',
     answers: '',
@@ -426,6 +453,13 @@ function AddTask({ onCreate }: { onCreate: (input: CreateAgentTaskInput) => Prom
     query: '',
   });
   const set = (patch: Partial<typeof f>) => setF((prev) => ({ ...prev, ...patch }));
+
+  useEffect(() => {
+    if (initialKind !== undefined && initialKind !== null) {
+      onConsumed?.();
+    }
+    // The tab is initialized from initialKind via the keyed remount; run once.
+  }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

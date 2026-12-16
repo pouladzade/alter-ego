@@ -13,6 +13,31 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 - Verified: `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm format:check`, `pnpm docs:check` pass; `pnpm smoke` passes. `pnpm test`: all 13 runnable web tests pass; `taskDetail.test.ts` and `useAgentEvents.test.ts` fail on module resolution of `@alter-ego/shared` — pre-existing on the base commit `a9ff604`, verified identical with this task's changes stashed, unrelated to this task.
 - No browser available in this environment; theme rendering in light/dark/high-contrast was verified by CSS review, not by browser.
 
+## Cortex board, command rail and orbit navigation (task 07) — Done (verified)
+
+On `feat/cortex-board` (from `feat/browser-agent-board`) the Cortex board is
+implemented end to end. Pure modules are unit tested: `cortexGeometry.ts`
+(96-vertex Fibonacci sphere, deterministic, three nearest-neighbour edges per
+vertex, five reference curves), `cortexState.ts` (the event + runner reducer
+into idle / running / tool-call / tool-result / error / stopping / disconnected
+with a small tool→domain table; unknown tools light no pathway, no events means
+no pathway), and `mailJobs.ts` (finished `gmail_read` / `linkedin_search` tasks
+→ mail/job display records via the existing `resultCards` parsing). New
+components: `CommandRail` (persistent header: inline wordmark, keyboard menu,
+agent state text, explicit On/Off autopilot switch, Start/Stop that never asks
+for confirmation and stays visible while running), `CortexField` (inline SVG
+sphere built from the pure geometry plus the eight orbit destination links),
+`MailJobsView`, and the inline `Brand` wordmark/mark. `App.tsx` gains the
+`mail-jobs` section and wires orbit/keyboard navigation onto the existing
+state-based view switching; `AgentView` restyles into the board grid (core,
+working, live, today, queue + finished, add-to-queue, About you, Limits) and
+owns the single `useAgentEvents` feed now shared with `AgentLive`.
+`main.tsx` imports `styles/cortex.css`; `index.html` links `favicon.svg` copied
+to `apps/web/public/`. Evidence: `pnpm check` green and `pnpm smoke` passed; the
+board was reviewed by code/CSS only, not in a browser (no browser available).
+
+## Browser-first agent board (2026-12-15)
+
 ## Browser-first agent board (2026-12-15)
 
 Owner direction: Gmail and LinkedIn are driven through the owner's logged-in
