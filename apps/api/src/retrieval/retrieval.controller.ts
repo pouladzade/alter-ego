@@ -10,7 +10,7 @@ export class RetrievalController {
   constructor(private readonly retrieval: RetrievalService) {}
 
   @Get()
-  search(@Req() req: AuthenticatedRequest, @Query('q') q: string): SearchHit[] {
+  search(@Req() req: AuthenticatedRequest, @Query('q') q: string): Promise<SearchHit[]> {
     return this.retrieval.search(ownerContextFor(req, 'owner-ui search'), q ?? '');
   }
 

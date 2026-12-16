@@ -12,6 +12,7 @@ import {
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ProviderService } from '../provider/provider.service';
+import { EmbeddingService } from '../embeddings/embedding.service';
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -24,6 +25,7 @@ export class HealthService {
   constructor(
     @Inject(MailConnectionRepository) private readonly connections: MailConnectionRepository,
     @Inject(ProviderService) private readonly provider: ProviderService,
+    @Inject(EmbeddingService) private readonly embeddings: EmbeddingService,
   ) {}
 
   report(): HealthReport {
@@ -42,10 +44,7 @@ export class HealthService {
         database: { available: database.available, reason: database.reason },
         fullTextSearch,
         vectorSearch,
-        embedding: {
-          available: false,
-          reason: 'no pinned local embedding model adopted (embedder Gate unresolved)',
-        },
+        embedding: this.embeddings.capability(),
         provider: {
           available: providerStatus.availability === 'available',
           reason:

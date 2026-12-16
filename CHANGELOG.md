@@ -8,6 +8,9 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Search by meaning: a local multilingual embedding model (English and German),
+  downloaded on request with checksum verification, indexes documents in the
+  background; search returns meaning-based matches first. Settings show the state.
 - Push-to-talk voice input in Chat: local transcription with whisper.cpp, review
   before sending, audio never stored.
 - Browser-first agent for LinkedIn and Gmail: task queue, submission limits (daily

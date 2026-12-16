@@ -16,6 +16,7 @@
     "@alter-ego/shared": "workspace:*",
     "@alter-ego/storage": "workspace:*",
     "@anthropic-ai/claude-agent-sdk": "^0.3.346",
+    "@huggingface/transformers": "^4.3.2",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",

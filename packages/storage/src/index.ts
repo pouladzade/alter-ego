@@ -9,6 +9,7 @@ export * from './repositories/relationship.repository';
 export * from './repositories/evidence.repository';
 export * from './repositories/vault.repository';
 export * from './repositories/search.repository';
+export * from './repositories/embedding.repository';
 export * from './repositories/owner-credential.repository';
 export * from './repositories/owner-session.repository';
 export * from './repositories/grant.repository';

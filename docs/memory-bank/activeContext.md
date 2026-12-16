@@ -1,6 +1,6 @@
 # Active context — alter-ego
 
-Updated **2026-12-16**. This file records current engineering state; the
+Updated **2026-12-16** (embeddings built). This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-16, end of day)
@@ -22,13 +22,18 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   verified: real microphone in the browser. Still to build: Settings voice section,
   "stop" shortcut that bypasses the model, "I heard…" card, spoken replies,
   hands-free mode, German dictation (the engine is fixed to English today).
-- **Embeddings:** plan in [24](../24-embeddings-plan.md); spike done and recorded
-  (multilingual-e5-small: recall at 5 of 0.93 vs 0.31 keyword on a synthetic
-  English/German set; hybrid with equal rank fusion was worse, 0.78). Owner
-  approved the ~130 MB model download and the English+German requirement. The
-  embedder is **not built**: search is still keyword-only and health still says
-  unavailable. Next: embedder adapter and checksum-verified model fetch, indexing
-  and backfill, hybrid search (fusion chosen from measurements), Settings surface.
+- **Embeddings, built and verified:** `multilingual-e5-small` (English and German)
+  runs locally. Migration 13 adds the vector blob; `EmbeddingRepository` does an
+  exact cosine scan; `apps/api/src/embeddings/` has the checksum-verified model
+  download (owner-triggered from Settings), the background indexing and the
+  status/download/rebuild routes; `RetrievalService.search` is now async and
+  returns meaning-based matches first, keyword matches after; the chat agent's
+  `memory_search` uses it. Settings has "Search by meaning" and "Voice input"
+  panels. Verified on a throwaway instance with the real model: recall at 5 of
+  0.93 (paraphrase) and 0.94 (exact terms) on a synthetic bilingual set, same as
+  the spike. Not done: tuning the keyword/vector mix on a larger corpus, a minimum
+  similarity cut-off, and a visual check of the new Settings panels in a browser.
+  The owner still has to press "Download model" in Settings on their own data.
 
 ## Cortex design foundation (task 06, branch feat/cortex-foundation) — Done (verified)
 

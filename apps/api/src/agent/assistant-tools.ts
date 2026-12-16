@@ -214,10 +214,14 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
     },
     {
       name: 'memory_search',
-      description: "Full-text search across the owner's documents and remembered facts.",
+      description:
+        "Search the owner's documents by meaning and keywords (English and German); returns cited passages.",
       shape: { query: z.string().min(1) },
-      run: (args) =>
-        retrieval.search(ctx, typeof args['query'] === 'string' ? args['query'] : '').slice(0, 15),
+      run: async (args) =>
+        (await retrieval.search(ctx, typeof args['query'] === 'string' ? args['query'] : '')).slice(
+          0,
+          15,
+        ),
     },
     {
       name: 'documents_list',

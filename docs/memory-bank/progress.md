@@ -102,8 +102,10 @@ not a working feature.
   0.93 recall at 5 vs 0.31 keyword on a synthetic bilingual set; cost about 4 ms
   per passage, 130 MB on disk, about 500 MB memory. Gate closed for
   `multilingual-e5-small`.
-- **Implementation (not started)** — embedder adapter and model fetch, indexing
-  and backfill job, hybrid search, Settings surface.
+- **Implementation (done, verified by tests and a real-model run)** — storage
+  vectors and nearest search, model store with pinned checksums, background
+  indexing, async hybrid search (vector first), Settings panel. Still open:
+  fusion tuning on a larger corpus, similarity cut-off, owner's own download.
 
 ## Confirmed non-goals during development
 

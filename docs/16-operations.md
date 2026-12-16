@@ -305,7 +305,8 @@ under `~/.alter-ego/voice/`). A test: transcribe the repository's sample clip wi
 ## Diagnostics and honest capability status
 
 `GET /api/health` reports real status: database, full-text search, vector
-extension, embedding (unavailable — no pinned embedder), provider (unavailable),
+extension, embedding (available once the local model is downloaded and verified),
+provider (unavailable),
 browser (unavailable), backup, and retention. `pnpm ops doctor` prints the same
 information from the command line. There is no telemetry and no fabricated
 capability status.

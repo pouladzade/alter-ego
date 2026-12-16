@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ThemeControl } from './ThemeControl';
+import { SearchSettings } from './SearchSettings';
+import { VoiceSettings } from './VoiceSettings';
 import type {
   CandidateClaim,
   Claim,
@@ -139,6 +141,9 @@ export function ProviderView() {
         </div>
         <ThemeControl />
       </section>
+
+      <SearchSettings />
+      <VoiceSettings />
 
       <section className="panel">
         <div className="panel-heading">

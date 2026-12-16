@@ -1,10 +1,10 @@
 # Embeddings plan
 
-Status: plan, nothing built. This closes the "Embedder choice" gate in
-[12](12-roadmap-validation.md) and replaces the "proposed" vector search in
-[05](05-documents-retrieval.md). Today the health panel reports "Semantic
-embeddings: unavailable" because no embedder is adopted; keyword search (FTS5) is
-the only retrieval and keeps working.
+Status: implemented (phases 1 to 5, 2026-12-16). This closes the "Embedder choice"
+gate in [12](12-roadmap-validation.md) and replaces the "proposed" vector search
+in [05](05-documents-retrieval.md). Until the owner downloads the model in
+Settings, the health panel reports embeddings as unavailable and keyword search
+(FTS5) is the only retrieval; it keeps working either way.
 
 ## What exists
 
@@ -107,6 +107,34 @@ Relevant passages are both languages of the same topic.
   only as extra candidates, or score-based fusion with a keyword score threshold.
 
 Gate decision: the embedder gate closes in favour of `multilingual-e5-small`.
+
+## As built
+
+- Storage: migration 13 adds the `vector` blob to `passage_embedding`;
+  `EmbeddingRepository` lists passages without a vector, saves vectors and finds
+  the nearest by exact cosine scan (vectors are normalised). Deleted files and
+  invalidated passages never appear in results.
+- API (`apps/api/src/embeddings/`): `EmbeddingModelStore` downloads five files from
+  a fixed model revision into `<data dir>/models/multilingual-e5-small`, checks each
+  against a pinned SHA-256 (the large file's hash also equals the publisher's own)
+  and only then makes them usable; `EmbeddingService` keeps the state, runs the
+  background indexing (batches of 16, a pause between batches, a one-minute check
+  for new passages, resumable) and embeds queries. The model library may not use
+  the network. Routes: `GET /api/embeddings/status`, `POST /api/embeddings/download`,
+  `POST /api/embeddings/rebuild` (owner only).
+- Search: `RetrievalService.search` is asynchronous. With vectors it returns the
+  ten nearest passages first, then keyword hits not already listed; without them
+  it returns keyword hits. The chat agent's `memory_search` tool uses the same path
+  and the same authorization.
+- Settings: a "Search by meaning" panel (state, progress, download, rebuild) and a
+  "Voice input" panel.
+- Measured end to end on the real path (a throwaway instance, the real model,
+  36 uploaded passages, searched over HTTP): recall at 5 of 0.93 on paraphrase
+  queries and 0.94 on exact-term queries, the same as the spike. Indexing 36
+  passages took a few seconds.
+- Not done: tuning the keyword and vector mix on a larger corpus, and a minimum
+  similarity cut-off (the vector list always returns its ten nearest passages,
+  relevant or not; the citations let the owner judge).
 
 ## Decisions for the owner
 

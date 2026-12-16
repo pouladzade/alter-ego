@@ -213,8 +213,8 @@ Personal runtime memory never belongs in these files.
   model live in `~/.alter-ego/voice/` (outside the repo, not committed). Source
   `~/.alter-ego/voice/env.sh` before starting the app to turn voice on. Next:
   Settings voice section, stop shortcut, confirmation card, spoken replies.
-- Embeddings: plan and spike are done ([24](../24-embeddings-plan.md)); the owner
-  approved the model download and multilingual use. The implementation has not
-  started; do it in the phase order of that document.
+- Embeddings: built ([24](../24-embeddings-plan.md), "As built"). The owner approved
+  the model download and multilingual use; the model is downloaded from Settings
+  ("Search by meaning") and indexing runs in the background.
 - Keep this memory bank current after every change ([23](../23-claude-cline-workflow.md)
   and the owner's standing instruction).
