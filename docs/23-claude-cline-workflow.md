@@ -91,6 +91,10 @@ The worker's log is JSON lines. The last line has the final text and the cost
 - **Balance errors look like success at first.** A run that fails on its first
   request still exits quickly. Confirm the log has real progress before reporting
   that a worker is running.
+- **Subscription window.** A subscription provider has a rolling limit (for example
+  five hours). A run that hits it stops mid-task and leaves uncommitted edits in the
+  worktree; the error says when it resets. Rerun later with "continue from the
+  uncommitted work", or switch the provider. Budget big tasks across the window.
 - **No follow-up conversation.** Resuming a headless session does not work. A
   correction is a new run with the spec plus review notes.
 - **No browser.** The worker cannot see the UI. It may also lose its shell
