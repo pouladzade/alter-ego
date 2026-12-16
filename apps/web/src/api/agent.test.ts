@@ -42,6 +42,12 @@ describe('agent API client', () => {
     expect(calls[1]?.path).toBe('/api/agent/events?afterId=7');
   });
 
+  it('filters events by task and limit', async () => {
+    stubFetch([]);
+    await fetchAgentEvents(0, { taskId: 'task-42', limit: 200 });
+    expect(calls[0]?.path).toBe('/api/agent/events?afterId=0&taskId=task-42&limit=200');
+  });
+
   it('posts a chat message and returns the created event', async () => {
     const event = {
       id: 1,

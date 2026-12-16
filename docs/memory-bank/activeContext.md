@@ -1,6 +1,6 @@
 # Active context — alter-ego
 
-Updated **2026-12-15**. This file records current engineering state; the
+Updated **2026-12-16**. This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Browser-first agent board (2026-12-15)
@@ -60,6 +60,38 @@ shared 2, 1 skipped); the panel was exercised in a browser at 1280 px and
 send keeps text, tool/tool_result expansion, error badge, filters, jump to
 latest, SSE delivery of synthetic events, and the live fallback (API killed →
 polling note shown → API restarted → new event arrived via polling).
+
+The board's **task detail panel** is implemented: every strip (queued, running,
+finished) is a keyboard-focusable button that opens a right-hand drawer
+(`TaskDetail`, `role="dialog"` labelled by its heading; Esc and a Close button
+close it, focus moves to Close on open and returns to the strip on close).
+Strips show the task identity (apply: job title and company, falling back to
+the link host; send: recipient and subject; search: keywords and location;
+read: the query) plus, for finished tasks, the outcome, the duration
+(`finishedAt - startedAt`, like `2m 41s`) and the first error line for
+failures. The drawer sections, each only when it has content: header (kind
+label, status chip, copyable task id), timing (local created/started/finished
+plus duration), what was asked per kind (including the owner's extra answers
+as a two-column table), result (`summary` prominently; the "Answers the agent
+chose itself" table with the note "Check these. They were not in your
+profile."; card lists for every array-of-objects result key with the common
+fields first and the rest as small key/value text; label/value rows for the
+remaining keys; a collapsed pretty-JSON raw result), the full error plus its
+error events for failures, the task's activity timeline (shared `EventRow`
+component extracted from `AgentLive`, loaded with `fetchAgentEvents` filtered
+by `taskId`/`limit` and polled every 2 s with `afterId` while the task runs,
+with a final fetch when it finishes), the summed `data.costUsd` estimate, and
+actions (Run again for failed/cancelled tasks via a zod-validated payload
+rebuild, Cancel for queued; a failed call shows under the buttons and keeps
+the panel open). Pure helpers live in `taskDetail.ts` (`formatDuration`,
+`taskTitle`, `taskSubtitle`, `assumedAnswers`, `resultCards`, `resultRows`,
+`eventCost`, `taskRerunInput`); they tolerate missing/malformed untrusted data
+and are unit tested. Verified in a browser at 1280 px and 360 px against a
+throwaway database on port 3199 (strips; panels for a succeeded, failed,
+queued and cancelled task; Esc plus focus return; Run again creating a
+same-payload task; Cancel; drawer full width with no horizontal overflow at
+360 px). Evidence: `pnpm check` green (api 245 passed, storage 71, web 60,
+shared 2, 1 skipped).
 
 ## Repository and review state
 

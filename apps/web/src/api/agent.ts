@@ -21,9 +21,22 @@ export function updateAgentSettings(patch: Partial<AgentSettings>): Promise<Agen
   return patchJson<AgentSettings>('/api/agent/settings', patch);
 }
 
-export function fetchAgentEvents(afterId?: number): Promise<AgentEvent[]> {
-  const query = afterId === undefined ? '' : `?afterId=${afterId}`;
-  return getJson<AgentEvent[]>(`/api/agent/events${query}`);
+export function fetchAgentEvents(
+  afterId?: number,
+  options?: { taskId?: string; limit?: number },
+): Promise<AgentEvent[]> {
+  const params = new URLSearchParams();
+  if (afterId !== undefined) {
+    params.set('afterId', String(afterId));
+  }
+  if (options?.taskId !== undefined) {
+    params.set('taskId', options.taskId);
+  }
+  if (options?.limit !== undefined) {
+    params.set('limit', String(options.limit));
+  }
+  const query = params.toString();
+  return getJson<AgentEvent[]>(query === '' ? '/api/agent/events' : `/api/agent/events?${query}`);
 }
 
 export function sendAgentChat(message: string): Promise<AgentEvent> {

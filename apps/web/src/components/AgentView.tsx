@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import type {
-  AgentSettings,
-  AgentTask,
-  AgentTaskKind,
-  CreateAgentTaskInput,
-} from '@alter-ego/shared';
+import type { AgentSettings, AgentTask, CreateAgentTaskInput } from '@alter-ego/shared';
 import { SUBMISSION_KINDS } from '@alter-ego/shared';
 import {
-  cancelAgentTask,
   createAgentTask,
   fetchAgentSettings,
   fetchAgentTasks,
@@ -20,16 +14,11 @@ import {
 } from '../api/agent';
 import type { RunnerStatus } from '../api/agent';
 import { AgentLive } from './AgentLive';
+import { TaskDetail } from './TaskDetail';
+import { KIND_LABEL, taskSubtitle, taskTitle } from './taskDetail';
 import './agent.css';
 
 const POLL_MS = 3000;
-
-const KIND_LABEL: Record<AgentTaskKind, { code: string; name: string }> = {
-  linkedin_apply: { code: 'APPLY', name: 'LinkedIn application' },
-  linkedin_search: { code: 'SEARCH', name: 'LinkedIn search' },
-  gmail_send: { code: 'MAIL OUT', name: 'Send email' },
-  gmail_read: { code: 'MAIL IN', name: 'Read email' },
-};
 
 function utcDayStart(now: Date): number {
   return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
@@ -46,22 +35,6 @@ function countedAt(task: AgentTask): number | null {
 function clock(totalSeconds: number): string {
   const s = Math.max(0, Math.ceil(totalSeconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-function headline(task: AgentTask): string {
-  const p = task.payload as Record<string, string | number | boolean | undefined>;
-  switch (task.kind) {
-    case 'linkedin_apply': {
-      const title = [p.title, p.company].filter(Boolean).join(' · ');
-      return title || String(p.jobUrl ?? '');
-    }
-    case 'linkedin_search':
-      return `${String(p.keywords ?? '')}${p.location ? ` — ${String(p.location)}` : ''}`;
-    case 'gmail_send':
-      return `${String(p.to ?? '')} — ${String(p.subject ?? '')}`;
-    case 'gmail_read':
-      return String(p.query ?? '');
-  }
 }
 
 function relative(iso: string | null, now: number): string {
@@ -91,6 +64,7 @@ export function AgentView() {
   const [runner, setRunner] = useState<RunnerStatus>({ state: 'idle', taskId: null });
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -151,6 +125,8 @@ export function AgentView() {
     );
   }
 
+  const selectedTask = tasks.find((t) => t.id === selectedId) ?? null;
+
   const paceLeft =
     view.lastSubmission === null ? 0 : settings.pacingSeconds - (now - view.lastSubmission) / 1000;
   const capReached = view.usedToday >= settings.dailyCap;
@@ -189,6 +165,7 @@ export function AgentView() {
             queued={view.queued.length}
             onStart={() => void act(startRunner)}
             onStop={() => void act(stopRunner)}
+            onOpen={(id) => setSelectedId(id)}
           />
           <AgentLive />
           <Rack
@@ -196,13 +173,14 @@ export function AgentView() {
             empty="Nothing waiting. Add a job link or an email on the right."
             tasks={view.queued}
             now={now}
-            onCancel={(id) => void act(() => cancelAgentTask(id))}
+            onOpen={(id) => setSelectedId(id)}
           />
           <Rack
             title="Finished"
             empty="Finished tasks appear here."
             tasks={view.finished.slice(0, 30)}
             now={now}
+            onOpen={(id) => setSelectedId(id)}
           />
         </div>
 
@@ -222,6 +200,14 @@ export function AgentView() {
           <Limits settings={settings} onSave={(patch) => act(() => updateAgentSettings(patch))} />
         </aside>
       </div>
+
+      {selectedTask && (
+        <TaskDetail
+          task={selectedTask}
+          onClose={() => setSelectedId(null)}
+          onChanged={() => void refresh()}
+        />
+      )}
     </div>
   );
 }
@@ -297,6 +283,7 @@ function Bay({
   queued,
   onStart,
   onStop,
+  onOpen,
 }: {
   running: AgentTask[];
   now: number;
@@ -305,6 +292,7 @@ function Bay({
   queued: number;
   onStart: () => void;
   onStop: () => void;
+  onOpen: (id: string) => void;
 }) {
   const active = runner.state !== 'idle';
   const idleText = paused
@@ -339,7 +327,7 @@ function Bay({
       {running.length === 0 ? (
         <p className="ag-idle">{active ? 'Starting the next task…' : idleText}</p>
       ) : (
-        running.map((t) => <Strip key={t.id} task={t} now={now} />)
+        running.map((t) => <Strip key={t.id} task={t} now={now} onOpen={onOpen} />)
       )}
     </section>
   );
@@ -350,13 +338,13 @@ function Rack({
   empty,
   tasks,
   now,
-  onCancel,
+  onOpen,
 }: {
   title: string;
   empty: string;
   tasks: AgentTask[];
   now: number;
-  onCancel?: (id: string) => void;
+  onOpen: (id: string) => void;
 }) {
   return (
     <section className="ag-rack" aria-label={title}>
@@ -369,7 +357,7 @@ function Rack({
         <ul className="ag-list">
           {tasks.map((t) => (
             <li key={t.id}>
-              <Strip task={t} now={now} onCancel={onCancel} />
+              <Strip task={t} now={now} onOpen={onOpen} />
             </li>
           ))}
         </ul>
@@ -381,40 +369,32 @@ function Rack({
 function Strip({
   task,
   now,
-  onCancel,
+  onOpen,
 }: {
   task: AgentTask;
   now: number;
-  onCancel?: ((id: string) => void) | undefined;
+  onOpen: (id: string) => void;
 }) {
   const label = KIND_LABEL[task.kind];
   const when = task.finishedAt ?? task.startedAt ?? task.createdAt;
-  const detail =
-    task.error ?? (task.result && Object.keys(task.result).length > 0 ? task.result : null);
   return (
-    <article className={`ag-strip st-${task.status} k-${task.kind}`}>
+    <button
+      type="button"
+      className={`ag-strip st-${task.status} k-${task.kind}`}
+      data-task-strip={task.id}
+      onClick={() => onOpen(task.id)}
+    >
       <span className="ag-code" title={label.name}>
         {label.code}
       </span>
-      <div className="ag-strip-main">
-        <p className="ag-strip-title">{headline(task)}</p>
-        <p className="ag-strip-meta">
+      <span className="ag-strip-main">
+        <span className="ag-strip-title">{taskTitle(task) || label.name}</span>
+        <span className="ag-strip-meta">
           <span className={`ag-lamp st-${task.status}`} aria-hidden="true" />
-          {task.status} · {relative(when, now)}
-        </p>
-        {detail !== null && (
-          <details className="ag-detail">
-            <summary>{task.error ? 'Why it failed' : 'Result'}</summary>
-            <pre>{typeof detail === 'string' ? detail : JSON.stringify(detail, null, 2)}</pre>
-          </details>
-        )}
-      </div>
-      {onCancel && task.status === 'queued' && (
-        <button type="button" className="ag-ghost" onClick={() => onCancel(task.id)}>
-          Cancel
-        </button>
-      )}
-    </article>
+          {taskSubtitle(task)} · {relative(when, now)}
+        </span>
+      </span>
+    </button>
   );
 }
 
