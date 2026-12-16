@@ -75,29 +75,30 @@ The branch was synthetically verified with both provider and Gmail code.
 
 ## Stage-by-stage status (what exists in the code right now)
 
-| Stage                      | State              | What is actually built and tested                                                                                                                                                                                                                                             |
-| -------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0 — Foundations            | Done (verified)    | Workspace, strict TS, lint/CI, migration harness, NestJS/React shell, health endpoint.                                                                                                                                                                                        |
-| 1 — Memory core            | Done (verified)    | Migrations `001`/`002`: owner identity, entities, claims, evidence, relationships, vault, documents/pages/passages, FTS5, ingestion jobs, plain-text+PDF extraction, truthful unavailable vector adapter.                                                                     |
-| 2 — Authority              | Done (verified)    | Migration `003`: owner credential, sessions, CSRF, loopback binding, one-time bootstrap secret, grants/approvals/audit/actions, deny-by-default worker evaluation, approval queue.                                                                                            |
-| 3 — Conversations + domain | Done (verified)    | Migration `004`: goals, typed cases + events, conversations/messages/questions, versioned drafts, workflow steps/checkpoints, approvals, reconciliation.                                                                                                                      |
-| 4 — Provider/browser       | Done (synthetic)   | Migration `006-provider`: Codex app-server adapter, fail-closed per-run isolation, case-scoped grants, claim-granular memory grants, persisted run/usage, candidate claims. Browser dispatch still disabled; dedicated-home login/live smoke pending.                         |
-| 5 — Installer/operations   | Done (verified)    | Migration `005-operations`: backup/restore (staged publish, hash-verified manifests, optional passphrase), retention, installer/launcher, ops CLI, lifecycle lock, health. Clean linux-x64 install/launch/backup/restore verified.                                            |
-| Gmail connector + LinkedIn | Done synthetically | Migrations `007-mail-connector` + `008-mail-connector-hardening`: PKCE OAuth, encrypted refresh-token store, owner-selected imports, exact-payload dispatch, `rfc822msgid` reconciliation. LinkedIn is a job _source_ only (owner handoff). Owner activation remains pending. |
+| Stage                      | State                | What is actually built and tested                                                                                                                                                                                                                                                                                                                 |
+| -------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 — Foundations            | Done (verified)      | Workspace, strict TS, lint/CI, migration harness, NestJS/React shell, health endpoint.                                                                                                                                                                                                                                                            |
+| 1 — Memory core            | Done (verified)      | Migrations `001`/`002`: owner identity, entities, claims, evidence, relationships, vault, documents/pages/passages, FTS5, ingestion jobs, plain-text+PDF extraction, truthful unavailable vector adapter.                                                                                                                                         |
+| 2 — Authority              | Done (verified)      | Migration `003`: owner credential, sessions, CSRF, loopback binding, one-time bootstrap secret, grants/approvals/audit/actions, deny-by-default worker evaluation, approval queue.                                                                                                                                                                |
+| 3 — Conversations + domain | Done (verified)      | Migration `004`: goals, typed cases + events, conversations/messages/questions, versioned drafts, workflow steps/checkpoints, approvals, reconciliation.                                                                                                                                                                                          |
+| 4 — Provider/browser       | Done (synthetic)     | Migration `006-provider`: Codex app-server adapter, fail-closed per-run isolation, case-scoped grants, claim-granular memory grants, persisted run/usage, candidate claims. Browser dispatch still disabled; dedicated-home login/live smoke pending.                                                                                             |
+| 5 — Installer/operations   | Done (verified)      | Migration `005-operations`: backup/restore (staged publish, hash-verified manifests, optional passphrase), retention, installer/launcher, ops CLI, lifecycle lock, health. Clean linux-x64 install/launch/backup/restore verified.                                                                                                                |
+| Gmail connector + LinkedIn | Removed (2026-12-16) | Migrations `007-mail-connector` + `008-mail-connector-hardening`: PKCE OAuth, encrypted refresh-token store, owner-selected imports, exact-payload dispatch, `rfc822msgid` reconciliation. Built and verified on PRs #7/#8; the code was removed on `feat/browser-agent-board` when the browser agent superseded it (tables and migrations stay). |
 
-Test evidence: `pnpm check` green — 258 tests passed, 1 skipped
-(storage 61, api 185, shared 2, web 10).
+Test evidence: `pnpm check` green — 298 tests passed, 1 skipped
+(storage 71, api 170, shared 2, web 55).
 
 ## The latest work: Gmail connector + LinkedIn (PRs #7 and #8)
 
-- **Gmail** — configuration-gated local OAuth desktop flow (PKCE S256, one-time
-  state, loopback callback `http://127.0.0.1:3000/oauth2callback`), minimal
-  separate `gmail.readonly` + `gmail.send` scopes, encrypted at-rest refresh
-  tokens (AES-256-GCM, passphrase-derived key, salt+verifier in `app_meta`),
+- **Gmail** — the V1 connector was a configuration-gated local OAuth desktop
+  flow (PKCE S256, one-time state, loopback callback), with minimal separate
+  `gmail.readonly` + `gmail.send` scopes, encrypted at-rest refresh tokens
+  (AES-256-GCM, passphrase-derived key, salt+verifier in `app_meta`),
   owner-selected single-message imports with provenance + grants, exact-payload
   dispatch with thread/in-reply-to pinned in the approved snapshot, and
   `in:sent`+SENT-label `rfc822msgid` reconciliation (absence stays pending;
-  incoming-only never confirms).
+  incoming-only never confirms). This connector and its screen were **removed
+  on 2026-12-16** (superseded by the browser agent).
 - **LinkedIn** — job _source_ only (user-pasted links / imported alerts);
   submission is handed off to the owner. No scraping, login, or automated
   submission. The owner-assisted job application V1 slice (2026-12-14) adds:
@@ -146,8 +147,8 @@ Test evidence: `pnpm check` green — 258 tests passed, 1 skipped
 
 1. Push `feat/browser-agent-board` and open a pull request (owner authorization
    needed to push). It holds the browser agent, central chat agent, task
-   detail panel, CI hardening, license and docs. The older OAuth connector code
-   is superseded and slated for removal ([20](../20-browser-agent.md)).
+   detail panel, CI hardening, license and docs. The older OAuth connector
+   code was removed on this branch (2026-12-16).
 2. Provider dedicated-home login + live smoke (no live send).
 3. Browser/email action adapters + reconciliation on synthetic fixtures.
 4. Embedder choice measurement; then vector search adoption.
@@ -169,8 +170,8 @@ Test evidence: `pnpm check` green — 258 tests passed, 1 skipped
   browser dispatch is disabled.
 - No vector semantic search (no embedder), no OS sandbox beyond per-run provider
   isolation, no remote access mode, no multi-user UI.
-- Gmail connector is configured-but-disconnected (no live account); LinkedIn is
-  owner-handoff only — no automated submission.
+- Gmail and LinkedIn run only through the browser agent; the earlier OAuth
+  connector was removed (2026-12-16).
 - Encryption protects against casual disk access, not a process with the key
   loaded; a lost passphrase makes an encrypted backup unreadable.
 
@@ -196,5 +197,9 @@ Personal runtime memory never belongs in these files.
 - The agent uses the owner's saved Chrome profile; it must never ask for a
   password again ([20](../20-browser-agent.md)). Do not run live tasks while
   developing; the owner runs them from the Agent board.
+- The superseded OAuth/API integrations were removed on this branch
+  (2026-12-16): the `integrations/` API module, its loopback callback route,
+  the "Mail & Jobs" screen and its routes, and their tests. Storage tables and
+  migrations are unchanged.
 - Verified live once: a read-only search and one real application, through the
   runner. Everything else is synthetic.

@@ -13,8 +13,8 @@ view. Evidence: `pnpm check` green (api 198, storage 61, web 10, shared 2 passed
 1 skipped); the board was loaded in a browser against a throwaway database and a
 task was queued from the form. A live Easy Apply form was driven through the
 Playwright tools up to its screening-questions page; no application was
-submitted. Not built: agent-side claim/complete/fail endpoints and auth, the
-agent runbook, removal of the older OAuth/API code.
+submitted. Not built: agent-side claim/complete/fail endpoints and auth, and
+the agent runbook.
 
 Event and chat endpoints: `GET /api/agent/events` (query values
 validated: `afterId`/`limit` non-negative integers, `taskId` a string; bad
@@ -93,6 +93,24 @@ same-payload task; Cancel; drawer full width with no horizontal overflow at
 360 px). Evidence: `pnpm check` green (api 245 passed, storage 71, web 60,
 shared 2, 1 skipped).
 
+## OAuth/API integrations removed (2026-12-16)
+
+Task 05 (`tasks/05-remove-oauth-integrations.md`, on
+`feat/browser-agent-board`): the superseded OAuth/API path was removed end to
+end — `apps/api/src/integrations/` (OAuth flow, loopback callback controller,
+Gmail API client, PKCE, transport, mail/jobs services, controller, module),
+its registration in `app.module.ts` and the global-prefix exclusion in
+`main.ts`, the "Mail & Jobs" web screen (its view component, the
+`api/integrations` client and its test, the nav entry and route), and every
+test that covered only the removed code (gmail-api, gmail-oauth,
+oauth-callback, integrations e2e, message-id, key-provider, redact,
+secret-key). Storage tables, migrations, and
+repositories are unchanged; the shared mail schemas stay because the storage
+repositories import their types. Docs 18/19 now mark the connector as
+superseded and the changelog records the removal. Evidence: `pnpm check` green
+(api 170 passed, storage 71, web 55, shared 2, 1 skipped) and `pnpm smoke`
+passed.
+
 ## Repository and review state
 
 - The private repository is `pouladzade/alter-ego`. PRs #1–#6 merged
@@ -149,29 +167,22 @@ shared 2, 1 skipped).
    and both token counts were observed. Automatic memory extraction is not
    implemented and is reported truthfully. Browser/email dispatch remain
    disabled; dedicated-home login and live smoke remain unexercised.
-2. The Gmail connector is synthetically verified with the provider and
-   operations baseline. Owner OAuth activation and live send validation remain
-   unperformed; development uses synthetic fixtures only.
+2. The Gmail connector was removed (2026-12-16); the browser agent is the only
+   path for Gmail and LinkedIn. Browser/email action adapters and
+   reconciliation still need verification on synthetic fixtures before
+   dispatch is enabled.
 3. Implement and verify external browser/email action adapters and
    reconciliation on synthetic fixtures before enabling dispatch. Add a local
    embedder only after the model size, quality, and packaging gate is measured.
 
-The Gmail connector + LinkedIn-assisted job source are implemented on
-`feat/v1-gmail` (see [18-gmail-linkedin.md](../18-gmail-linkedin.md)). A
-follow-up supervisor review produced further hardening, now applied and under
-test: OAuth PKCE (S256) with a short-lived one-time state and optional desktop
-client secret, completed through an actual loopback callback at
-`http://127.0.0.1:3000/oauth2callback` (public page clears the ephemeral code
-from history, then makes a same-origin authenticated CSRF-protected POST); a
-passphrase-derived at-rest key whose salt + verifier live in the SQLite
-`app_meta` table (portable with backup/restore) with a zeroize-on-`lock()`
-lifecycle; single-mailbox From/To enforcement and bracket-balanced Message-ID
-validation plus RFC 2047 long-subject folding; `in:sent` + SENT-label
-`rfc822msgid` reconciliation that keeps absence-of-Sent pending and never lets
-an incoming-only match confirm a send; and HTTPS-only LinkedIn links with
-validated job-alert provenance. This is synthetic-only; the connector remains
-configured-but-disconnected until the owner supplies a client id and completes
-OAuth.
+The Gmail connector + LinkedIn-assisted job source were built on
+`feat/v1-gmail` and its follow-up branches, hardened through a supervisor
+review pass (OAuth PKCE with a one-time state, passphrase-derived at-rest
+keys, mailbox validation, `rfc822msgid` reconciliation, HTTPS-only LinkedIn
+links), and **removed on 2026-12-16**: the browser agent superseded them
+([20](../20-browser-agent.md), [18](../18-gmail-linkedin.md)). The storage
+tables and migrations remain; the mail/job repositories are
+unused-but-harmless.
 
 The **Gmail UI completion slice** is implemented on
 `feat/v1-gmail-linkedin-ready` (synthetic tests only, no live account):
@@ -198,10 +209,11 @@ The **Gmail UI completion slice** is implemented on
   authorization URL, the reply pipeline through approve/authorize with scoped
   act+disclose grants, and the truthful no-connection dispatch block (zero
   dispatch rows, action left in `Approved`). Success/reconcile paths are
-  covered by the synthetic e2e suite with the fake Gmail client.
+  covered by the synthetic e2e suite with the fake Gmail client. This slice
+  was removed on 2026-12-16 together with the connector.
 
-V1 is **not complete**. There is no live provider login/smoke, browser, or mail
-dispatch yet, and the Gmail connector is synthetic-only. See
+V1 is **not complete**. There is no live provider login/smoke yet, and Gmail
+and LinkedIn run only through the browser agent. See
 [`progress.md`](progress.md) for stage and validation-gate status.
 
 ## LinkedIn-assisted job application V1 slice (2026-12-14)

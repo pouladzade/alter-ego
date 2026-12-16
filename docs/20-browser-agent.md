@@ -131,6 +131,7 @@ marked failed on the next start. The session uses the installed Claude Code
 
 **Verified live (2026-12-16):** a read-only LinkedIn search ran end to end
 against the signed-in browser and returned job links; nothing was submitted.
-**Not built yet:** a model and connection setting in the UI, job search results
-and mail previews on the board, and removal of the older OAuth/API code. An
+**Not built yet:** a model and connection setting in the UI, and job search
+results and mail previews on the board. The older OAuth/API code was removed on
+2026-12-16; the board is now the only path for Gmail and LinkedIn. An
 application and an email have not yet been run through the board.

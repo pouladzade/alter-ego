@@ -31,8 +31,8 @@ built it says so; the implemented state is in
 | [15 — API and tool contracts](15-api-tool-contracts.md)           | Application, provider, event, and tool interfaces          |
 | [16 — Operations implementation](16-operations.md)                | Installer, launch, backup/restore, retention (Stage 5)     |
 | [17 — Provider execution](17-provider-execution.md)               | Codex app-server adapter, isolation, runs, usage           |
-| [18 — Gmail connector and LinkedIn](18-gmail-linkedin.md)         | V1 Gmail connector + LinkedIn-assisted job source          |
-| [19 — Google Cloud setup guide](19-google-cloud-setup.md)         | Owner steps: Desktop OAuth client, Gmail API, provider     |
+| [18 — Gmail connector and LinkedIn](18-gmail-linkedin.md)         | Superseded: removed V1 Gmail connector + job source        |
+| [19 — Google Cloud setup guide](19-google-cloud-setup.md)         | Superseded OAuth setup; provider login steps remain        |
 | [20 — Browser-first agent](20-browser-agent.md)                   | Agent board, task queue, limits; Gmail/LinkedIn by browser |
 | [21 — Design brief](21-design-brief.md)                           | Brief for the UI, theme, color and icon design work        |
 

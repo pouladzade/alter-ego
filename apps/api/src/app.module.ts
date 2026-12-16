@@ -10,7 +10,6 @@ import { AuthorityModule } from './authority/authority.module';
 import { DomainsModule } from './domains/domains.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { AgentModule } from './agent/agent.module';
-import { IntegrationsModule } from './integrations/integrations.module';
 import { ProviderModule } from './provider/provider.module';
 import { OwnerSessionGuard } from './auth/owner-session.guard';
 import { CsrfGuard } from './auth/csrf.guard';
@@ -26,7 +25,6 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     DomainsModule,
     ConversationsModule,
     AgentModule,
-    IntegrationsModule,
     ProviderModule,
     KnowledgeModule,
     DocumentsModule,

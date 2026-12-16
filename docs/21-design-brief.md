@@ -38,7 +38,7 @@ SCREENS (design all of these)
    cost, "Run again".
 3. Chat (full page), Memory (facts with history and review state), Documents
    (vault, upload, search), Cases, Approvals, Grants, Activity (audit log),
-   Mail & Jobs, Settings, sign-in and first-launch setup.
+   Settings, sign-in and first-launch setup.
 
 TECH CONSTRAINTS (your output must fit these)
 - React 19 + Vite, plain CSS files, no CSS framework, no runtime UI library.

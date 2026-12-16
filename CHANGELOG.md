@@ -37,10 +37,15 @@ All notable changes are recorded here. The format follows
 - A stop pressed while the browser was still opening is now honored.
 - An event-stream read failure ends the stream cleanly instead of risking a crash.
 
-### Superseded
+### Removed
 
-- The OAuth and API approach for Gmail and LinkedIn is superseded by the browser
-  agent; its code is slated for removal.
+- The superseded OAuth and API integrations for Gmail and LinkedIn: the
+  "Mail & Jobs" screen and its routes, the Gmail OAuth flow and its loopback
+  callback route, the Gmail API client, the encrypted at-rest refresh-token
+  store, and the mail/jobs integration services. Gmail and LinkedIn now run
+  only through the browser agent
+  ([docs/20-browser-agent.md](docs/20-browser-agent.md)). Database tables and
+  migrations are unchanged.
 
 ## [0.1.0]
 
