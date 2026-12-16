@@ -4,6 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>alter-ego</title>
+    <!-- Sets data-theme / data-contrast before first paint so the token colors
+     are correct as soon as CSS applies, with no flash. The same values are
+     read by the useTheme hook after hydration. -->
+    <script>
+      (function () {
+        var html = document.documentElement;
+        var themeKey = 'alter-ego-theme';
+        var contrastKey = 'alter-ego-contrast';
+        var stored = localStorage.getItem(themeKey);
+        var theme =
+          stored === 'system' || stored === 'light' || stored === 'dark' ? stored : 'system';
+        var resolved =
+          theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light';
+        var contrast = localStorage.getItem(contrastKey);
+        html.dataset.theme = resolved;
+        if (contrast === 'high') {
+          html.dataset.contrast = 'high';
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

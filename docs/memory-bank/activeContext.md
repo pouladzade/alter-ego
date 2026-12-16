@@ -3,6 +3,16 @@
 Updated **2026-12-16**. This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
+## Cortex design foundation (task 06, branch feat/cortex-foundation) — Done (verified)
+
+- Token layer: `apps/web/src/styles/tokens.css` is a verbatim copy of `design/cortex/tokens.css` and is imported first in `main.tsx`; `apps/web/public/icons.svg` is a verbatim copy of `design/cortex/icons.svg` (50 symbols); `components/Icon.tsx` (from the earlier attempt, reviewed and kept) types the 50 ids and renders `<use href="/icons.svg#id">`, `aria-hidden` unless `label` is given.
+- Fonts: Space Grotesk, Inter, IBM Plex Mono self-hosted via `@fontsource/*` (added to `apps/web/package.json`), imported in `main.tsx`, no CDN.
+- Theme: `hooks/useTheme.ts` (`Theme | system | light | dark`, separate high-contrast toggle, `data-theme`/`data-contrast` on `<html>`, persisted in `localStorage`, system default) plus `components/ThemeControl` in the header; an inline script in `index.html` sets the attributes before first paint. Pure logic covered by `hooks/useTheme.test.ts` (5 tests pass).
+- Variables: `styles.css` and `components/agent.css` keep their legacy names as compatibility alias blocks resolving onto the token layer (dark-mode `prefers-color-scheme` blocks removed; theme now driven by `data-theme`). Hard-coded brand colors in `.ag-run` / `.ag-run-stop` / switch knob mapped to tokens.
+- Icons: `Icon` used in the nav (chat, memory, document, case, approval, grant, activity, settings) and Agent board (autopilot, play, stop).
+- Verified: `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm format:check`, `pnpm docs:check` pass; `pnpm smoke` passes. `pnpm test`: all 13 runnable web tests pass; `taskDetail.test.ts` and `useAgentEvents.test.ts` fail on module resolution of `@alter-ego/shared` — pre-existing on the base commit `a9ff604`, verified identical with this task's changes stashed, unrelated to this task.
+- No browser available in this environment; theme rendering in light/dark/high-contrast was verified by CSS review, not by browser.
+
 ## Browser-first agent board (2026-12-15)
 
 Owner direction: Gmail and LinkedIn are driven through the owner's logged-in

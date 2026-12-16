@@ -12,7 +12,9 @@ import { ApprovalsView } from './components/ApprovalsView';
 import { ActivityView } from './components/ActivityView';
 import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
+import { Icon, type IconName } from './components/Icon';
 import { ProviderView } from './components/ProviderView';
+import { ThemeControl } from './components/ThemeControl';
 
 type SectionId =
   | 'agent'
@@ -29,6 +31,25 @@ interface Section {
   id: SectionId;
   label: string;
   description: string;
+}
+
+/* Nav icons where a matching id exists in the Cortex sprite (design/cortex/icons.svg).
+   Sections without a match render text only. */
+const SECTION_ICONS: Record<SectionId, IconName | undefined> = {
+  agent: undefined,
+  chat: 'chat',
+  memory: 'memory',
+  documents: 'document',
+  cases: 'case',
+  approvals: 'approval',
+  grants: 'grant',
+  activity: 'activity',
+  settings: 'settings',
+};
+
+function navIcon(id: SectionId) {
+  const name = SECTION_ICONS[id];
+  return name ? <Icon name={name} /> : null;
 }
 
 const SECTIONS: readonly Section[] = [
@@ -171,6 +192,7 @@ export function App() {
       <header className="header">
         <span className="brand">alter-ego</span>
         <span className="subtitle">personal digital representative</span>
+        <ThemeControl />
         <button
           type="button"
           className="signout"
@@ -190,6 +212,7 @@ export function App() {
                   className={section.id === active ? 'nav-item active' : 'nav-item'}
                   onClick={() => setActive(section.id)}
                 >
+                  {navIcon(section.id)}
                   {section.label}
                 </button>
               </li>

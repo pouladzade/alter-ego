@@ -1,47 +1,32 @@
 /* Agent board — scoped under .ag so it cannot affect the older views. */
 
 .ag {
-  --ag-board: #dde4ea;
-  --ag-paper: #fbfcfd;
-  --ag-paper-2: #eff3f6;
-  --ag-ink: #13202a;
-  --ag-ink-2: #4d5c68;
-  --ag-line: #bcc7d0;
-  --ag-run: #e0560b;
-  --ag-ok: #2b7a58;
-  --ag-stop: #bf3a2b;
-  --ag-wait: #a8710f;
-  --ag-apply: #1d3a5f;
-  --ag-mailout: #0f6b6b;
-  --ag-search: #5b6b79;
-  --ag-mailin: #7a6a99;
-  --ag-display:
-    'Bahnschrift', 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif;
-  --ag-mono: ui-monospace, 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  /* Compatibility block: the legacy --ag-* names are kept for the existing
+     board rules but resolved onto the Cortex token layer
+     (apps/web/src/styles/tokens.css), so the board renders in the new palette
+     in light, dark and high contrast. Dark mode previously lived in a
+     prefers-color-scheme block here; it now comes from data-theme. */
+  --ag-board: var(--surface);
+  --ag-paper: var(--surface-raised);
+  --ag-paper-2: var(--surface-inset);
+  --ag-ink: var(--text);
+  --ag-ink-2: var(--text-muted);
+  --ag-line: var(--border-subtle);
+  --ag-run: var(--accent);
+  --ag-ok: var(--success);
+  --ag-stop: var(--danger);
+  --ag-wait: var(--warning);
+  --ag-apply: var(--accent);
+  --ag-mailout: var(--success);
+  --ag-search: var(--text-muted);
+  --ag-mailin: var(--info);
+  --ag-display: var(--font-display);
+  --ag-mono: var(--font-mono);
 
   background: var(--ag-board);
   color: var(--ag-ink);
   min-height: 100%;
   padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 3rem;
-}
-
-@media (prefers-color-scheme: dark) {
-  .ag {
-    --ag-board: #0d1720;
-    --ag-paper: #16232d;
-    --ag-paper-2: #1d2d39;
-    --ag-ink: #e7edf1;
-    --ag-ink-2: #9fb0bc;
-    --ag-line: #2c3e4b;
-    --ag-run: #ff7a33;
-    --ag-ok: #4cc38a;
-    --ag-stop: #ff6b5b;
-    --ag-wait: #e0a83a;
-    --ag-apply: #6ea0dc;
-    --ag-mailout: #4cc0c0;
-    --ag-search: #93a5b4;
-    --ag-mailin: #b4a3d6;
-  }
 }
 
 .ag *,
@@ -180,7 +165,7 @@
   width: 1.86rem;
   height: 1.86rem;
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface-raised);
   box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
   transition: transform 160ms ease;
 }
@@ -368,12 +353,6 @@
   text-align: center;
   line-height: 1.1;
   border-right: 3px dotted color-mix(in srgb, #fff 55%, var(--tab));
-}
-
-@media (prefers-color-scheme: dark) {
-  .ag-code {
-    color: #0b1319;
-  }
 }
 
 .ag-strip-main {
@@ -917,20 +896,20 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 8px 22px;
-  border: 2px solid #0f2a43;
+  border: 2px solid var(--accent);
   border-radius: 6px;
-  background: #0f2a43;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   cursor: pointer;
 }
 
 .ag-run:hover:not(:disabled) {
-  background: #14385a;
+  background: var(--accent-hover);
 }
 
 .ag-run:focus-visible {
-  outline: 3px solid #e8590c;
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .ag-run:disabled {
@@ -939,12 +918,12 @@
 }
 
 .ag-run-stop {
-  background: #c92a2a;
-  border-color: #c92a2a;
+  background: var(--danger);
+  border-color: var(--danger);
 }
 
 .ag-run-stop:hover:not(:disabled) {
-  background: #a61e1e;
+  background: var(--danger-hover);
 }
 
 /* ------------------------------- task drawer ------------------------------- */
@@ -955,7 +934,7 @@
   z-index: 40;
   display: flex;
   justify-content: flex-end;
-  background: rgb(0 0 0 / 35%);
+  background: var(--scrim);
 }
 
 .ag-drawer {

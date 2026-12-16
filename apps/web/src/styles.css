@@ -1,32 +1,18 @@
 :root {
-  color-scheme: light dark;
-  --bg: #f6f7f9;
-  --panel: #ffffff;
-  --border: #e2e5ea;
-  --text: #1b1f24;
-  --muted: #5c6570;
-  --accent: #2563eb;
-  --accent-soft: #dbeafe;
-  --ok: #15803d;
-  --unavailable: #b45309;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #101317;
-    --panel: #1a1f26;
-    --border: #2c333d;
-    --text: #e6e9ee;
-    --muted: #9aa3ad;
-    --accent: #60a5fa;
-    --accent-soft: #1e3a5f;
-  }
+  /* Compatibility block: the legacy variable names used by the original views
+     are kept but resolved onto the Cortex token layer
+     (apps/web/src/styles/tokens.css, imported first in main.tsx), so every
+     view renders in the new palette in light, dark and high contrast.
+     Names that collide with token names (--text, --accent) are not redefined
+     here so the token values win. */
+  --bg: var(--surface);
+  --panel: var(--surface-raised);
+  --border: var(--border-subtle);
+  --muted: var(--text-muted);
+  --accent-soft: var(--accent-tint);
+  --ok: var(--success);
+  --unavailable: var(--danger);
+  font-family: var(--font-ui);
 }
 
 * {
@@ -456,4 +442,30 @@ button {
 .main.main-bleed {
   padding: 0;
   max-width: none;
+}
+
+/* Appearance control in the header: theme buttons plus a high-contrast toggle.
+   Colors come from the Cortex token layer so the control follows light, dark
+   and high contrast without any hard-coded colors of its own. */
+.theme-control {
+  display: inline-flex;
+  gap: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.125rem;
+  background: var(--surface-raised);
+}
+.theme-control button {
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  padding: 0.2rem 0.5rem;
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.theme-control button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
 }

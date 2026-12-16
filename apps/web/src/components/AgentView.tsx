@@ -15,6 +15,7 @@ import {
 import type { RunnerStatus } from '../api/agent';
 import { AgentLive } from './AgentLive';
 import { TaskDetail } from './TaskDetail';
+import { Icon } from './Icon';
 import { KIND_LABEL, taskSubtitle, taskTitle } from './taskDetail';
 import './agent.css';
 
@@ -224,7 +225,9 @@ function MasterSwitch({ settings, onToggle }: { settings: AgentSettings; onToggl
       className={`ag-switch ${on ? 'is-on' : 'is-off'}`}
       onClick={onToggle}
     >
-      <span className="ag-switch-label">{on ? 'Autopilot on' : 'Paused'}</span>
+      <span className="ag-switch-label">
+        <Icon name="autopilot" /> {on ? 'Autopilot on' : 'Paused'}
+      </span>
       <span className="ag-switch-track" aria-hidden="true">
         <span className="ag-switch-knob" />
       </span>
@@ -311,7 +314,7 @@ function Bay({
             onClick={onStop}
             disabled={runner.state === 'stopping'}
           >
-            {runner.state === 'stopping' ? 'Stopping…' : 'Stop'}
+            <Icon name="stop" /> {runner.state === 'stopping' ? 'Stopping…' : 'Stop'}
           </button>
         ) : (
           <button
@@ -320,7 +323,7 @@ function Bay({
             onClick={onStart}
             disabled={paused || queued === 0}
           >
-            Start
+            <Icon name="play" /> Start
           </button>
         )}
       </div>

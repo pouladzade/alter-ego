@@ -1,0 +1,334 @@
+/* tokens.css — Cortex
+ * Self-host Space Grotesk, Inter and IBM Plex Mono.
+ * Contrast ratios are noted next to each text/background pair.
+ */
+
+:root {
+  color-scheme: light;
+
+  --surface: #f3f4fc;
+  --surface-raised: #fff;
+  --surface-inset: #e7eaf7;
+  --surface-hover: #e9ebf8;
+  --surface-active: #dfe3f2;
+  --border: #767c94;
+  --border-subtle: #dce0ed;
+
+  --text: #171a30; /* 15.61:1 on surface */
+  --text-muted: #4d536f; /* 6.89:1 */
+  --accent: #5536ad; /* 7.61:1 */
+  --accent-hover: #472a98;
+  --accent-active: #39217e;
+  --on-accent: #fff; /* 8.34:1 on accent */
+  --accent-tint: #eae4fc;
+
+  --success: #146445; /* 6.52:1 */
+  --success-tint: #e4f4eb;
+  --warning: #795000; /* 6.47:1 */
+  --warning-tint: #fff2d3;
+  --danger: #ae2345; /* 6.13:1 */
+  --danger-hover: #911b39;
+  --danger-active: #75142e;
+  --danger-tint: #fce6ed;
+  --on-danger: #fff;
+  --info: #155676; /* 7.30:1 */
+  --info-tint: #e2f2fa;
+  --focus-ring: #5536ad;
+
+  --core-field: #e7eaf8;
+  --core-trace: #5536ad;
+  --core-light: #166779;
+  --core-halo: rgb(85 54 173 / 13%);
+
+  --state-queued: #4d536f;
+  --state-queued-bg: #e7eaf7;
+  --state-running: #5536ad;
+  --state-running-bg: #eae4fc;
+  --state-succeeded: #146445;
+  --state-succeeded-bg: #e4f4eb;
+  --state-failed: #ae2345;
+  --state-failed-bg: #fce6ed;
+  --state-cancelled: #4d536f;
+  --state-cancelled-bg: #e7eaf7;
+
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-ui: Inter, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-hero: clamp(2rem, 3vw, 3rem);
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --leading-loose: 1.65;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+  --tracking-display: -0.035em;
+
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+  --border-width: 1px;
+  --focus-width: 2px;
+  --focus-offset: 3px;
+
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+  --icon-stroke: 1.75;
+  --control: 40px;
+  --touch-target: 44px;
+  --switch-w: 56px;
+  --switch-h: 28px;
+  --strip-min: 64px;
+  --row-min: 44px;
+  --meter-h: 8px;
+
+  --header-h: 72px;
+  --gutter: 24px;
+  --gap: 16px;
+  --nav-w: 72px;
+  --live-w: 400px;
+  --drawer-w: 576px;
+  --content-max: 1760px;
+  --reading-width: 760px;
+  --core-min: 440px;
+  --core-diameter: 272px;
+
+  --shadow-panel: none;
+  --shadow-overlay: 0 16px 48px rgb(23 26 48 / 18%);
+  --shadow-core: 0 0 64px var(--core-halo);
+  --scrim: rgb(23 26 48 / 48%);
+
+  --duration-fast: 100ms;
+  --duration-normal: 180ms;
+  --duration-drawer: 220ms;
+  --duration-event: 360ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+
+  --z-header: 40;
+  --z-drawer: 30;
+  --z-toast: 35;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface: #08090d;
+  --surface-raised: #14151e;
+  --surface-inset: #10111a;
+  --surface-hover: #1e2030;
+  --surface-active: #292b3b;
+  --border: #787d98;
+  --border-subtle: #303244;
+
+  --text: #f0f0fa; /* 17.58:1 on surface */
+  --text-muted: #a7aac2; /* 8.69:1 */
+  --accent: #b4a0ff; /* 8.92:1 */
+  --accent-hover: #c9bbff;
+  --accent-active: #a38efa;
+  --on-accent: #08090d; /* 8.92:1 on accent */
+  --accent-tint: #2a2144;
+
+  --success: #71d9aa; /* 11.57:1 */
+  --success-tint: #163127;
+  --warning: #f6c971; /* 12.80:1 */
+  --warning-tint: #372b19;
+  --danger: #ff91a9; /* 9.36:1 */
+  --danger-hover: #ffb0c0;
+  --danger-active: #ef7b97;
+  --danger-tint: #3b1f30;
+  --on-danger: #08090d;
+  --info: #54e8ff; /* 13.61:1 */
+  --info-tint: #16303c;
+  --focus-ring: #b4a0ff;
+
+  --core-field: #111224;
+  --core-trace: #9270ff;
+  --core-light: #54e8ff;
+  --core-halo: rgb(146 112 255 / 20%);
+
+  --state-queued: #a7aac2;
+  --state-queued-bg: #1e2030;
+  --state-running: #b4a0ff;
+  --state-running-bg: #2a2144;
+  --state-succeeded: #71d9aa;
+  --state-succeeded-bg: #163127;
+  --state-failed: #ff91a9;
+  --state-failed-bg: #3b1f30;
+  --state-cancelled: #a7aac2;
+  --state-cancelled-bg: #1e2030;
+
+  --shadow-overlay: 0 16px 48px rgb(0 0 0 / 48%);
+  --scrim: rgb(0 0 0 / 64%);
+}
+
+/* Independent high-contrast preference. Primary text/background: 21:1. */
+[data-contrast='high'] {
+  --surface: #fff;
+  --surface-raised: #fff;
+  --surface-inset: #fff;
+  --surface-hover: #f2f2f2;
+  --surface-active: #e5e5e5;
+  --text: #000;
+  --text-muted: #000;
+  --border: #000;
+  --border-subtle: #000;
+
+  --accent: #000;
+  --accent-hover: #222;
+  --accent-active: #333;
+  --on-accent: #fff;
+  --danger: #000;
+  --danger-hover: #222;
+  --danger-active: #333;
+  --on-danger: #fff;
+  --success: #000;
+  --warning: #000;
+  --info: #000;
+  --focus-ring: var(--text);
+
+  --accent-tint: var(--surface);
+  --success-tint: var(--surface);
+  --warning-tint: var(--surface);
+  --danger-tint: var(--surface);
+  --info-tint: var(--surface);
+
+  --state-queued: var(--text);
+  --state-running: var(--text);
+  --state-succeeded: var(--text);
+  --state-failed: var(--text);
+  --state-cancelled: var(--text);
+
+  --state-queued-bg: var(--surface);
+  --state-running-bg: var(--surface);
+  --state-succeeded-bg: var(--surface);
+  --state-failed-bg: var(--surface);
+  --state-cancelled-bg: var(--surface);
+
+  --core-field: var(--surface);
+  --core-trace: var(--text);
+  --core-light: var(--text);
+  --core-halo: transparent;
+  --border-width: 2px;
+  --focus-width: 3px;
+  --shadow-core: none;
+  --shadow-overlay: none;
+}
+
+[data-theme='dark'][data-contrast='high'] {
+  --surface: #000;
+  --surface-raised: #000;
+  --surface-inset: #000;
+  --surface-hover: #111;
+  --surface-active: #222;
+  --text: #fff;
+  --text-muted: #fff;
+  --border: #fff;
+  --border-subtle: #fff;
+
+  --accent: #fff;
+  --accent-hover: #eee;
+  --accent-active: #ddd;
+  --on-accent: #000;
+  --danger: #fff;
+  --danger-hover: #eee;
+  --danger-active: #ddd;
+  --on-danger: #000;
+  --success: #fff;
+  --warning: #fff;
+  --info: #fff;
+}
+
+@media (max-width: 1199px) {
+  :root {
+    --live-w: 340px;
+    --gutter: 16px;
+    --core-min: 400px;
+    --core-diameter: 224px;
+    --nav-w: 56px;
+  }
+}
+
+@media (max-width: 959px) {
+  :root {
+    --live-w: 100%;
+    --nav-w: 0px;
+    --header-h: 104px;
+    --gutter: 12px;
+    --gap: 12px;
+    --core-min: 280px;
+    --core-diameter: 144px;
+    --drawer-w: 100%;
+    --control: 44px;
+    --text-base: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-drawer: 0ms;
+    --duration-event: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root {
+  font-family: var(--font-ui);
+  color: var(--text);
+  background: var(--surface);
+  line-height: var(--leading-normal);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+::selection {
+  color: var(--on-accent);
+  background: var(--accent);
+}
