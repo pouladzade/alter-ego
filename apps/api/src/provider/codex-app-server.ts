@@ -313,7 +313,7 @@ export class CodexAppServerClient {
     const response = await this.request(
       'initialize',
       {
-        clientInfo: { name: 'alter-ego-provider', version: '0.1.0' },
+        clientInfo: { name: 'alter-ego-provider', version: '0.2.0' },
         capabilities: { experimentalApi: true },
       },
       timeoutMs,
