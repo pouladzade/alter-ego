@@ -55,7 +55,8 @@ assumed.
 **Vector search (proposed).** Embeddings are stored in `passage_embedding` rows
 with `embedder_ref` and `model_version` pinned per row, enabling similarity
 search through an embedded SQLite vector extension (`sqlite-vec` is the
-candidate to validate in a spike). The embedder choice is a **Gate**: prefer a
+candidate to validate in a spike). The plan and recommended model are in
+[24](24-embeddings-plan.md). The embedder choice is a **Gate**: prefer a
 local model to avoid per-query subscription costs, but verify portability,
 runtime cost, and quality before adoption ([12](12-roadmap-validation.md),
 [13](13-decisions.md)).

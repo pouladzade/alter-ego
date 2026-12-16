@@ -1,0 +1,92 @@
+# Embeddings plan
+
+Status: plan, nothing built. This closes the "Embedder choice" gate in
+[12](12-roadmap-validation.md) and replaces the "proposed" vector search in
+[05](05-documents-retrieval.md). Today the health panel reports "Semantic
+embeddings: unavailable" because no embedder is adopted; keyword search (FTS5) is
+the only retrieval and keeps working.
+
+## What exists
+
+- `passage_embedding` table (migration 002) with `embedder_ref` and `model_version`
+  pinned per row, invalidated when a vault file is deleted.
+- `sqlite-vec` loaded in every connection (round-trip verified).
+- `VectorSearchAdapter` interface in `packages/storage/src/vector/` with an
+  `UnavailableVectorSearchAdapter` that reports the gate honestly.
+- `RetrievalService.search` is FTS only; results carry citations and pass the
+  authorization layer.
+
+## Principles
+
+1. **Local only.** Passage text never leaves the laptop to be embedded. No cloud
+   embedding service, no per-query cost.
+2. **Rebuildable.** Embeddings are a derived projection. They can be deleted and
+   rebuilt from passages at any time; rows record embedder and model version, and a
+   model change creates a new generation instead of mixing vectors.
+3. **Honest availability.** Until the model is present and verified, the capability
+   stays "unavailable" with the reason. No fake vectors, no silent fallback that
+   pretends to be semantic.
+4. **Same safety as keyword search.** Hits are filtered by the authorization layer
+   and carry source citations. Models and agents never get an unrestricted search
+   surface.
+
+## Recommended model
+
+Documents and queries are mixed English and German, so the embedder must be
+multilingual. Recommendation: **`multilingual-e5-small`**, quantized ONNX, 384
+dimensions, about 120 MB, run in Node through `@huggingface/transformers` (ONNX
+runtime, no Python, no separate server). Queries are prefixed `query: ` and passages
+`passage: ` as the model requires. Alternatives if the spike disappoints: a larger
+multilingual model (better recall, 3 to 5 times the size and time), or an English-only
+small model (`bge-small-en-v1.5`, about 35 MB) if documents turn out English only.
+
+The runtime dependency and the model file are pinned: exact package version in the
+lockfile, model file downloaded on demand into the data directory, SHA-256 verified
+against a checksum committed in the repository, and loaded only from that path.
+
+## Phases
+
+1. **Spike (gate evidence).** Build a small synthetic bilingual test set (about 40
+   passages, 30 queries with known relevant passages, German, English and mixed).
+   Measure recall at 5 for FTS only, vector only, and hybrid; embedding time per
+   passage and memory use on the laptop. Record the numbers in this document. The
+   gate closes if hybrid beats FTS and the time is acceptable.
+2. **Embedder adapter.** `Embedder` implementation of `VectorSearchAdapter`
+   (batching, normalization, lazy model load, error mapping), model download with
+   checksum and progress, environment variable for the model directory. Capability
+   becomes available only when the model file verifies.
+3. **Indexing.** Ingestion writes `passage_embedding` rows after extraction; a
+   backfill job embeds existing passages in small batches, resumable, cancellable,
+   throttled so it does not starve the agent runner. Deleted files invalidate their
+   rows (already implemented).
+4. **Hybrid search.** `RetrievalService.search` runs FTS and a sqlite-vec nearest
+   neighbour query, merges them with reciprocal rank fusion, and returns the same
+   hit shape with citations. If vectors are unavailable it returns FTS results and
+   says so in the response, not silently.
+5. **Surface.** The health panel and Settings show model state (missing,
+   downloading, ready, indexing n of m) and a "Download model" and "Rebuild
+   embeddings" action. The chat agent's document and memory search tools use the
+   hybrid search with no change to their authorization.
+
+## Safety
+
+- The model file is downloaded only after the owner confirms in Settings and is
+  verified before use; the download URL and checksum are constants, not user input.
+- Embedding runs in the API process with bounded batch size and a per-batch timeout.
+- Embedding text is never logged; failures log the passage id only.
+- Backups include `passage_embedding` or skip it; restore triggers a rebuild if the
+  generation or model version differs.
+
+## Decisions for the owner
+
+1. Approve a one-time model download of about 120 MB into the data directory.
+2. Confirm multilingual (English and German) as the requirement. If documents are
+   English only, the smaller English model is cheaper and faster.
+
+## Task breakdown
+
+1. Spike and measurements (phase 1), results appended here.
+2. Embedder adapter, model fetch and checksum, capability and health reporting (phase 2).
+3. Indexing on ingestion and the backfill job (phase 3).
+4. Hybrid search in `RetrievalService` and the assistant tools (phase 4).
+5. Settings and health surface (phase 5).
