@@ -152,6 +152,11 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
             Read replies aloud
           </label>
         )}
+        {spoken.supported && (
+          <button type="button" className="btn" onClick={() => void spoken.test()}>
+            Test voice
+          </button>
+        )}
       </div>
 
       {recording && (
@@ -185,6 +190,12 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
         <p className="notice" role="status">
           {note}
         </p>
+      )}
+      {spoken.error && (
+        <div className="error-block" role="alert">
+          <h3>Replies cannot be read aloud.</h3>
+          <p>{spoken.error}</p>
+        </div>
       )}
       {voice.error && (
         <div className="error-block" role="alert">
