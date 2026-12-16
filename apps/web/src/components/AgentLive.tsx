@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentEvent } from '@alter-ego/shared';
 import { sendAgentChat } from '../api/agent';
+import { VoiceDock } from '../voice/VoiceDock';
 import { EventRow } from './EventRow';
 import { errorCount, isNearBottom } from './useAgentEvents';
 
@@ -54,6 +55,9 @@ export function AgentLive({ events, streaming, feedError }: AgentLiveProps) {
     }
   };
 
+  const eventsRef = useRef(events);
+  eventsRef.current = events;
+
   const send = async () => {
     const text = message.trim();
     if (!text || sending) {
@@ -69,6 +73,28 @@ export function AgentLive({ events, streaming, feedError }: AgentLiveProps) {
     } finally {
       setSending(false);
     }
+  };
+
+  /**
+   * Sends a spoken message. The agent answers later through the event feed, so
+   * this waits (up to 90 seconds) for the next assistant event and returns its text.
+   */
+  const sendSpoken = async (text: string): Promise<string> => {
+    setChatError(null);
+    let sent;
+    try {
+      sent = await sendAgentChat(text, 'voice');
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : String(err));
+      throw err;
+    }
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
+      const reply = eventsRef.current.find((e) => e.id > sent.id && e.type === 'assistant');
+      if (reply) return reply.text;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    return '';
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -168,6 +194,13 @@ export function AgentLive({ events, streaming, feedError }: AgentLiveProps) {
             {sending ? 'Sending…' : 'Send'}
           </button>
         </div>
+        <VoiceDock
+          disabled={sending}
+          onSend={sendSpoken}
+          onEdit={(text) =>
+            setMessage((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text))
+          }
+        />
         {chatError && (
           <p className="ag-live-chat-error" role="alert">
             {chatError}

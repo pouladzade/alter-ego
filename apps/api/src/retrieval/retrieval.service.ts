@@ -6,6 +6,7 @@ import type { AuthorizationContext } from '../authorization/authorization-contex
 import { requireOwner } from '../authorization/authorization-context';
 import { notFound } from '../errors';
 import { EmbeddingService } from '../embeddings/embedding.service';
+import { MIN_SIMILARITY } from '../embeddings/model-files';
 
 /** Meaning-based matches taken ahead of keyword matches. */
 const VECTOR_HITS = 10;
@@ -41,7 +42,10 @@ export class RetrievalService {
     if (!queryVector) {
       return keyword;
     }
-    const semanticIds = this.embeddings.nearest(queryVector, VECTOR_HITS).map((n) => n.passageId);
+    const semanticIds = this.embeddings
+      .nearest(queryVector, VECTOR_HITS)
+      .filter((n) => n.score >= MIN_SIMILARITY)
+      .map((n) => n.passageId);
     const semantic = this.searchRepo.hitsForPassages(semanticIds);
     const seen = new Set(semantic.map((hit) => hit.passageId));
     return [...semantic, ...keyword.filter((hit) => !seen.has(hit.passageId))].slice(

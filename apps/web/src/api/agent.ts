@@ -39,8 +39,8 @@ export function fetchAgentEvents(
   return getJson<AgentEvent[]>(query === '' ? '/api/agent/events' : `/api/agent/events?${query}`);
 }
 
-export function sendAgentChat(message: string): Promise<AgentEvent> {
-  return postJson<AgentEvent>('/api/agent/chat', { message });
+export function sendAgentChat(message: string, via?: 'typed' | 'voice'): Promise<AgentEvent> {
+  return postJson<AgentEvent>('/api/agent/chat', via ? { message, via } : { message });
 }
 
 export interface RunnerStatus {

@@ -139,6 +139,25 @@ describe('EmbeddingService', () => {
     expect(retrieval.vectorCapability().available).toBe(true);
   });
 
+  it('offers no meaning matches below the similarity cut-off', async () => {
+    ingest('tax.txt', 'Die Steuererklärung ist fällig');
+    const repo = new EmbeddingRepository(db);
+    const service = new EmbeddingService(repo, fakeStore(true), () =>
+      Promise.resolve(fakeEmbedder),
+    );
+    await service.refreshState();
+    service.kick();
+    await until(() => service.status(OWNER).embedded === 1);
+    const retrieval = new RetrievalService(
+      new SearchRepository(db),
+      undefined as never,
+      undefined as never,
+      service,
+    );
+    // "feline" points at cats, orthogonal to the only (tax) passage: score 0.
+    expect(await retrieval.search(OWNER, 'feline')).toEqual([]);
+  });
+
   it('indexes passages added later and rebuilds on request', async () => {
     const repo = new EmbeddingRepository(db);
     const service = new EmbeddingService(repo, fakeStore(true), () =>

@@ -11,8 +11,10 @@ All notable changes are recorded here. The format follows
 - Search by meaning: a local multilingual embedding model (English and German),
   downloaded on request with checksum verification, indexes documents in the
   background; search returns meaning-based matches first. Settings show the state.
-- Push-to-talk voice input in Chat: local transcription with whisper.cpp, review
-  before sending, audio never stored.
+- Voice for the agent and Chat: push-to-talk with automatic stop, English and German,
+  local transcription with whisper.cpp, an "I heard" check before sending, spoken
+  commands (stop, pause autopilot, mute), optional spoken replies, hands-free mode,
+  audio never stored.
 - Browser-first agent for LinkedIn and Gmail: task queue, submission limits (daily
   cap, pacing, breaks), autopilot switch, automatic pause on a site warning.
 - Agent board as the landing view, with Start and Stop, a live timeline of every

@@ -93,8 +93,11 @@ not a working feature.
   automatically. Local whisper.cpp and the Whisper small model are installed
   outside the repo (`~/.alter-ego/voice/`); a real WebM clip transcribed correctly
   through the API. Not yet tried with a real microphone in the browser.
-- **Voice, remaining** — Settings voice section, "stop" shortcut, "I heard…"
-  confirmation card, spoken replies, hands-free mode, German dictation.
+- **Voice, rest (done 2026-12-16, verified in a browser with a fake microphone)** —
+  shared `VoiceDock` on the board and Chat, "I heard" card, stop/pause
+  autopilot/mute commands, read-aloud, hands-free, German via automatic language
+  detection, `via: voice` logging. Still open: Settings model download and
+  microphone test; a real-microphone test.
 
 ## Embeddings (2026-12-16)
 

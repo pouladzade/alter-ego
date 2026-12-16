@@ -33,6 +33,8 @@ export interface WhisperCppOptions {
   model: string | null;
   ffmpegPath: string;
   timeoutMs: number;
+  /** Spoken language: `auto` (default, detects English or German) or a code such as `en`. */
+  language?: string;
 }
 
 const DEFAULT_FFMPEG = 'ffmpeg';
@@ -47,8 +49,8 @@ function convertPathFor(audioPath: string): string {
   return join(dirname(audioPath), `${basename(audioPath)}.wav`);
 }
 
-function whisperArgs(model: string, wavPath: string): string[] {
-  return ['--model', model, '--language', 'en', '--no-timestamps', '--file', wavPath];
+function whisperArgs(model: string, wavPath: string, language: string): string[] {
+  return ['--model', model, '--language', language, '--no-timestamps', '--file', wavPath];
 }
 
 /**
@@ -98,11 +100,14 @@ export function resolveWhisperOptions(env: NodeJS.ProcessEnv = process.env): Whi
   const executable = env['ALTER_EGO_WHISPER_PATH'];
   const model = env['ALTER_EGO_WHISPER_MODEL'];
   const ffmpeg = env['ALTER_EGO_FFMPEG_PATH'];
+  const language = env['ALTER_EGO_WHISPER_LANGUAGE'];
   return {
     executable: typeof executable === 'string' && executable.length > 0 ? executable : null,
     model: typeof model === 'string' && model.length > 0 ? model : null,
     ffmpegPath: typeof ffmpeg === 'string' && ffmpeg.length > 0 ? ffmpeg : DEFAULT_FFMPEG,
     timeoutMs: DEFAULT_TIMEOUT_MS,
+    language:
+      typeof language === 'string' && /^(auto|[a-z]{2,3})$/.test(language) ? language : 'auto',
   };
 }
 
@@ -158,7 +163,7 @@ export class WhisperCppTranscriber implements Transcriber {
       try {
         stdout = await this.runner.run(
           executable,
-          whisperArgs(model, wavPath),
+          whisperArgs(model, wavPath, this.options.language ?? 'auto'),
           this.options.timeoutMs,
         );
       } catch (err) {

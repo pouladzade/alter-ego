@@ -165,6 +165,21 @@ describe('agent events API', () => {
     expect(created.body).toMatchObject({ type: 'owner', text: 'hello board', taskId: null });
   });
 
+  it('marks a spoken chat message as coming from voice', async () => {
+    const { agent, csrfToken } = owner;
+    const created = await agent
+      .post('/api/agent/chat')
+      .set('X-CSRF-Token', csrfToken)
+      .set('Origin', origin)
+      .send({ message: 'spoken hello', via: 'voice' });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({
+      type: 'owner',
+      text: 'spoken hello',
+      data: { via: 'voice' },
+    });
+  });
+
   it('lists events and honours afterId and taskId', async () => {
     const { agent } = owner;
 

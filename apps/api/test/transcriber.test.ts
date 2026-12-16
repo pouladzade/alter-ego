@@ -59,6 +59,12 @@ describe('resolveWhisperOptions', () => {
     });
   });
 
+  it('reads the language and falls back to auto for anything unexpected', () => {
+    expect(resolveWhisperOptions({ ALTER_EGO_WHISPER_LANGUAGE: 'de' }).language).toBe('de');
+    expect(resolveWhisperOptions({ ALTER_EGO_WHISPER_LANGUAGE: '--bad' }).language).toBe('auto');
+    expect(resolveWhisperOptions({}).language).toBe('auto');
+  });
+
   it('treats empty or missing engine variables as unset', () => {
     expect(resolveWhisperOptions({})).toMatchObject({ executable: null, model: null });
     expect(
@@ -141,11 +147,23 @@ describe('WhisperCppTranscriber.transcribe', () => {
       '--model',
       model,
       '--language',
-      'en',
+      'auto',
       '--no-timestamps',
       '--file',
       wav,
     ]);
+  });
+
+  it('passes a configured language to the engine', async () => {
+    const executable = makeFile('whisper');
+    const model = makeFile('model.bin');
+    const runner = fakeRunner('hallo');
+    const transcriber = new WhisperCppTranscriber(
+      { executable, model, ffmpegPath: 'ffmpeg', timeoutMs: 1_000, language: 'de' },
+      runner,
+    );
+    await transcriber.transcribe(makeFile('clip.wav'));
+    expect(runner.calls[0]?.args.slice(2, 4)).toEqual(['--language', 'de']);
   });
 
   it('converts a non-WAV upload with ffmpeg before transcribing, then deletes the converted file', async () => {

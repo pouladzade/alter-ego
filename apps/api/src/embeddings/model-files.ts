@@ -8,6 +8,13 @@
 export const EMBEDDER_REF = 'multilingual-e5-small';
 export const MODEL_VERSION = 'q8-761b726';
 export const EMBEDDING_DIMENSIONS = 384;
+/**
+ * Cosine similarity below which a passage is not offered as a meaning match.
+ * Measured on the synthetic bilingual set: queries with no relevant passage
+ * reach at most 0.80, queries with one reach at least 0.81 at the top. This is
+ * specific to this model; re-measure when the model changes.
+ */
+export const MIN_SIMILARITY = 0.8;
 
 const REVISION = '761b726dd34fb83930e26aab4e9ac3899aa1fa78';
 const BASE_URL = `https://huggingface.co/Xenova/multilingual-e5-small/resolve/${REVISION}`;

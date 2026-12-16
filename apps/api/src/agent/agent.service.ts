@@ -180,16 +180,16 @@ export class AgentService {
     return this.events.list(options);
   }
 
-  chat(ctx: AuthorizationContext, message: string): AgentEvent {
+  chat(ctx: AuthorizationContext, message: string, via: 'typed' | 'voice' = 'typed'): AgentEvent {
     requireOwner(ctx);
-    const event = this.recordEvent('owner', message);
+    const event = this.recordEvent('owner', message, via === 'voice' ? { data: { via } } : {});
     this.audit.record({
       actor: 'owner',
       action: 'agent.chat',
       decision: 'allow',
       targetType: 'agent_event',
       targetId: String(event.id),
-      reason: message,
+      reason: via === 'voice' ? `[voice] ${message}` : message,
     });
     return event;
   }

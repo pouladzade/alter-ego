@@ -132,9 +132,12 @@ Gate decision: the embedder gate closes in favour of `multilingual-e5-small`.
   36 uploaded passages, searched over HTTP): recall at 5 of 0.93 on paraphrase
   queries and 0.94 on exact-term queries, the same as the spike. Indexing 36
   passages took a few seconds.
-- Not done: tuning the keyword and vector mix on a larger corpus, and a minimum
-  similarity cut-off (the vector list always returns its ten nearest passages,
-  relevant or not; the citations let the owner judge).
+- Cut-off: meaning matches below cosine similarity 0.80 are dropped. Measured on
+  the synthetic set, queries with no relevant passage (seven off-topic ones) top
+  out at 0.799 and queries with one score at least 0.808 at the top. Such queries
+  now return keyword hits only. The limit is specific to this model.
+- Not done: tuning the keyword and vector mix on a larger real corpus; the
+  synthetic set cannot show how the mix behaves on the owner's documents.
 
 ## Decisions for the owner
 

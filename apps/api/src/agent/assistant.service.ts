@@ -33,10 +33,10 @@ export class AssistantService {
   ) {}
 
   /** Records the owner's message and answers it in the background. */
-  send(ctx: AuthorizationContext, message: string): AgentEvent {
+  send(ctx: AuthorizationContext, message: string, via: 'typed' | 'voice' = 'typed'): AgentEvent {
     requireOwner(ctx);
-    const event = this.agent.chat(ctx, message);
-    this.queue = this.queue.then(() => this.answer(ctx, message));
+    const event = this.agent.chat(ctx, message, via);
+    this.queue = this.queue.then(() => this.answer(ctx, message, via));
     return event;
   }
 
@@ -45,8 +45,12 @@ export class AssistantService {
     return this.queue;
   }
 
-  private async answer(ctx: AuthorizationContext, message: string): Promise<void> {
-    const source = { source: 'assistant' };
+  private async answer(
+    ctx: AuthorizationContext,
+    message: string,
+    via: 'typed' | 'voice',
+  ): Promise<void> {
+    const source = via === 'voice' ? { source: 'assistant', via } : { source: 'assistant' };
     try {
       const tools = buildAssistantTools(ctx, {
         agent: this.agent,

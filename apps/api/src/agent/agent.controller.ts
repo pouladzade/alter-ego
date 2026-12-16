@@ -174,7 +174,7 @@ export class AgentController {
   @Post('chat')
   chat(@Req() req: AuthenticatedRequest, @Body() body: unknown): AgentEvent {
     const input = parse(agentChatInputSchema, body);
-    return this.assistant.send(ownerContextFor(req, 'agent.chat'), input.message);
+    return this.assistant.send(ownerContextFor(req, 'agent.chat'), input.message, input.via);
   }
 
   @Get('runner')

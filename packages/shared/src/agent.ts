@@ -169,6 +169,8 @@ export type AgentEvent = z.infer<typeof agentEventSchema>;
 
 export const agentChatInputSchema = z.object({
   message: z.string().trim().min(1).max(4000),
+  /** How the message was given; spoken messages are marked so the log shows it. */
+  via: z.enum(['typed', 'voice']).optional(),
 });
 
 /** Text the owner pastes (resume, notes, an email) to fill the profile. */

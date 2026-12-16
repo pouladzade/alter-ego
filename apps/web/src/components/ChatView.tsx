@@ -7,8 +7,7 @@ import {
   sendMessage,
 } from '../api/conversations';
 import { fetchProviderStatus } from '../api/provider';
-import { useVoiceInput } from '../hooks/useVoiceInput';
-import { Icon } from './Icon';
+import { VoiceDock } from '../voice/VoiceDock';
 
 function providerChip(availability: string): string {
   if (availability === 'available') return 'success';
@@ -31,10 +30,6 @@ export function ChatView() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [sending, setSending] = useState(false);
-  const voice = useVoiceInput((text) =>
-    setDraft((prev) => (prev.trim().length > 0 ? `${prev.trimEnd()} ${text}` : text)),
-  );
-
   const refreshProvider = useCallback(async () => {
     try {
       setProviderStatus(await fetchProviderStatus());
@@ -89,20 +84,30 @@ export function ChatView() {
     }
   }
 
-  async function onSend(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeId || draft.trim().length === 0 || sending) return;
+  /** Sends a message and returns the replies, joined, so voice can read them aloud. */
+  async function submit(body: string, clearDraft: boolean): Promise<string> {
+    if (!activeId || body.trim().length === 0 || sending) return '';
     setSending(true);
     setSendError(null);
     try {
-      const sent = await sendMessage(activeId, draft.trim());
-      setDraft('');
+      const sent = await sendMessage(activeId, body.trim());
+      if (clearDraft) setDraft('');
       setMessages((prev) => [...prev, ...sent]);
+      return sent
+        .filter((m) => m.author !== 'owner')
+        .map((m) => m.body)
+        .join(' ');
     } catch (err) {
       setSendError(err instanceof Error ? err.message : String(err));
+      throw err;
     } finally {
       setSending(false);
     }
+  }
+
+  function onSend(e: React.FormEvent) {
+    e.preventDefault();
+    void submit(draft, true).catch(() => undefined);
   }
 
   return (
@@ -169,17 +174,6 @@ export function ChatView() {
               aria-label="Message"
             />
             <button
-              type="button"
-              className={`btn icon-btn${voice.phase === 'recording' ? ' danger' : ''}`}
-              disabled={!voice.available || voice.phase === 'transcribing' || sending}
-              aria-pressed={voice.phase === 'recording'}
-              aria-label={voice.phase === 'recording' ? 'Stop recording' : 'Speak a message'}
-              title={voice.available ? 'Speak a message' : (voice.reason ?? 'Voice input is off')}
-              onClick={() => (voice.phase === 'recording' ? voice.stop() : void voice.start())}
-            >
-              <Icon name={voice.phase === 'recording' ? 'stop' : 'mic'} size="sm" />
-            </button>
-            <button
               type="submit"
               className="btn primary"
               disabled={!activeId || sending || draft.trim().length === 0}
@@ -188,25 +182,13 @@ export function ChatView() {
             </button>
           </form>
 
-          {voice.phase === 'recording' && (
-            <p className="notice" role="status">
-              Listening. Press the button again to stop. Audio stays on this computer.
-            </p>
-          )}
-          {voice.phase === 'transcribing' && (
-            <p className="notice" role="status">
-              Turning your speech into text. Check it before sending.
-            </p>
-          )}
-          {voice.error && (
-            <div className="error-block" role="alert">
-              <h3>Voice input did not work.</h3>
-              <p>{voice.error}</p>
-            </div>
-          )}
-          {!voice.available && voice.reason && (
-            <p className="muted-note">Voice input is off: {voice.reason}</p>
-          )}
+          <VoiceDock
+            disabled={!activeId || sending}
+            onSend={(text) => submit(text, false)}
+            onEdit={(text) =>
+              setDraft((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text))
+            }
+          />
 
           {sendError && (
             <div className="error-block" role="alert">

@@ -272,24 +272,27 @@ See "Backup and restore" above. The Chrome profile under
 
 ## Voice
 
-Local push-to-talk speech to text ([22](22-voice-plan.md)) is implemented: the Chat
-screen has a mic button (press to record, press to stop; the transcript is put in
-the message box for review and never sent automatically) on top of `GET /api/voice/status` (a capability check) and
+Local push-to-talk speech to text ([22](22-voice-plan.md)) is implemented: the board's
+message box and the Chat screen have a mic button (press to record; it stops when
+you stop talking; an "I heard" card shows the text and nothing is sent unseen),
+spoken commands (stop, pause autopilot, mute), optional spoken replies and a
+hands-free mode ([22](22-voice-plan.md)), on top of `GET /api/voice/status` (a capability check) and
 `POST /api/voice/transcribe`, which accepts up to 5 MB of raw `audio/webm`,
 `audio/wav` or `audio/ogg` (owner session and CSRF protected) and returns only
 the transcribed text. The audio is written to a private temp directory,
-transcribed by a local `whisper.cpp` process (English), and deleted immediately
+transcribed by a local `whisper.cpp` process (language detected automatically, English or German), and deleted immediately
 (also on failure); nothing is stored or logged beyond the returned text. WebM
 and Ogg uploads are converted to 16 kHz mono WAV with ffmpeg before
 transcription.
 
 ### Configuration (environment variables)
 
-| Variable                  | Default  | Purpose                                            |
-| ------------------------- | -------- | -------------------------------------------------- |
-| `ALTER_EGO_WHISPER_PATH`  | _unset_  | `whisper.cpp` executable                           |
-| `ALTER_EGO_WHISPER_MODEL` | _unset_  | Whisper model file path                            |
-| `ALTER_EGO_FFMPEG_PATH`   | `ffmpeg` | Converts WebM/Ogg audio to WAV before transcribing |
+| Variable                     | Default  | Purpose                                                                    |
+| ---------------------------- | -------- | -------------------------------------------------------------------------- |
+| `ALTER_EGO_WHISPER_PATH`     | _unset_  | `whisper.cpp` executable                                                   |
+| `ALTER_EGO_WHISPER_MODEL`    | _unset_  | Whisper model file path                                                    |
+| `ALTER_EGO_FFMPEG_PATH`      | `ffmpeg` | Converts WebM/Ogg audio to WAV before transcribing                         |
+| `ALTER_EGO_WHISPER_LANGUAGE` | `auto`   | Spoken language: `auto` detects English and German, or a code such as `en` |
 
 ### Installing the engine
 

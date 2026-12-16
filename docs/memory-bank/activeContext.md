@@ -12,16 +12,17 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   no AI text in commits; live actions only through the app's Agent board.
 - **Design:** Cortex applied to every screen (themes, high contrast, icon sprite,
   board prototype parity). The legacy CSS alias blocks are gone; code uses tokens.
-- **Voice, done and verified:** backend (`/api/voice/*`) plus the chat mic button
-  (`useVoiceInput`, `api/voice.ts`): press to record, press to stop, transcript
-  goes into the message box for review, nothing is sent automatically, audio is
-  never stored. Local engine installed under `~/.alter-ego/voice/` (whisper.cpp
-  built there, Whisper small model, checksum matched the published value);
-  `~/.alter-ego/voice/env.sh` exports the two environment variables. Verified
-  end to end on a throwaway instance with a real WebM clip (correct text). Not yet
-  verified: real microphone in the browser. Still to build: Settings voice section,
-  "stop" shortcut that bypasses the model, "I heard…" card, spoken replies,
-  hands-free mode, German dictation (the engine is fixed to English today).
+- **Voice, built and verified** ([22](../22-voice-plan.md) "As built"): shared
+  `VoiceDock` (`apps/web/src/voice/`) on the board's message box and on Chat:
+  microphone with silence auto-stop, "I heard" card, spoken commands (stop, pause
+  autopilot, mute), optional read-aloud, hands-free (3 s review, refused while the
+  agent works), English and German (`ALTER_EGO_WHISPER_LANGUAGE`, default auto).
+  Spoken board messages are logged with `data.via = "voice"`. Local engine under
+  `~/.alter-ego/voice/` (`env.sh` exports the variables). Verified in a browser on a
+  throwaway instance: fake microphone playing a speech clip transcribed correctly,
+  hands-free loop, stop command, card then send, the central agent answered.
+  Not verified: a real microphone, real speech output (browser voices), long
+  hands-free sessions. Not built: Settings model download and microphone test.
 - **Embeddings, built and verified:** `multilingual-e5-small` (English and German)
   runs locally. Migration 13 adds the vector blob; `EmbeddingRepository` does an
   exact cosine scan; `apps/api/src/embeddings/` has the checksum-verified model
@@ -31,8 +32,8 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   `memory_search` uses it. Settings has "Search by meaning" and "Voice input"
   panels. Verified on a throwaway instance with the real model: recall at 5 of
   0.93 (paraphrase) and 0.94 (exact terms) on a synthetic bilingual set, same as
-  the spike. Not done: tuning the keyword/vector mix on a larger corpus, a minimum
-  similarity cut-off, and a visual check of the new Settings panels in a browser.
+  the spike. A 0.80 minimum similarity (measured) drops off-topic matches. Not done: tuning
+  the keyword/vector mix on a real corpus. Settings panels checked in a browser.
   The owner still has to press "Download model" in Settings on their own data.
 
 ## Cortex design foundation (task 06, branch feat/cortex-foundation) — Done (verified)
