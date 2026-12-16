@@ -389,3 +389,21 @@ Applied to `feat/v1-gmail-linkedin-ready` after the review findings:
 
 Owner activation gates remain: provider dedicated-home login/live smoke, Gmail
 OAuth activation, and any live account use are unperformed.
+
+## Voice transcription API (backend, 2026-12-16)
+
+On this branch the backend half of the voice plan ([22](../22-voice-plan.md),
+phase 1) is implemented in `apps/api/src/voice/`: a `Transcriber` interface and
+a `WhisperCppTranscriber` adapter (runs a local `whisper.cpp` command with
+`execFile`, English, 60 s timeout, trimmed text; WebM/Ogg are converted to
+16 kHz WAV with ffmpeg first), a `VoiceService` that writes the upload to a
+private temp dir, transcribes it and always deletes the file, and two owner
+routes — `GET /api/voice/status` (`{ available, reason? }`) and
+`POST /api/voice/transcribe` (session + CSRF, 5 MB raw `audio/webm` /
+`audio/wav` / `audio/ogg`, 413/415 app errors, returns only `{ text }`).
+Engine paths come from `ALTER_EGO_WHISPER_PATH`, `ALTER_EGO_WHISPER_MODEL` and
+`ALTER_EGO_FFMPEG_PATH`; shared zod schemas are in `packages/shared/src/voice.ts`.
+Tests use a fake transcriber (no model download, no real recognition).
+Evidence: `pnpm check` green — api 195 passed, storage 71, web 55, shared 2,
+1 skipped — and `pnpm smoke` passed. The mic control, Settings voice section and
+spoken replies remain the later web/phase work; audio is never kept or logged.

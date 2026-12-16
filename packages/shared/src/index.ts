@@ -6,3 +6,4 @@ export * from './conversations';
 export * from './mail';
 export * from './provider';
 export * from './agent';
+export * from './voice';

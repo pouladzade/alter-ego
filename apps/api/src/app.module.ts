@@ -11,6 +11,7 @@ import { DomainsModule } from './domains/domains.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { AgentModule } from './agent/agent.module';
 import { ProviderModule } from './provider/provider.module';
+import { VoiceModule } from './voice/voice.module';
 import { OwnerSessionGuard } from './auth/owner-session.guard';
 import { CsrfGuard } from './auth/csrf.guard';
 import { BootstrapGuard } from './auth/bootstrap.guard';
@@ -26,6 +27,7 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     ConversationsModule,
     AgentModule,
     ProviderModule,
+    VoiceModule,
     KnowledgeModule,
     DocumentsModule,
     RetrievalModule,

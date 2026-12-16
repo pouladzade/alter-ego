@@ -78,6 +78,19 @@ not a working feature.
 | ----------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public GitHub repo `pouladzade/alter-ego` | Done   | PRs #1–#8 merged to `main`; the repository was made public on 2026-12-16. Hosted CI (GitHub runners, pinned actions, read-only token permissions, required `checks` job), the scheduled security workflow (dependency audit, secret scan), Dependabot, and the smoke/version checks are committed on `feat/browser-agent-board` and apply when it merges. |
 
+## Voice transcription (backend, 2026-12-16)
+
+- **Backend done (verified)** — `apps/api/src/voice/` implements the local
+  speech-to-text half of the voice plan ([22](../22-voice-plan.md)): `Transcriber`
+  interface + `WhisperCppTranscriber` (`execFile`, English, WAV/ffmpeg
+  conversion), `VoiceService` (private temp file, always deleted), and the
+  owner `GET /api/voice/status` / `POST /api/voice/transcribe` routes (session +
+  CSRF, 5 MB, 413/415). Tests use a fake transcriber. Evidence: `pnpm check`
+  green (api 195, storage 71, web 55, shared 2, 1 skipped) and `pnpm smoke`
+  passed.
+- **Web voice (phase 1 UI + phases 2-3)** — not started; mic control, the
+  Settings voice section, confirmation, and spoken replies are later work.
+
 ## Confirmed non-goals during development
 
 - Real-account submissions are not authorized; synthetic tests only.

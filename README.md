@@ -45,6 +45,18 @@ variables:
 Sign in to LinkedIn and Gmail once in that Chrome profile (a normal window); the
 agent reuses the saved session and never asks for passwords.
 
+## Voice transcription
+
+Speech to text runs locally with `whisper.cpp` (English). Configure it with the
+optional environment variables below and check `GET /api/voice/status` to see
+whether the executable and model are present.
+
+| Variable                  | Default  | Purpose                                            |
+| ------------------------- | -------- | -------------------------------------------------- |
+| `ALTER_EGO_WHISPER_PATH`  | _unset_  | `whisper.cpp` executable                           |
+| `ALTER_EGO_WHISPER_MODEL` | _unset_  | Whisper model file path                            |
+| `ALTER_EGO_FFMPEG_PATH`   | `ffmpeg` | Converts WebM/Ogg audio to WAV before transcribing |
+
 ## Install and run (Linux-first, no developer Node setup)
 
 - `./tools/install.sh` — bundle a pinned Node.js LTS runtime locally and build

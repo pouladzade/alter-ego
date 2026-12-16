@@ -25,6 +25,10 @@ All notable changes are recorded here. The format follows
 - Smoke test (`pnpm smoke`), workspace version tooling (`pnpm versions:check`),
   security workflow (dependency audit, secret scan), Dependabot configuration.
 - MIT license; design brief for the interface and theme work.
+- Local voice transcription: `GET /api/voice/status` and
+  `POST /api/voice/transcribe` (owner session + CSRF, 5 MB raw audio) using a
+  local `whisper.cpp` process (English) with configurable executable, model,
+  and ffmpeg paths ([docs/22-voice-plan.md](docs/22-voice-plan.md)).
 
 ### Changed
 

@@ -270,6 +270,26 @@ after stopping the application (the lifecycle lock refuses an online restore).
 See "Backup and restore" above. The Chrome profile under
 `~/.alter-ego/browser-profile` is not part of these backups.
 
+## Voice
+
+Local push-to-talk speech to text ([22](22-voice-plan.md)) is implemented on the
+backend only: `GET /api/voice/status` (a capability check) and
+`POST /api/voice/transcribe`, which accepts up to 5 MB of raw `audio/webm`,
+`audio/wav` or `audio/ogg` (owner session and CSRF protected) and returns only
+the transcribed text. The audio is written to a private temp directory,
+transcribed by a local `whisper.cpp` process (English), and deleted immediately
+(also on failure); nothing is stored or logged beyond the returned text. WebM
+and Ogg uploads are converted to 16 kHz mono WAV with ffmpeg before
+transcription.
+
+### Configuration (environment variables)
+
+| Variable                  | Default  | Purpose                                            |
+| ------------------------- | -------- | -------------------------------------------------- |
+| `ALTER_EGO_WHISPER_PATH`  | _unset_  | `whisper.cpp` executable                           |
+| `ALTER_EGO_WHISPER_MODEL` | _unset_  | Whisper model file path                            |
+| `ALTER_EGO_FFMPEG_PATH`   | `ffmpeg` | Converts WebM/Ogg audio to WAV before transcribing |
+
 ## Diagnostics and honest capability status
 
 `GET /api/health` reports real status: database, full-text search, vector
