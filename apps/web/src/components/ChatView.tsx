@@ -7,6 +7,7 @@ import {
   sendMessage,
 } from '../api/conversations';
 import { fetchProviderStatus } from '../api/provider';
+import { useSpokenReplies } from '../voice/useSpokenReplies';
 import { VoiceDock } from '../voice/VoiceDock';
 
 function providerChip(availability: string): string {
@@ -30,6 +31,7 @@ export function ChatView() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [providerStatus, setProviderStatus] = useState<ProviderStatus | null>(null);
   const [sending, setSending] = useState(false);
+  const spoken = useSpokenReplies();
   const refreshProvider = useCallback(async () => {
     try {
       setProviderStatus(await fetchProviderStatus());
@@ -107,7 +109,10 @@ export function ChatView() {
 
   function onSend(e: React.FormEvent) {
     e.preventDefault();
-    void submit(draft, true).catch(() => undefined);
+    // Typed messages are read aloud too when "Read replies aloud" is on.
+    void submit(draft, true)
+      .then((reply) => spoken.speak(reply))
+      .catch(() => undefined);
   }
 
   return (
@@ -184,6 +189,7 @@ export function ChatView() {
 
           <VoiceDock
             disabled={!activeId || sending}
+            spoken={spoken}
             onSend={(text) => submit(text, false)}
             onEdit={(text) =>
               setDraft((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text))
