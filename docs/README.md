@@ -35,6 +35,7 @@ built it says so; the implemented state is in
 | [19 — Google Cloud setup guide](19-google-cloud-setup.md)         | Superseded OAuth setup; provider login steps remain        |
 | [20 — Browser-first agent](20-browser-agent.md)                   | Agent board, task queue, limits; Gmail/LinkedIn by browser |
 | [21 — Design brief](21-design-brief.md)                           | Brief for the UI, theme, color and icon design work        |
+| [22 — Voice plan](22-voice-plan.md)                               | Plan for speaking to the agent and hearing replies         |
 
 ## Settled direction
 
