@@ -87,16 +87,18 @@ describe('assistant tools', () => {
   it('reads and updates the profile through the same service as the screen', async () => {
     const { agent, tool } = setup();
     expect(await tool('get_profile').run({})).toEqual({ profile: '' });
-    await tool('update_profile').run({ profile: 'work permit = EU Blue Card' });
-    expect(agent.getSettings(OWNER).profile).toBe('work permit = EU Blue Card');
-    expect(await tool('get_profile').run({})).toEqual({ profile: 'work permit = EU Blue Card' });
+    await tool('update_profile').run({ profile: 'work permit = Example Work Permit' });
+    expect(agent.getSettings(OWNER).profile).toBe('work permit = Example Work Permit');
+    expect(await tool('get_profile').run({})).toEqual({
+      profile: 'work permit = Example Work Permit',
+    });
   });
 
   it('queues, lists and cancels tasks and rejects invalid ones', async () => {
     const { agent, tool } = setup();
     const added = (await tool('add_task').run({
       kind: 'gmail_read',
-      payload: { query: 'from:ionos', maxResults: 3 },
+      payload: { query: 'from:hosting-support', maxResults: 3 },
     })) as { id: string; status: string };
     expect(added.status).toBe('queued');
     expect(agent.list(OWNER)).toHaveLength(1);
@@ -162,25 +164,25 @@ describe('assistant memory tools', () => {
     const { knowledge, tool } = setup();
     const added = (await tool('memory_add_fact').run({
       field: 'work_permit',
-      value: 'EU Blue Card',
+      value: 'Example Work Permit',
       valueType: 'text',
       source: 'owner_stated',
     })) as { id: string; reviewState: string };
     expect(added.reviewState).toBe('accepted');
     const facts = (await tool('memory_facts').run({})) as { id: string; value: string }[];
-    expect(facts.map((f) => f.value)).toEqual(['EU Blue Card']);
+    expect(facts.map((f) => f.value)).toEqual(['Example Work Permit']);
     expect(knowledge.listCurrent(OWNER)).toHaveLength(1);
 
     const corrected = (await tool('memory_correct_fact').run({
       id: added.id,
-      value: 'EU Blue Card (Germany)',
+      value: 'Example Work Permit (Germany)',
     })) as { id: string };
     const after = (await tool('memory_facts').run({ field: 'work_permit' })) as {
       id: string;
       value: string;
     }[];
     expect(after.map((f) => f.id)).toEqual([corrected.id]);
-    expect(after[0]?.value).toBe('EU Blue Card (Germany)');
+    expect(after[0]?.value).toBe('Example Work Permit (Germany)');
 
     await tool('memory_withdraw_fact').run({ id: corrected.id });
     expect(await tool('memory_facts').run({})).toEqual([]);

@@ -25,7 +25,7 @@ const APPLY: CreateAgentTaskInput = {
 };
 const READ: CreateAgentTaskInput = {
   kind: 'gmail_read',
-  payload: { query: 'from:ionos', maxResults: 5 },
+  payload: { query: 'from:hosting-support', maxResults: 5 },
 };
 
 function fixture(start = '2026-12-15T10:00:00.000Z') {
@@ -253,11 +253,11 @@ describe('AgentService event log', () => {
   it('stores the owner profile and hands it to the runner', () => {
     const f = fixture();
     expect(f.service.profile()).toBe('');
-    f.service.updateSettings(OWNER, { profile: 'work permit = EU Blue Card' });
-    expect(f.service.profile()).toBe('work permit = EU Blue Card');
-    expect(f.service.getSettings(OWNER).profile).toBe('work permit = EU Blue Card');
+    f.service.updateSettings(OWNER, { profile: 'work permit = Example Work Permit' });
+    expect(f.service.profile()).toBe('work permit = Example Work Permit');
+    expect(f.service.getSettings(OWNER).profile).toBe('work permit = Example Work Permit');
     f.service.updateSettings(OWNER, { paused: true });
-    expect(f.service.profile()).toBe('work permit = EU Blue Card');
+    expect(f.service.profile()).toBe('work permit = Example Work Permit');
   });
 
   describe('profile import', () => {
@@ -279,15 +279,18 @@ describe('AgentService event log', () => {
       const seen: { current: string; pasted: string }[] = [];
       const { service, db } = withExtractor((input) => {
         seen.push(input);
-        return Promise.resolve('work permit = EU Blue Card\nlanguages = English, German B1');
+        return Promise.resolve('work permit = Example Work Permit\nlanguages = English, German B1');
       });
       service.updateSettings(OWNER, { profile: 'city = Berlin' });
-      const settings = await service.importProfile(OWNER, 'SECRET-RESUME-TEXT I hold a Blue Card');
+      const settings = await service.importProfile(
+        OWNER,
+        'SECRET-RESUME-TEXT I hold a Example Work Permit',
+      );
       expect(seen[0]).toEqual({
         current: 'city = Berlin',
-        pasted: 'SECRET-RESUME-TEXT I hold a Blue Card',
+        pasted: 'SECRET-RESUME-TEXT I hold a Example Work Permit',
       });
-      expect(settings.profile).toContain('EU Blue Card');
+      expect(settings.profile).toContain('Example Work Permit');
       expect(service.profile()).toContain('German B1');
       const rows = db.prepare('SELECT reason, action FROM audit_log').all() as {
         reason: string | null;

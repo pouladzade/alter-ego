@@ -26,7 +26,7 @@ function task(overrides: Partial<AgentTask>): AgentTask {
     id: 'task-1',
     kind: 'gmail_read',
     status: 'queued',
-    payload: { query: 'from:ionos', maxResults: 10 },
+    payload: { query: 'from:hosting-support', maxResults: 10 },
     result: null,
     error: null,
     createdAt: T0,
@@ -134,8 +134,10 @@ describe('taskTitle', () => {
 
   it('read: the query', () => {
     expect(
-      taskTitle(task({ kind: 'gmail_read', payload: { query: 'from:ionos newer_than:7d' } })),
-    ).toBe('from:ionos newer_than:7d');
+      taskTitle(
+        task({ kind: 'gmail_read', payload: { query: 'from:hosting-support newer_than:7d' } }),
+      ),
+    ).toBe('from:hosting-support newer_than:7d');
   });
 });
 
@@ -328,7 +330,7 @@ describe('taskRerunInput', () => {
           kind: 'linkedin_apply',
           payload: {
             jobUrl: 'https://www.linkedin.com/jobs/view/42/',
-            answers: { 'work permit': 'Blue Card' },
+            answers: { 'work permit': 'Example Work Permit' },
           },
         }),
       ),
@@ -336,7 +338,7 @@ describe('taskRerunInput', () => {
       kind: 'linkedin_apply',
       payload: {
         jobUrl: 'https://www.linkedin.com/jobs/view/42/',
-        answers: { 'work permit': 'Blue Card' },
+        answers: { 'work permit': 'Example Work Permit' },
       },
     });
     expect(

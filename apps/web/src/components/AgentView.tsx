@@ -494,7 +494,7 @@ function AddTask({ onCreate }: { onCreate: (input: CreateAgentTaskInput) => Prom
               <textarea
                 rows={5}
                 placeholder={
-                  'work permit = Blue Card\nstart date = within 3 months\nsalary = 100000'
+                  'work permit = Example Work Permit\nstart date = within 3 months\nsalary = 100000'
                 }
                 value={f.answers}
                 onChange={(e) => set({ answers: e.target.value })}
@@ -565,7 +565,7 @@ function AddTask({ onCreate }: { onCreate: (input: CreateAgentTaskInput) => Prom
             Gmail search
             <input
               required
-              placeholder="from:ionos newer_than:7d"
+              placeholder="from:hosting-support newer_than:7d"
               value={f.query}
               onChange={(e) => set({ query: e.target.value })}
             />
@@ -708,7 +708,7 @@ function Profile({
           <textarea
             rows={7}
             placeholder={
-              'work permit = EU Blue Card\nstart date = within 3 months\nlanguages = English fluent, German B1\nsalary = 90000 per year\nlocation = Berlin, hybrid or remote'
+              'work permit = Example Work Permit\nstart date = within 3 months\nlanguages = English fluent, German B1\nsalary = 90000 per year\nlocation = Berlin, hybrid or remote'
             }
             value={text}
             onChange={(e) => {

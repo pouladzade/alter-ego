@@ -21,13 +21,13 @@ const OWNER: AuthorizationContext = {
 };
 const READ: CreateAgentTaskInput = {
   kind: 'gmail_read',
-  payload: { query: 'from:ionos', maxResults: 5 },
+  payload: { query: 'from:hosting-support', maxResults: 5 },
 };
 const APPLY: CreateAgentTaskInput = {
   kind: 'linkedin_apply',
   payload: {
     jobUrl: 'https://www.linkedin.com/jobs/view/1/',
-    answers: { 'work permit': 'Blue Card' },
+    answers: { 'work permit': 'Example Work Permit' },
   },
 };
 
@@ -105,7 +105,7 @@ describe('buildTaskPrompt', () => {
     const { service } = setup(() => scripted(() => undefined).session);
     const task = service.create(OWNER, APPLY);
     const prompt = buildTaskPrompt(task);
-    expect(prompt).toContain('work permit = Blue Card');
+    expect(prompt).toContain('work permit = Example Work Permit');
     expect(prompt).toContain('details.assumed');
     expect(prompt).toContain('Never invent');
     expect(prompt).toContain('report_task_result');
@@ -115,8 +115,8 @@ describe('buildTaskPrompt', () => {
   it('adds the owner profile to the prompt when one is set', () => {
     const { service } = setup(() => scripted(() => undefined).session);
     const task = service.create(OWNER, APPLY);
-    expect(buildTaskPrompt(task, 'work permit = EU Blue Card')).toContain(
-      'About the owner (standing answers, use for forms):\nwork permit = EU Blue Card',
+    expect(buildTaskPrompt(task, 'work permit = Example Work Permit')).toContain(
+      'About the owner (standing answers, use for forms):\nwork permit = Example Work Permit',
     );
     expect(buildTaskPrompt(task)).not.toContain('About the owner');
   });
