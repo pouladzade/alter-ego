@@ -92,6 +92,19 @@ one. Every tool that changes data or acts writes an `assistant.tool.<name>`
 entry to the audit log before it runs; reads write none. It cannot yet change
 goals, cases, drafts or approvals: those still need the manual screens.
 
+## Routes
+
+All routes are owner-session protected; unsafe methods also need the CSRF token.
+
+| Route                                                 | Purpose                                                          |
+| ----------------------------------------------------- | ---------------------------------------------------------------- |
+| `GET/POST /api/agent/tasks`, `POST .../:id/cancel`    | List, queue, cancel tasks                                        |
+| `GET/PATCH /api/agent/settings`                       | Autopilot switch, limits, profile                                |
+| `GET /api/agent/runner`, `POST .../start`, `.../stop` | Runner status, start, stop                                       |
+| `GET /api/agent/events`, `GET .../events/stream`      | Event log (filters `afterId`, `taskId`, `limit`) and live stream |
+| `POST /api/agent/chat`                                | Owner message to the central agent                               |
+| `POST /api/agent/profile/import`                      | Paste text, merge the extracted facts into the profile           |
+
 ## Verification
 
 Outcomes are confirmed from page state (for example the job appearing in

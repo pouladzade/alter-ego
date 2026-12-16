@@ -6,8 +6,9 @@ and [supervisor handoff](memory-bank/session-handoff.md) first.
 Established: **2026-12-12**. Reviewed: **2026-12-13**. Product: **alter-ego**.
 
 This directory is the canonical design for a new personal digital representative.
-It specifies intended behavior; it does not claim that the application already
-exists.
+It specifies intended behavior. Where a document describes something not yet
+built it says so; the implemented state is in
+[progress](memory-bank/progress.md).
 
 ## Read in this order
 
@@ -33,6 +34,7 @@ exists.
 | [18 — Gmail connector and LinkedIn](18-gmail-linkedin.md)         | V1 Gmail connector + LinkedIn-assisted job source          |
 | [19 — Google Cloud setup guide](19-google-cloud-setup.md)         | Owner steps: Desktop OAuth client, Gmail API, provider     |
 | [20 — Browser-first agent](20-browser-agent.md)                   | Agent board, task queue, limits; Gmail/LinkedIn by browser |
+| [21 — Design brief](21-design-brief.md)                           | Brief for the UI, theme, color and icon design work        |
 
 ## Settled direction
 

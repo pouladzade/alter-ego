@@ -58,16 +58,16 @@ Remote `origin` = `git@github.com:pouladzade/alter-ego.git` (private repo).
 `main` was at merge commit `41710c4` (PR #7) when PR #8 was opened. GitHub is
 authoritative for its current merge state:
 
-| PR  | Branch                          | Head subject                                        | Status                     |
-| --- | ------------------------------- | --------------------------------------------------- | -------------------------- |
-| #1  | `chore/v1-foundations`          | chore: establish v1 application foundations         | Merged                     |
-| #2  | `feat/v1-memory-core`           | feat: implement stage 1 memory core                 | Merged                     |
-| #3  | `feat/v1-authority`             | feat: implement stage 2 authority                   | Merged                     |
-| #4  | `feat/v1-conversations-domains` | feat: implement stage 3 conversations + domain      | Merged                     |
-| #5  | `feat/v1-operations`            | feat: implement installer, backup/restore           | Merged                     |
-| #6  | `feat/v1-provider`              | feat: implement stage 4A provider execution         | Merged                     |
-| #7  | `feat/v1-gmail`                 | feat: add Gmail connector + LinkedIn job source     | Merged                     |
-| #8  | `feat/v1-gmail-linkedin-ready`  | feat: complete owner-assisted Gmail and LinkedIn V1 | Open; CI passed 2026-12-14 |
+| PR  | Branch                          | Head subject                                        | Status                        |
+| --- | ------------------------------- | --------------------------------------------------- | ----------------------------- |
+| #1  | `chore/v1-foundations`          | chore: establish v1 application foundations         | Merged                        |
+| #2  | `feat/v1-memory-core`           | feat: implement stage 1 memory core                 | Merged                        |
+| #3  | `feat/v1-authority`             | feat: implement stage 2 authority                   | Merged                        |
+| #4  | `feat/v1-conversations-domains` | feat: implement stage 3 conversations + domain      | Merged                        |
+| #5  | `feat/v1-operations`            | feat: implement installer, backup/restore           | Merged                        |
+| #6  | `feat/v1-provider`              | feat: implement stage 4A provider execution         | Merged                        |
+| #7  | `feat/v1-gmail`                 | feat: add Gmail connector + LinkedIn job source     | Merged                        |
+| #8  | `feat/v1-gmail-linkedin-ready`  | feat: complete owner-assisted Gmail and LinkedIn V1 | Merged (CI passed 2026-12-14) |
 
 `feat/v1-gmail` (PR #7) began from the pre-provider baseline and merged
 `origin/main` into the feature branch, preserving its already-pushed history.
@@ -144,8 +144,10 @@ Test evidence: `pnpm check` green — 258 tests passed, 1 skipped
 
 ## What remains (next actions, in priority order)
 
-1. Review and merge PR #8; its self-hosted CI passed. The connector is
-   synthetic-only until owner OAuth activation and live validation.
+1. Push `feat/browser-agent-board` and open a pull request (owner authorization
+   needed to push). It holds the browser agent, central chat agent, task
+   detail panel, CI hardening, license and docs. The older OAuth connector code
+   is superseded and slated for removal ([20](../20-browser-agent.md)).
 2. Provider dedicated-home login + live smoke (no live send).
 3. Browser/email action adapters + reconciliation on synthetic fixtures.
 4. Embedder choice measurement; then vector search adoption.
@@ -176,3 +178,23 @@ Test evidence: `pnpm check` green — 258 tests passed, 1 skipped
 
 After any verified change, update `activeContext.md` and `progress.md`.
 Personal runtime memory never belongs in these files.
+
+## Update 2026-12-16 (browser-first agent)
+
+- Branch `feat/browser-agent-board` (not pushed) carries the browser-first work:
+  task queue and limits, event log with live stream, session runner, central chat
+  agent with audited tools, profile paste-to-fill, task detail panel, smoke test,
+  version tooling, security workflow, license, and documentation. `main` is at the
+  PR #8 merge.
+- The repository was made public on 2026-12-16; fork-PR workflows need owner
+  approval, CI uses hosted runners (config in `.github/`, applied when this branch
+  merges), and `main` requires the `checks` job.
+- Workflow with a worker model: write a spec in `tasks/`, run the worker CLI
+  headless, review the diff, run `pnpm check`, look at the UI in a browser
+  ([10](../10-engineering.md)). Never leave a task running unattended: record the
+  process id and stop only processes you started.
+- The agent uses the owner's saved Chrome profile; it must never ask for a
+  password again ([20](../20-browser-agent.md)). Do not run live tasks while
+  developing; the owner runs them from the Agent board.
+- Verified live once: a read-only search and one real application, through the
+  runner. Everything else is synthetic.
