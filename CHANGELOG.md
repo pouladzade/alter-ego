@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 
 - Search by meaning: a local multilingual embedding model (English and German),

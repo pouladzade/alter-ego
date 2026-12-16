@@ -36,7 +36,7 @@ describe('health endpoint (e2e)', () => {
 
     const body = res.body as HealthReport;
     expect(body.status).toBe('ok');
-    expect(body.version).toBe('0.1.0');
+    expect(body.version).toBe('0.2.0');
 
     // Real, honest status: storage and search work; unimplemented capabilities
     // are reported unavailable rather than faked as complete.
