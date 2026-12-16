@@ -3,6 +3,7 @@ import { fetchRunner, stopRunner, updateAgentSettings } from '../api/agent';
 import { Icon } from '../components/Icon';
 import { HeardCard } from './HeardCard';
 import { useSpokenReplies } from './useSpokenReplies';
+import type { SpokenReplies } from './useSpokenReplies';
 import { useVoiceInput } from './useVoiceInput';
 import { interpretTranscript } from './voiceCommands';
 import type { VoiceCommand } from './voiceCommands';
@@ -14,6 +15,8 @@ interface VoiceDockProps {
   onSend: (text: string) => Promise<string>;
   /** Puts text into the surface's message box for the owner to edit. */
   onEdit: (text: string) => void;
+  /** Shared spoken-reply state, when the surface also reads replies to typed messages. */
+  spoken?: SpokenReplies;
 }
 
 /**
@@ -22,14 +25,15 @@ interface VoiceDockProps {
  * skip the model, optional spoken replies, and a hands-free mode. Hands-free
  * is refused while the agent is working on tasks.
  */
-export function VoiceDock({ disabled = false, onSend, onEdit }: VoiceDockProps) {
+export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: VoiceDockProps) {
   const [heard, setHeard] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [handsFree, setHandsFree] = useState(false);
   const [busy, setBusy] = useState(false);
   const handsFreeRef = useRef(false);
   handsFreeRef.current = handsFree;
-  const spoken = useSpokenReplies();
+  const ownSpoken = useSpokenReplies();
+  const spoken = shared ?? ownSpoken;
   const voiceRef = useRef<ReturnType<typeof useVoiceInput> | null>(null);
 
   async function runCommand(command: VoiceCommand) {
