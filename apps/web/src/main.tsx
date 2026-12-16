@@ -11,6 +11,7 @@ import '@fontsource/inter';
 import '@fontsource/ibm-plex-mono';
 import './styles.css';
 import './styles/cortex.css';
+import './styles/screens.css';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {

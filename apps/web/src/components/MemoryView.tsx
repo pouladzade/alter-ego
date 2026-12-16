@@ -19,10 +19,18 @@ const VALUE_TYPES: readonly ValueType[] = [
   'reference',
 ];
 
+function reviewChip(state: string): string {
+  if (state === 'accepted') return 'success';
+  if (state === 'proposed') return 'warning';
+  if (state === 'disputed') return 'danger';
+  return 'neutral';
+}
+
 export function MemoryView() {
   const [owner, setOwner] = useState<Entity | null>(null);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const [field, setField] = useState('');
   const [valueType, setValueType] = useState<ValueType>('text');
@@ -39,6 +47,8 @@ export function MemoryView() {
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoaded(true);
     }
   }, []);
 
@@ -95,83 +105,151 @@ export function MemoryView() {
   }
 
   return (
-    <section>
-      {error && <p className="error">{error}</p>}
+    <section className="view">
+      {error && (
+        <div className="error-block" role="alert">
+          <h3>Facts could not be loaded. Try again.</h3>
+          <p>{error}</p>
+        </div>
+      )}
 
-      <form onSubmit={(e) => void onCreate(e)} className="claim-form">
-        <input
-          placeholder="field (e.g. notice_period)"
-          value={field}
-          onChange={(e) => setField(e.target.value)}
-          required
-        />
-        <select value={valueType} onChange={(e) => setValueType(e.target.value as ValueType)}>
-          {VALUE_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-        <input
-          placeholder="value"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          required
-        />
-        <button type="submit">Add claim</button>
-      </form>
+      <section className="panel">
+        <div className="panel-heading">
+          <h2>Add fact</h2>
+        </div>
+        <form className="form" onSubmit={(e) => void onCreate(e)}>
+          <div className="field">
+            <label htmlFor="memory-field">Field</label>
+            <input
+              id="memory-field"
+              placeholder="e.g. notice_period"
+              value={field}
+              onChange={(e) => setField(e.target.value)}
+              required
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="memory-value-type">Value type</label>
+            <select
+              id="memory-value-type"
+              value={valueType}
+              onChange={(e) => setValueType(e.target.value as ValueType)}
+            >
+              {VALUE_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="memory-value">Value</label>
+            <input
+              id="memory-value"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              required
+            />
+          </div>
+          <div>
+            <button type="submit" className="btn primary">
+              Add fact
+            </button>
+          </div>
+        </form>
+      </section>
 
-      <ul className="claim-list">
-        {claims.map((claim) => (
-          <li key={claim.id} className="claim-item">
-            <span>
-              <strong>{claim.field}</strong> = {claim.value}{' '}
-              <span className={`review-state ${claim.reviewState}`}>{claim.reviewState}</span>
-            </span>
-            <div className="claim-actions">
-              <button type="button" onClick={() => void onDecide(claim.id, 'accepted')}>
-                accept
-              </button>
-              <button type="button" onClick={() => void onDecide(claim.id, 'disputed')}>
-                dispute
-              </button>
-              <button type="button" onClick={() => void onSupersede(claim.id)}>
-                correct
-              </button>
-              <button type="button" onClick={() => void onViewEvidence(claim)}>
-                evidence
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {!loaded ? (
+        <p className="notice">Loading memory.</p>
+      ) : claims.length === 0 ? (
+        <p className="empty">No facts recorded.</p>
+      ) : (
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Field</th>
+              <th>Value</th>
+              <th>Review state</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {claims.map((claim) => (
+              <tr key={claim.id}>
+                <td data-label="Field">
+                  <span className="row-title">{claim.field}</span>
+                </td>
+                <td data-label="Value">{claim.value}</td>
+                <td data-label="Review state">
+                  <span className={`chip ${reviewChip(claim.reviewState)}`}>
+                    {claim.reviewState}
+                  </span>
+                </td>
+                <td data-label="Actions">
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => void onDecide(claim.id, 'accepted')}
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => void onDecide(claim.id, 'disputed')}
+                    >
+                      Dispute
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => void onSupersede(claim.id)}
+                    >
+                      Correct
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => void onViewEvidence(claim)}
+                    >
+                      Evidence
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       {evidenceFor && (
-        <section className="evidence-panel">
-          <h3>Evidence for {evidenceFor.field}</h3>
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Evidence for {evidenceFor.field}</h2>
+            <button type="button" className="btn" onClick={() => setEvidenceFor(null)}>
+              Close
+            </button>
+          </div>
           {evidence.length === 0 ? (
-            <p className="muted">No evidence linked.</p>
+            <p className="notice">No evidence linked.</p>
           ) : (
-            <ul>
+            <ul className="list">
               {evidence.map((item) => (
-                <li key={item.evidenceItemId}>
-                  <em>{item.role}</em>
+                <li key={item.evidenceItemId} className="list-row">
+                  <span className="row-sub">{item.role}</span>
                   {item.passage ? (
-                    <span>
-                      {' '}
-                      — {item.passage.relativePath} v{item.passage.versionNo} p{item.passage.pageNo}
-                      : “{item.passage.text.slice(0, 120)}”
+                    <span className="row-sub">
+                      {item.passage.relativePath} v{item.passage.versionNo} p{item.passage.pageNo}:
+                      “{item.passage.text.slice(0, 120)}”
                     </span>
                   ) : (
-                    <span> — owner statement</span>
+                    <span className="row-sub">owner statement</span>
                   )}
                 </li>
               ))}
             </ul>
           )}
-          <button type="button" onClick={() => setEvidenceFor(null)}>
-            close
-          </button>
         </section>
       )}
     </section>

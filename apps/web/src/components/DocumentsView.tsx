@@ -9,6 +9,8 @@ export function DocumentsView() {
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [fileName, setFileName] = useState('');
 
   const refresh = useCallback(async () => {
     try {
@@ -16,6 +18,8 @@ export function DocumentsView() {
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoaded(true);
     }
   }, []);
 
@@ -27,6 +31,7 @@ export function DocumentsView() {
     const file = e.target.files?.[0];
     if (!file) return;
     setBusy(true);
+    setFileName(file.name);
     try {
       await uploadDocument(file);
       await refresh();
@@ -58,50 +63,85 @@ export function DocumentsView() {
   }
 
   return (
-    <section>
-      {error && <p className="error">{error}</p>}
+    <section className="view">
+      {error && (
+        <div className="error-block" role="alert">
+          <h3>Extraction failed. Original file remains available.</h3>
+          <p>{error}</p>
+        </div>
+      )}
 
-      <label className="upload">
-        Upload document (txt, md, pdf)
-        <input type="file" accept=".txt,.md,.markdown,.pdf" onChange={(e) => void onUpload(e)} />
-        {busy && <span className="muted"> uploading…</span>}
-      </label>
+      <section className="panel">
+        <div className="panel-heading">
+          <h2>Add document</h2>
+        </div>
+        <label className="field">
+          <span>Upload document (txt, md, pdf)</span>
+          <input type="file" accept=".txt,.md,.markdown,.pdf" onChange={(e) => void onUpload(e)} />
+        </label>
+        {busy && (
+          <p className="notice">
+            {fileName === '' ? 'Extracting text…' : `Extracting text from ${fileName}.`}
+          </p>
+        )}
+      </section>
 
-      <form onSubmit={(e) => void onSearch(e)} className="search-form">
+      <form className="inline-form" onSubmit={(e) => void onSearch(e)}>
         <input
-          placeholder="search passages"
+          type="search"
+          placeholder="Search passages"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search passages"
         />
-        <button type="submit">Search</button>
+        <button type="submit" className="btn">
+          Search
+        </button>
       </form>
 
       {hits.length > 0 && (
-        <ul className="hit-list">
-          {hits.map((hit) => (
-            <li key={hit.passageId}>
-              <span className="citation">
-                {hit.relativePath} v{hit.versionNo} p{hit.pageNo}
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Search results</h2>
+          </div>
+          <ul className="list">
+            {hits.map((hit) => (
+              <li key={hit.passageId} className="list-row">
+                <span className="row-sub">
+                  {hit.relativePath} v{hit.versionNo} p{hit.pageNo}
+                </span>
+                <span>{hit.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!loaded ? (
+        <p className="notice">Loading documents.</p>
+      ) : docs.length === 0 ? (
+        <p className="empty">No documents in vault.</p>
+      ) : (
+        <ul className="list">
+          {docs.map((doc) => (
+            <li key={doc.id} className="list-row">
+              <span className="row-title">{doc.relativePath}</span>
+              <span className="row-sub">
+                v{doc.versionNo} · {doc.pageCount} page(s) · {doc.passageCount} passage(s)
               </span>
-              <p>{hit.text}</p>
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void onDelete(doc.vaultFileId)}
+                >
+                  Delete
+                </button>
+              </div>
             </li>
           ))}
         </ul>
       )}
-
-      <ul className="doc-list">
-        {docs.map((doc) => (
-          <li key={doc.id}>
-            <span>
-              <strong>{doc.relativePath}</strong> (v{doc.versionNo}, {doc.pageCount} page(s),{' '}
-              {doc.passageCount} passage(s))
-            </span>
-            <button type="button" onClick={() => void onDelete(doc.vaultFileId)}>
-              delete
-            </button>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

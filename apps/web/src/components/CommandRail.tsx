@@ -215,7 +215,7 @@ export function CommandRail({
           </button>
           <button
             type="button"
-            className="btn danger execution-button"
+            className={`btn ${running || stopping ? 'danger' : 'primary'} execution-button`}
             disabled={execDisabled}
             onClick={() => void onExecution()}
           >

@@ -1,17 +1,4 @@
 :root {
-  /* Compatibility block: the legacy variable names used by the original views
-     are kept but resolved onto the Cortex token layer
-     (apps/web/src/styles/tokens.css, imported first in main.tsx), so every
-     view renders in the new palette in light, dark and high contrast.
-     Names that collide with token names (--text, --accent) are not redefined
-     here so the token values win. */
-  --bg: var(--surface);
-  --panel: var(--surface-raised);
-  --border: var(--border-subtle);
-  --muted: var(--text-muted);
-  --accent-soft: var(--accent-tint);
-  --ok: var(--success);
-  --unavailable: var(--danger);
   font-family: var(--font-ui);
 }
 
@@ -21,7 +8,7 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
 }
 
@@ -36,8 +23,8 @@ body {
   align-items: baseline;
   gap: 0.75rem;
   padding: 0.9rem 1.25rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
 }
 
 .brand {
@@ -46,7 +33,7 @@ body {
 }
 
 .subtitle {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 
@@ -57,8 +44,8 @@ body {
 }
 
 .sidebar {
-  border-right: 1px solid var(--border);
-  background: var(--panel);
+  border-right: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
   padding: 0.75rem 0;
 }
 
@@ -81,11 +68,11 @@ body {
 }
 
 .nav-item:hover {
-  background: var(--accent-soft);
+  background: var(--accent-tint);
 }
 
 .nav-item.active {
-  background: var(--accent-soft);
+  background: var(--accent-tint);
   font-weight: 600;
   border-left: 3px solid var(--accent);
 }
@@ -98,19 +85,19 @@ body {
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .health-panel {
   margin-top: 1.5rem;
   padding: 1rem 1.25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .health-panel.error {
-  border-color: var(--unavailable);
+  border-color: var(--danger);
 }
 
 .health-row {
@@ -124,11 +111,11 @@ body {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--unavailable);
+  background: var(--danger);
 }
 
 .status-dot.ok {
-  background: var(--ok);
+  background: var(--success);
 }
 
 .capability-list {
@@ -140,25 +127,25 @@ body {
 }
 
 .capability-list li.ok {
-  color: var(--ok);
+  color: var(--success);
 }
 
 .capability-list li.unavailable {
-  color: var(--unavailable);
+  color: var(--danger);
 }
 
 button {
   font: inherit;
   color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 0.35rem 0.7rem;
   cursor: pointer;
 }
 
 .error {
-  color: var(--unavailable);
+  color: var(--danger);
 }
 
 .claim-form,
@@ -173,9 +160,9 @@ button {
 .claim-form select,
 .search-form input {
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--surface-raised);
   color: var(--text);
 }
 
@@ -196,9 +183,9 @@ button {
   align-items: center;
   gap: 1rem;
   padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .claim-actions {
@@ -210,7 +197,7 @@ button {
   font-size: 0.75rem;
   padding: 0.1rem 0.4rem;
   border-radius: 4px;
-  background: var(--accent-soft);
+  background: var(--accent-tint);
 }
 
 .review-state.superseded,
@@ -222,14 +209,14 @@ button {
 .evidence-panel {
   margin-top: 1rem;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .citation {
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .upload {
@@ -240,9 +227,9 @@ button {
 .auth-panel {
   max-width: 420px;
   padding: 1.5rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .auth-panel form {
@@ -254,9 +241,9 @@ button {
 .auth-panel input {
   flex: 1;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--surface-raised);
   color: var(--text);
 }
 
@@ -274,9 +261,9 @@ button {
 .grant-form input,
 .grant-form select {
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--surface-raised);
   color: var(--text);
 }
 
@@ -294,9 +281,9 @@ button {
 .approval-list li,
 .audit-list li {
   padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .grant-list li.revoked,
@@ -311,19 +298,19 @@ button {
 }
 
 .ok {
-  color: var(--ok);
+  color: var(--success);
 }
 
 .denied {
-  color: var(--unavailable);
+  color: var(--danger);
 }
 
 .panel {
   margin-top: 1.25rem;
   padding: 1rem 1.25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .chat-layout {
@@ -337,7 +324,7 @@ button {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--border-subtle);
 }
 
 .chat-pane {
@@ -360,14 +347,14 @@ button {
   display: grid;
   gap: 0.2rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-raised);
 }
 
 .chat-author {
   font-size: 0.75rem;
-  color: var(--muted);
+  color: var(--text-muted);
   text-transform: uppercase;
 }
 
@@ -376,7 +363,7 @@ button {
 }
 
 .chat-message.system .chat-author {
-  color: var(--unavailable);
+  color: var(--danger);
 }
 
 .chat-form {
@@ -387,17 +374,17 @@ button {
 .chat-form input {
   flex: 1;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--surface-raised);
   color: var(--text);
 }
 
 .claim-form textarea {
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  background: var(--panel);
+  background: var(--surface-raised);
   color: var(--text);
   width: 100%;
   font: inherit;
@@ -420,7 +407,7 @@ button {
 
   .sidebar {
     border-right: none;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-subtle);
     /* The nowrap nav list scrolls inside the sidebar; without this the grid
        track is forced as wide as the whole list and the board overflows. */
     min-width: 0;
@@ -452,7 +439,7 @@ button {
 .theme-control {
   display: inline-flex;
   gap: 0.25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   padding: 0.125rem;
   background: var(--surface-raised);

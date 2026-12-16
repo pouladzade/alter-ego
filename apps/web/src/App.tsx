@@ -14,7 +14,7 @@ import { CasesView } from './components/CasesView';
 import { MailJobsView } from './components/MailJobsView';
 import { CommandRail } from './components/CommandRail';
 import { ProviderView } from './components/ProviderView';
-import { Wordmark } from './components/Brand';
+import { CortexMark, Wordmark } from './components/Brand';
 import { SECTIONS, type SectionId } from './sections';
 
 type QueueKind = 'gmail_send' | 'linkedin_search';
@@ -94,6 +94,7 @@ export function App() {
     return (
       <div className="app">
         <header className="header">
+          <CortexMark className="brand-mark-icon" />
           <Wordmark className="brand-mark" />
           <span className="subtitle">personal digital representative</span>
         </header>
@@ -127,10 +128,10 @@ export function App() {
       ) : (
         <main className="main">
           {active !== 'mail-jobs' && (
-            <>
-              <h2>{activeSection ? activeSection.label : 'Chat'}</h2>
-              <p>{activeSection ? activeSection.description : ''}</p>
-            </>
+            <header className="screen-head">
+              <h1 className="screen-title">{activeSection ? activeSection.label : 'Chat'}</h1>
+              <p className="screen-lede">{activeSection ? activeSection.description : ''}</p>
+            </header>
           )}
 
           {active === 'chat' && <ChatView />}
@@ -150,21 +151,9 @@ export function App() {
             />
           )}
 
-          {active !== 'chat' &&
-            active !== 'memory' &&
-            active !== 'documents' &&
-            active !== 'cases' &&
-            active !== 'mail-jobs' &&
-            active !== 'grants' &&
-            active !== 'approvals' &&
-            active !== 'activity' &&
-            active !== 'settings' && (
-              <p className="muted">
-                This view is part of the V1 plan and is not yet implemented in this stage.
-              </p>
-            )}
-
-          <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
+          {active !== 'mail-jobs' && (
+            <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
+          )}
         </main>
       )}
     </div>
@@ -174,19 +163,24 @@ export function App() {
 function HealthPanel({ health, onRefresh }: { health: HealthState; onRefresh: () => void }) {
   if (health.kind === 'loading') {
     return (
-      <section className="health-panel">
-        <span className="muted">Checking setup…</span>
+      <section className="panel">
+        <p className="muted">Checking setup…</p>
       </section>
     );
   }
 
   if (health.kind === 'error') {
     return (
-      <section className="health-panel error">
-        <p>Setup status unavailable: {health.message}</p>
-        <button type="button" onClick={onRefresh}>
-          Retry
-        </button>
+      <section className="panel">
+        <div className="error-block">
+          <h3>Setup status unavailable</h3>
+          <p>{health.message}</p>
+        </div>
+        <div className="toolbar">
+          <button type="button" className="btn" onClick={onRefresh}>
+            Retry
+          </button>
+        </div>
       </section>
     );
   }
@@ -202,14 +196,14 @@ function HealthPanel({ health, onRefresh }: { health: HealthState; onRefresh: ()
   ];
 
   return (
-    <section className="health-panel">
+    <section className="panel">
       <div className="health-row">
         <span className={`status-dot ${report.status}`} aria-hidden="true" />
         <strong>Status: {report.status}</strong>
         <span className="muted">
           v{report.version} · {report.setup.migrationsApplied} migration(s)
         </span>
-        <button type="button" onClick={onRefresh}>
+        <button type="button" className="btn" onClick={onRefresh}>
           Refresh
         </button>
       </div>
