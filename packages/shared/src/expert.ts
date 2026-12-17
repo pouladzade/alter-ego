@@ -313,6 +313,75 @@ export interface GeneralRules {
   rules: string[];
 }
 
+/* ------------------------------ the expert file ---------------------------- */
+
+/** Most bytes of an `.expert` file, all its files together. */
+export const EXPERT_FILE_MAX_BYTES = 1_000_000;
+/** Ids that are pages or routes of the app, so no expert can have them. */
+export const RESERVED_EXPERT_IDS: readonly string[] = ['new', 'install', 'files'];
+
+const expertTextFileSchema = z.strictObject({
+  path: z.string().min(1).max(300),
+  text: z.string().max(EXPERT_FILE_MAX_BYTES),
+});
+export type ExpertTextFile = z.infer<typeof expertTextFileSchema>;
+
+/** An expert as it comes from the owner: one packed file in base64, or its files as text. */
+export const expertSourceSchema = z.union([
+  z.strictObject({ archive: z.string().min(1).max(3_000_000) }),
+  z.strictObject({ files: z.array(expertTextFileSchema).min(1).max(200) }),
+]);
+export type ExpertSourceInput = z.infer<typeof expertSourceSchema>;
+
+/** POST /api/experts/files/check; `id` when an installed expert is being changed. */
+export const checkExpertInputSchema = z.strictObject({
+  source: expertSourceSchema,
+  id: z.string().max(60).optional(),
+});
+
+/** POST /api/experts/files and PUT /api/experts/:id/files */
+export const saveExpertInputSchema = z.strictObject({
+  source: expertSourceSchema,
+  /** The owner saw what it newly asks for. Without this such a version is refused. */
+  accept: z.boolean().default(false),
+});
+
+export const copyExpertInputSchema = z.strictObject({ name: z.string().trim().min(1).max(60) });
+
+/** Where an expert comes from. Only `own` files can be changed in the app. */
+export type ExpertOrigin = 'builtin' | 'folder' | 'role' | 'own';
+
+/** GET /api/experts/:id/files */
+export interface ExpertFiles {
+  id: string;
+  origin: ExpertOrigin;
+  files: ExpertTextFile[];
+  /** Whether a state from before the last change is kept. */
+  canGoBack: boolean;
+}
+
+/** What an expert file says and asks for, before anything is installed. */
+export interface ExpertCheck {
+  /** What is wrong, one line each. Empty: it can be installed. */
+  problems: string[];
+  files: ExpertTextFile[];
+  about: {
+    id: string;
+    version: string;
+    name: string;
+    summary: string;
+    icon: ExpertIcon;
+    /** One line each, to be read after "It may". */
+    asks: string[];
+    /** Tasks the app cannot carry out today. */
+    notYet: string[];
+  } | null;
+  /** The installed version it would replace. */
+  replaces: string | null;
+  /** What it asks for that the installed version does not. */
+  newAsks: string[];
+}
+
 /* ------------------------ what the dashboard receives ---------------------- */
 
 /** GET /api/experts */
@@ -373,6 +442,7 @@ export interface ExpertPage {
   rules: { own: string[]; general: string[] };
   /** Set when the owner made this role in the app; then it can be changed and removed. */
   role: RoleDefinition | null;
+  origin: ExpertOrigin;
   permissions: {
     capabilities: ExpertCapability[];
     sites: string[];

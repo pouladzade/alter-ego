@@ -2,6 +2,9 @@ import type { RoleDefinition } from '@alter-ego/shared';
 import { roleDefinitionSchema } from '@alter-ego/shared';
 import type { DatabaseConnection } from '../database';
 
+/** Saved states kept for each expert, the one in use included. */
+const KEPT_PACKAGES = 10;
+
 /** A role the owner made. Its expert files are built from this. */
 export interface StoredRole {
   id: string;
@@ -151,5 +154,58 @@ export class ExpertRepository {
   /** Its tasks, ledger and rules stay; only the role itself goes. */
   removeRole(id: string): boolean {
     return this.db.prepare('DELETE FROM expert_role WHERE expert_id = ?').run(id).changes === 1;
+  }
+
+  /* ------------------------- experts the owner brought in ------------------------ */
+
+  /** The `.expert` file in use of each expert the owner installed or wrote. */
+  packages(): { id: string; archive: Buffer }[] {
+    return this.db
+      .prepare(
+        `SELECT expert_id AS id, archive FROM expert_package
+         WHERE id IN (SELECT MAX(id) FROM expert_package GROUP BY expert_id)
+         ORDER BY expert_id`,
+      )
+      .all() as { id: string; archive: Buffer }[];
+  }
+
+  /** How many saved states there are; more than one means there is a way back. */
+  packageCount(id: string): number {
+    return (
+      this.db.prepare('SELECT COUNT(*) AS n FROM expert_package WHERE expert_id = ?').get(id) as {
+        n: number;
+      }
+    ).n;
+  }
+
+  savePackage(id: string, archive: Buffer, at: string): void {
+    this.db
+      .transaction(() => {
+        this.db
+          .prepare('INSERT INTO expert_package (expert_id, archive, saved_at) VALUES (?, ?, ?)')
+          .run(id, archive, at);
+        this.db
+          .prepare(
+            `DELETE FROM expert_package WHERE expert_id = ? AND id NOT IN (
+               SELECT id FROM expert_package WHERE expert_id = ? ORDER BY id DESC LIMIT ?)`,
+          )
+          .run(id, id, KEPT_PACKAGES);
+      })
+      .immediate();
+  }
+
+  /** Forgets the newest state, so the one before is used again. */
+  dropNewestPackage(id: string): void {
+    this.db
+      .prepare(
+        `DELETE FROM expert_package
+         WHERE id = (SELECT MAX(id) FROM expert_package WHERE expert_id = ?)`,
+      )
+      .run(id);
+  }
+
+  /** Its tasks, ledger and rules stay; only the files go. */
+  removePackages(id: string): void {
+    this.db.prepare('DELETE FROM expert_package WHERE expert_id = ?').run(id);
   }
 }

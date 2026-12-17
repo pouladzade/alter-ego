@@ -459,3 +459,47 @@ export function evaluateLimits(input: EvaluateInput): Verdict {
     countOnly: worst.count === true,
   };
 }
+
+const MODE_RANK = { alone: 0, ask: 1, blocked: 2 } as const;
+
+/** Whether a suggestion asks for more than the rule that holds now. */
+export function isStricter(suggestion: LimitValues, base: LimitValues): boolean {
+  if (MODE_RANK[suggestion.mode] > MODE_RANK[base.mode]) return true;
+  const lower = (s: number | undefined, b: number | undefined): boolean =>
+    s !== undefined && (b === undefined || s < b);
+  if (lower(suggestion.perDay, base.perDay) || lower(suggestion.perMonth, base.perMonth)) {
+    return true;
+  }
+  const s = suggestion.minSecondsBetween;
+  if (s !== undefined && (base.minSecondsBetween === undefined || s > base.minSecondsBetween)) {
+    return true;
+  }
+  const rest = suggestion.breakAfter;
+  const baseRest = base.breakAfter;
+  if (
+    rest !== undefined &&
+    (baseRest === undefined || rest.count < baseRest.count || rest.minutes > baseRest.minutes)
+  ) {
+    return true;
+  }
+  const money = suggestion.money;
+  if (money !== undefined) {
+    const own = base.money;
+    if (own === undefined || own.currency !== money.currency) return true;
+    if (
+      lower(money.perAction, own.perAction) ||
+      lower(money.perDay, own.perDay) ||
+      lower(money.perMonth, own.perMonth)
+    ) {
+      return true;
+    }
+  }
+  for (const key of ['sites', 'recipients'] as const) {
+    const list = suggestion[key];
+    const baseList = base[key];
+    if (list !== undefined && (baseList === undefined || baseList.some((x) => !list.includes(x)))) {
+      return true;
+    }
+  }
+  return false;
+}

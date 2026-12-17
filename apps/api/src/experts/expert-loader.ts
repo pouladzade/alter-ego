@@ -35,7 +35,9 @@ export interface LoadedExpert {
   reports: ExpertReport[];
 }
 
-export type LoadResult = { ok: true; expert: LoadedExpert } | { ok: false; problems: string[] };
+export type LoadResult =
+  | { ok: true; expert: LoadedExpert; files: Map<string, Buffer> }
+  | { ok: false; problems: string[] };
 
 interface Collected {
   files: Map<string, Buffer>;
@@ -408,6 +410,7 @@ export function loadExpertFiles(files: Map<string, Buffer>, found: string[] = []
   }
   return {
     ok: true,
+    files,
     expert: {
       manifest,
       contentHash: hashOf(files),

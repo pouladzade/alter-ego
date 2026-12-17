@@ -20,7 +20,7 @@ import { ownerContextFor } from '../authorization/authorization-context';
 import { validation } from '../errors';
 import { ExpertsService } from './experts.service';
 
-function parse<T>(
+export function parse<T>(
   schema: { safeParse: (input: unknown) => { success: boolean; data?: T } },
   body: unknown,
 ): T {

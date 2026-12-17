@@ -65,6 +65,8 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
   app.setGlobalPrefix('api');
   app.disable('x-powered-by');
+  // An expert is sent as a whole when the owner installs or changes it.
+  app.useBodyParser('json', { limit: '4mb' });
 
   // Serve the built React static assets from the same process. The API global
   // prefix (`/api`) is registered on the Nest router, which takes precedence

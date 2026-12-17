@@ -55,7 +55,7 @@ describe('backup before a database update', () => {
     const db = oldDatabase();
     const copy = migrateWithBackup(db, dir);
     db.close();
-    expect(copy).toMatch(/before-update-v13-to-v16-.*\.sqlite$/);
+    expect(copy).toContain(`before-update-v13-to-v${allMigrations.length}-`);
     expect(statSync(copy ?? '').mode & 0o777).toBe(0o600);
 
     // Put the copy back the way the operations guide says, then start the app again.
@@ -100,13 +100,17 @@ describe('backup before a database update', () => {
     }
     writeFileSync(join(folder, 'mine.sqlite'), '');
     chmodSync(folder, 0o700);
-    const extra: Migration = { version: 17, name: 'extra', up: () => undefined };
+    const extra: Migration = {
+      version: allMigrations.length + 1,
+      name: 'extra',
+      up: () => undefined,
+    };
     migrateWithBackup(db, dir, [...allMigrations, extra]);
     const left = readdirSync(folder).sort();
     expect(left).toContain('mine.sqlite');
     expect(left.filter((n) => n.startsWith('before-update-'))).toHaveLength(5);
     expect(left.some((n) => n.includes('v8-to-v9') || n.includes('v9-to-v10'))).toBe(false);
-    expect(left.some((n) => n.includes('v16-to-v17'))).toBe(true);
+    expect(left.some((n) => n.includes(`to-v${extra.version}-`))).toBe(true);
     db.close();
   });
 });

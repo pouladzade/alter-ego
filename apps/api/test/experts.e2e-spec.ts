@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type {
   AgentTask,
+  ExpertCheck,
+  ExpertFiles,
   ExpertPage,
   ExpertSummary,
   ExpertTaskItem,
@@ -545,5 +547,116 @@ describe('roles and rules of the owner', () => {
     await send('put', '/rules', { rules: [''] }).expect(400);
     expect((await get('/rules').expect(200)).body).toEqual({ rules: ['Be polite'] });
     expect(audits('expert.rules')).toBe(2);
+  });
+});
+
+describe('the expert file', () => {
+  type Files = ExpertFiles['files'];
+  const edit = (files: Files, path: string, change: (text: string) => string): Files =>
+    files.map((f) => (f.path === path ? { path, text: change(f.text) } : f));
+  const filesOf = async (id: string): Promise<ExpertFiles> =>
+    (await get(`/experts/${id}/files`).expect(200)).body as ExpertFiles;
+
+  it('shows the files of every expert, and only lets own ones be changed', async () => {
+    const network = await filesOf('network');
+    expect(network).toMatchObject({ origin: 'builtin', canGoBack: false });
+    expect(network.files[0]?.path).toBe('manifest.json');
+    const source = { files: network.files };
+    await send('put', '/experts/network/files', { source }).expect(409);
+    await send('delete', '/experts/network/files').expect(409);
+    const check = (await send('post', '/experts/files/check', { source }).expect(200))
+      .body as ExpertCheck;
+    expect(check.problems[0]).toMatch(/already have/);
+    await send('post', '/experts/files', { source }).expect(400);
+    await request(server).get('/api/experts/network/files').expect(401);
+  });
+
+  it('goes the whole way: take along, install, change, go back, remove', async () => {
+    const copied = (await send('post', '/experts/network/copy', { name: 'My people' }).expect(201))
+      .body as ExpertPage;
+    expect(copied).toMatchObject({ origin: 'own', expert: { id: 'my-people', on: false } });
+
+    const packed = (
+      await get('/experts/my-people/download')
+        .buffer(true)
+        .parse((res, done) => {
+          const parts: Buffer[] = [];
+          res.on('data', (part: Buffer) => parts.push(part));
+          res.on('end', () => done(null, Buffer.concat(parts)));
+        })
+        .expect('Content-Disposition', /my-people\.expert/)
+        .expect(200)
+    ).body as Buffer;
+    await send('delete', '/experts/my-people/files').expect(200);
+    await get('/experts/my-people').expect(404);
+
+    const source = { archive: packed.toString('base64') };
+    const check = (await send('post', '/experts/files/check', { source }).expect(200))
+      .body as ExpertCheck;
+    expect(check).toMatchObject({ problems: [], replaces: null, about: { name: 'My people' } });
+    expect(check.about?.asks).toContain('open www.linkedin.com');
+    expect(audits('expert.installed')).toBe(0);
+    const installed = (await send('post', '/experts/files', { source }).expect(201))
+      .body as ExpertPage;
+    expect(installed.expert.on).toBe(false);
+
+    // A change that asks for nothing new is saved at once; more than that needs a yes.
+    const { files } = await filesOf('my-people');
+    const words = edit(files, 'content/instructions.md', (t) => `${t}\nBe brief.\n`);
+    await send('put', '/experts/my-people/files', { source: { files: words } }).expect(200);
+    const wider = edit(words, 'manifest.json', (t) =>
+      t
+        .replace('"www.linkedin.com"', '"www.linkedin.com", "www.example.org"')
+        .replace('"perDay": 15', '"perDay": 90'),
+    );
+    const seen = (
+      await send('post', '/experts/files/check', { source: { files: wider }, id: 'my-people' })
+    ).body as ExpertCheck;
+    expect(seen.newAsks).toEqual([
+      'open www.example.org',
+      'send messages more often or more freely than before',
+    ]);
+    await send('put', '/experts/my-people/files', { source: { files: wider } }).expect(409);
+    await send('put', '/experts/my-people/files', {
+      source: { files: wider },
+      accept: true,
+    }).expect(200);
+
+    // Broken files and another id are refused, and nothing is lost.
+    for (const broken of [
+      edit(words, 'manifest.json', (t) => t.slice(0, 40)),
+      edit(words, 'manifest.json', (t) => t.replace('"my-people"', '"other-people"')),
+      [...words, { path: 'content/../../x', text: 'a' }],
+    ]) {
+      await send('put', '/experts/my-people/files', { source: { files: broken } }).expect(400);
+    }
+    const back = (await send('post', '/experts/my-people/back').expect(200)).body as ExpertPage;
+    expect(back.permissions.sites).toEqual(['www.linkedin.com']);
+    expect((await filesOf('my-people')).files).toEqual(words);
+
+    await send('delete', '/experts/my-people/files').expect(200);
+    await get('/experts/my-people/files').expect(404);
+  });
+
+  it('stays as it is while one of its tasks runs, and forgets limits of an earlier expert', async () => {
+    await send('post', '/experts/network/copy', { name: 'Busy' }).expect(201);
+    await send('patch', '/experts/busy', { on: true }).expect(200);
+    await send('put', '/experts/busy/limits/communicate', { mode: 'alone', perDay: 400 }).expect(
+      200,
+    );
+    const task = (
+      await send('post', '/experts/busy/tasks/find', { input: { who: 'Recruiters' } }).expect(201)
+    ).body as AgentTask;
+    db.prepare(`UPDATE agent_task SET status = 'running' WHERE id = ?`).run(task.id);
+    const { files } = await filesOf('busy');
+    const changed = edit(files, 'content/instructions.md', (t) => `${t}\nMore.\n`);
+    await send('put', '/experts/busy/files', { source: { files: changed } }).expect(409);
+    await send('delete', '/experts/busy/files').expect(409);
+    db.prepare(`UPDATE agent_task SET status = 'cancelled' WHERE id = ?`).run(task.id);
+    await send('delete', '/experts/busy/files').expect(200);
+    const again = (await send('post', '/experts/files', { source: { files } }).expect(201))
+      .body as ExpertPage;
+    expect(again.limits.find((l) => l.effect === 'communicate')?.rule.perDay).not.toBe(400);
+    await send('delete', '/experts/busy/files').expect(200);
   });
 });

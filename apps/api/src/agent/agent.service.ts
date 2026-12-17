@@ -140,7 +140,7 @@ export class AgentService {
     requireOwner(ctx);
     for (const task of this.tasks.open('expert_task')) {
       if (task.payload['expert'] === expert && this.tasks.cancel(task.id)) {
-        this.record('owner', 'agent_task.cancelled', task, 'its role was removed');
+        this.record('owner', 'agent_task.cancelled', task, 'its expert was removed');
       }
     }
   }

@@ -31,13 +31,13 @@ import type { OutgoingTotal } from '@alter-ego/storage';
 import { AgentService } from '../agent/agent.service';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
-import { AppException, notFound, unsupported, validation } from '../errors';
+import { conflict, notFound, unsupported, validation } from '../errors';
 import { checkObject } from './field-validator';
 import { EXPERT_CLOCK, ExpertRegistry } from './expert-registry';
 import type { LoadedExpert } from './expert-loader';
 import { controlsFor } from './limit-controls';
 import { ExpertLimits } from './expert-limits';
-import { STARTING_MODE } from './limit-evaluator';
+import { STARTING_MODE, isStricter } from './limit-evaluator';
 import type { Suggestion } from './limit-evaluator';
 import { EFFECT_LABEL, limitSentence } from './limit-text';
 import { buildReport, isMonth, reportRange, standardReport } from './reports';
@@ -57,54 +57,6 @@ export const STARTING_OUTGOING: OutgoingTotal = {
 };
 
 const EFFECT_ORDER = expertEffectSchema.options;
-
-function conflict(message: string): AppException {
-  return new AppException('CONFLICT', message, 409);
-}
-
-const MODE_RANK = { alone: 0, ask: 1, blocked: 2 } as const;
-
-/** Whether a suggestion asks for more than the rule that holds now. */
-export function isStricter(suggestion: LimitValues, base: LimitValues): boolean {
-  if (MODE_RANK[suggestion.mode] > MODE_RANK[base.mode]) return true;
-  const lower = (s: number | undefined, b: number | undefined): boolean =>
-    s !== undefined && (b === undefined || s < b);
-  if (lower(suggestion.perDay, base.perDay) || lower(suggestion.perMonth, base.perMonth)) {
-    return true;
-  }
-  const s = suggestion.minSecondsBetween;
-  if (s !== undefined && (base.minSecondsBetween === undefined || s > base.minSecondsBetween)) {
-    return true;
-  }
-  const rest = suggestion.breakAfter;
-  const baseRest = base.breakAfter;
-  if (
-    rest !== undefined &&
-    (baseRest === undefined || rest.count < baseRest.count || rest.minutes > baseRest.minutes)
-  ) {
-    return true;
-  }
-  const money = suggestion.money;
-  if (money !== undefined) {
-    const own = base.money;
-    if (own === undefined || own.currency !== money.currency) return true;
-    if (
-      lower(money.perAction, own.perAction) ||
-      lower(money.perDay, own.perDay) ||
-      lower(money.perMonth, own.perMonth)
-    ) {
-      return true;
-    }
-  }
-  for (const key of ['sites', 'recipients'] as const) {
-    const list = suggestion[key];
-    const baseList = base[key];
-    if (list !== undefined && (baseList === undefined || baseList.some((x) => !list.includes(x)))) {
-      return true;
-    }
-  }
-  return false;
-}
 
 @Injectable()
 export class ExpertsService {
@@ -585,6 +537,7 @@ export class ExpertsService {
           : [{ id: 'standard', title: standardReport(expert).title }],
       rules: { own: this.records.rulesOf(manifest.id), general: this.records.rulesOf('*') },
       role: this.liveRole(manifest.id),
+      origin: this.registry.original(manifest.id)?.origin ?? 'builtin',
       permissions: {
         capabilities: manifest.capabilities,
         sites: manifest.sites,

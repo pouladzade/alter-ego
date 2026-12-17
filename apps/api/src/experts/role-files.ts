@@ -1,4 +1,5 @@
 import type { RoleDefinition, RoleEffect } from '@alter-ego/shared';
+import { RESERVED_EXPERT_IDS } from '@alter-ego/shared';
 import type { StoredRole } from '@alter-ego/storage';
 
 /*
@@ -31,8 +32,7 @@ export function roleId(name: string, taken: (id: string) => boolean): string {
   const base = plain.length >= 3 ? plain : `role-${plain || 'new'}`;
   for (let n = 1; ; n += 1) {
     const id = n === 1 ? base : `${base}-${n}`;
-    // `new` is the page for making a role.
-    if (id !== 'new' && !taken(id)) {
+    if (!RESERVED_EXPERT_IDS.includes(id) && !taken(id)) {
       return id;
     }
   }

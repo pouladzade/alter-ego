@@ -2,13 +2,21 @@ import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { OnModuleInit } from '@nestjs/common';
+import type { ExpertOrigin } from '@alter-ego/shared';
 import { ExpertRepository } from '@alter-ego/storage';
+import { unpackExpert } from './expert-archive';
 import { loadExpertFiles, loadExpertFolder } from './expert-loader';
 import type { LoadResult, LoadedExpert } from './expert-loader';
 import { roleFiles } from './role-files';
 
 export const EXPERT_SOURCES = 'EXPERT_SOURCES';
 export const EXPERT_CLOCK = 'EXPERT_CLOCK';
+
+/** The files an expert was loaded from, and who they belong to. */
+export interface ExpertOriginal {
+  origin: ExpertOrigin;
+  files: Map<string, Buffer>;
+}
 
 /** A folder that holds expert folders. Built-in experts start on; others start off. */
 export interface ExpertSource {
@@ -60,6 +68,7 @@ export function defaultExpertSources(env: NodeJS.ProcessEnv = process.env): Expe
 export class ExpertRegistry implements OnModuleInit {
   private readonly log = new Logger('Experts');
   private readonly loaded = new Map<string, LoadedExpert>();
+  private readonly originals = new Map<string, ExpertOriginal>();
   skipped: SkippedExpert[] = [];
 
   constructor(
@@ -74,6 +83,7 @@ export class ExpertRegistry implements OnModuleInit {
 
   reload(): void {
     this.loaded.clear();
+    this.originals.clear();
     this.skipped = [];
     const at = this.clock().toISOString();
     for (const source of this.sources) {
@@ -86,16 +96,20 @@ export class ExpertRegistry implements OnModuleInit {
         if (!lstatSync(dir).isDirectory() && !lstatSync(dir).isSymbolicLink()) {
           continue;
         }
-        this.add(name, loadExpertFolder(dir), source.builtin, at);
+        this.add(name, loadExpertFolder(dir), source.builtin ? 'builtin' : 'folder', at);
       }
     }
     // Roles the owner made in the app go through the same checks as any other expert.
     for (const role of this.records.roles()) {
-      this.add(role.id, loadExpertFiles(roleFiles(role)), false, at);
+      this.add(role.id, loadExpertFiles(roleFiles(role)), 'role', at);
+    }
+    for (const { id, archive } of this.records.packages()) {
+      const { files, problems } = unpackExpert(archive);
+      this.add(id, loadExpertFiles(files, problems), 'own', at);
     }
   }
 
-  private add(name: string, result: LoadResult, startOn: boolean, at: string): void {
+  private add(name: string, result: LoadResult, origin: ExpertOrigin, at: string): void {
     if (!result.ok) {
       this.skip(name, result.problems);
       return;
@@ -105,9 +119,10 @@ export class ExpertRegistry implements OnModuleInit {
       this.skip(name, [`the id "${manifest.id}" is already used by another expert`]);
       return;
     }
-    this.records.ensure(manifest.id, startOn, at);
+    this.records.ensure(manifest.id, origin === 'builtin', at);
     this.records.recordVersion(manifest.id, manifest.version, contentHash, at);
     this.loaded.set(manifest.id, result.expert);
+    this.originals.set(manifest.id, { origin, files: result.files });
   }
 
   private skip(folder: string, problems: string[]): void {
@@ -117,6 +132,10 @@ export class ExpertRegistry implements OnModuleInit {
 
   get(id: string): LoadedExpert | null {
     return this.loaded.get(id) ?? null;
+  }
+
+  original(id: string): ExpertOriginal | null {
+    return this.originals.get(id) ?? null;
   }
 
   all(): LoadedExpert[] {

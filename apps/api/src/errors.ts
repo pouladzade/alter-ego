@@ -29,6 +29,10 @@ export function notFound(resource: string, id: string): AppException {
   return new AppException('NOT_FOUND', `${resource} not found: ${id}`, 404);
 }
 
+export function conflict(message: string): AppException {
+  return new AppException('CONFLICT', message, 409);
+}
+
 export function validation(message: string): AppException {
   return new AppException('VALIDATION', message, 400);
 }
