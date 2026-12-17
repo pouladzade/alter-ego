@@ -8,6 +8,7 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Sound on or off in the header of every page. Off stops the voice at once.
 - Network: an expert that finds relevant people on LinkedIn and connects you with them. It chooses the
   people itself, inside your limits, and never asks the same person twice.
 - New roles: give the clone a new responsibility on the Experts page or in the conversation. Each
@@ -56,6 +57,11 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- Answers of the clone show real tables, lists and links instead of their signs, and the message box no
+  longer covers them. The clone also answers in fewer words.
+- Reading aloud leaves out formatting signs, addresses and tables. Every sound switch changes the same
+  setting.
+- A task with several actions no longer stops early because of the pause between two of them.
 - Questions with a question mark or extra words now find facts and documents. Before, every word had
   to match.
 - Uploading a deleted document again brings it back instead of hiding it.

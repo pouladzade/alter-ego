@@ -43,6 +43,12 @@ Rules for new screens:
 
 **Home** — the state of the clone in words, a pathway that lights only while that expert really
 uses a tool, the last exchange of the conversation, and the message box with the microphone.
+With something to read, the core gets smaller and the answer gets the room; the message box never covers it.
+Answers show tables, lists and links. HTML stays text and pictures are never loaded, because a text can
+come from a website. The clone answers in a few lines and goes into detail only when asked.
+
+**Sound** (header of every page) — reads replies aloud, or not. Off ends at once what is being read. There is
+one setting; Settings and the spoken command "mute" change the same one.
 
 **Tasks** (Control) — what runs now, the queue, what finished, and a live timeline of every step
 and error ([20](20-browser-agent.md)). Clicking a task opens its details with what was asked, the

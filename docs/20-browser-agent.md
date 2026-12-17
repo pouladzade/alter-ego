@@ -13,10 +13,11 @@ document describes what is built today.
 
 **Network** is the first expert built only from files. "Connect with people" looks for people who
 fit the owner's goals, chooses them itself, and clicks Connect, without a note. It starts with at most 15 a
-day, inside the one total. Every person is written down before the click and never asked twice. Tested with
-the real browser tool and the real agent on made-up pages. The button names on the real site, above all
-the German ones, are not confirmed yet, so the owner should watch the first run. An unknown button is
-refused, not guessed.
+day, inside the one total. Every person is written down before the click and never asked twice. The
+first real run (2026-12-17, started by the owner) sent 3 of 10 invitations, all shown as pending, then stopped early: one
+wait of the browser tool lasts at most 30 seconds, the pause between two actions was longer, and the agent
+gave up. It is now told how to wait and to go on; the test with the real agent uses a pause of 75 seconds.
+The German button names are not confirmed yet. An unknown button is refused, not guessed.
 
 ## How it fits together
 
