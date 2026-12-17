@@ -1,3 +1,4 @@
+import { appVersion } from '@alter-ego/shared';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
@@ -36,7 +37,7 @@ describe('health endpoint (e2e)', () => {
 
     const body = res.body as HealthReport;
     expect(body.status).toBe('ok');
-    expect(body.version).toBe('0.2.0');
+    expect(body.version).toBe(appVersion);
 
     // Real, honest status: storage and search work; unimplemented capabilities
     // are reported unavailable rather than faked as complete.

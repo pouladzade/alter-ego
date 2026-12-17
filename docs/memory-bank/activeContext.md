@@ -5,6 +5,8 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-17)
 
+- **Release 0.3.0 (2026-12-17):** the owner approved publishing everything since 0.2.0 (the local branches up to
+  `feat/system-log`) as 0.3.0: one pull request into `main`, tag `v0.3.0`, GitHub release with the changelog.
 - **System log (branch `feat/system-log`, local):** the owner asked for a comprehensive log of backend and frontend
   (2026-12-17); the Problems page alone was not that. One timeline in `logs/system/<day>.jsonl` plus the window's own
   folder; writer and reader `apps/api/src/logs/system-log.ts`, requests `request-log.ts`, experts `agent-log.ts`, page
