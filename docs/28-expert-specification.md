@@ -311,7 +311,8 @@ A capability is reviewed core code with four duties:
 | `message`        | Tells the owner something on the board               |
 
 A missing ability, such as a bank connection, is a new capability and a core release. Afterwards
-every expert can use it.
+every expert can use it. Planned ways to reach a service without the browser are in
+[29](29-checks-and-connectors.md).
 
 ### The browser capability
 

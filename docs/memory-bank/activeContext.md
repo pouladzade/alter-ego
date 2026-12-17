@@ -53,6 +53,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   `schedule` (migration 018), routes, four chat tools, "At set times" in the start form and a Schedule page. The clock
   acts with `standingOrderContext`, only for rows an owner context wrote. Checked with made-up time in tests, the
   pages in a throwaway copy, and the real chat model on made-up data. Not yet seen: a scheduled run on a real site.
+- **Planned work made safer (2026-12-17, branch `feat/safe-checks`, local):** the clock uses `AgentRunner.startOnly`, so
+  only its own tasks run; Start during such a run widens it to the whole queue (`onlyPlanned` in the runner status).
+  Reports of planned work carry `source: schedule` and the task id; `earlier-talk.ts` gives the chat agent the id and not the text.
+- **Checks and connectors designed, not built:** [29](../29-checks-and-connectors.md). First slice: memory of what was seen.
+  To test first: whether a Gmail page gives a stable address per message. The Gmail API for reading waits for the owner.
 - **Not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,
   `.vault`, `.expert`), [27](../27-expert-platform.md) (experts, effects, limits), [28](../28-expert-specification.md) (the expert contract), and a new
   seven-phase roadmap ([12](../12-roadmap-validation.md)). All affected documents were updated

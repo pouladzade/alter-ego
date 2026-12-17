@@ -45,6 +45,7 @@ When two documents differ, the home wins and the other is corrected.
 | Vault, documents, photo rules, encryption, formats  | [26](26-file-system.md)                     |
 | Facts, trust, voice, context                        | [03](03-memory-knowledge-graph.md)          |
 | Tables                                              | [04](04-data-model.md)                      |
+| Regular checks, news, access without the browser    | [29](29-checks-and-connectors.md)           |
 | Order of work and what counts as finished           | [12](12-roadmap-validation.md)              |
 | What the owner decided                              | [13](13-decisions.md)                       |
 | What the agent does today                           | [20](20-browser-agent.md)                   |
@@ -79,16 +80,17 @@ When two documents differ, the home wins and the other is corrected.
 
 ### Experts and acting
 
-| Document                                                | Purpose                                                      |
-| ------------------------------------------------------- | ------------------------------------------------------------ |
-| [27 — Expert platform](27-expert-platform.md)           | The idea, what is strong and weak, context                   |
-| [28 — Expert specification](28-expert-specification.md) | The contract: manifest, tasks, limits, gate, ledger, screens |
-| [09 — Life areas and experts](09-domains.md)            | Planned experts and the Linux expert                         |
-| [07 — Agents and workflows](07-agents-workflows.md)     | Durability, unknown outcomes, handover                       |
-| [08 — Interaction and UI](08-interaction-ui.md)         | Screens today and planned                                    |
-| [15 — API and tool contracts](15-api-tool-contracts.md) | Application, provider, event, and tool interfaces            |
-| [20 — Browser-first agent](20-browser-agent.md)         | What runs today: board, queue, limits, gate, ledger          |
-| [22 — Voice plan](22-voice-plan.md)                     | Speaking to the agent and hearing replies                    |
+| Document                                                  | Purpose                                                      |
+| --------------------------------------------------------- | ------------------------------------------------------------ |
+| [27 — Expert platform](27-expert-platform.md)             | The idea, what is strong and weak, context                   |
+| [28 — Expert specification](28-expert-specification.md)   | The contract: manifest, tasks, limits, gate, ledger, screens |
+| [29 — Checks and connectors](29-checks-and-connectors.md) | Planned: regular checks, news, access without the browser    |
+| [09 — Life areas and experts](09-domains.md)              | Planned experts and the Linux expert                         |
+| [07 — Agents and workflows](07-agents-workflows.md)       | Durability, unknown outcomes, handover                       |
+| [08 — Interaction and UI](08-interaction-ui.md)           | Screens today and planned                                    |
+| [15 — API and tool contracts](15-api-tool-contracts.md)   | Application, provider, event, and tool interfaces            |
+| [20 — Browser-first agent](20-browser-agent.md)           | What runs today: board, queue, limits, gate, ledger          |
+| [22 — Voice plan](22-voice-plan.md)                       | Speaking to the agent and hearing replies                    |
 
 ### Plan and decisions
 

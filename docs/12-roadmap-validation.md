@@ -35,6 +35,15 @@ flowchart LR
 may interrupt them or add an approval to them ([27](27-expert-platform.md)). Which experts come
 when is in [09](09-domains.md).
 
+**Checks and connectors** are planned, not built ([29](29-checks-and-connectors.md)). They are not a phase of their own;
+each part comes when what it needs exists:
+
+| Part                                                                   | After                                                 | Finished when                                                              |
+| ---------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------- |
+| Checks that remember, "What's new" on Home, quiet hours                | Phase 2                                               | The same item is told once; a planted email starts nothing                 |
+| Gmail reading without the browser (owner decides first), then calendar | Phase 4, because of the vault                         | A look with nothing new calls no model; the service itself refuses sending |
+| MCP servers                                                            | Phase 3, because of the sandbox, and only when needed | A hostile test server reaches no file and no host outside its list         |
+
 Phase 3 and phase 4 can overlap: the undo journal and allowed folders from phase 3 are reused
 by the catalogue in phase 4.
 

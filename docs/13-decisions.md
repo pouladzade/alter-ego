@@ -49,6 +49,7 @@ adoption. Do not present proposals as working features
 | Email and LinkedIn job applications are the main prototype | Settled | They are the first two experts and prove the platform. Everything else comes after ([12](12-roadmap-validation.md), [28](28-expert-specification.md)). |
 | A Linux expert is the first new one after it               | Settled | An AI shell that also finds and fixes system problems. Apartment, shopping, social networks, and tax refund follow ([12](12-roadmap-validation.md)).   |
 | Websites are used through the browser                      | Settled | Confirms 2026-12-15 for new sites. The owner accepts the risk per site; the core stops a site at the first warning ([27](27-expert-platform.md)).      |
+| Regular checks and connectors are planned, not built now   | Settled | Checks that remember come first, connectors later, browser first stays ([29](29-checks-and-connectors.md)).                                            |
 
 **Design choices made from these decisions (Proposed, each with a gate):** the container and
 its three kinds; the open `age` envelope for exports; JSON and Markdown only; separate keys
@@ -58,18 +59,20 @@ routine ones allowed once by kind (owner agreed 2026-12-17); no merging of two c
 
 **Considered and rejected:**
 
-| Idea                          | Why not                                                      |
-| ----------------------------- | ------------------------------------------------------------ |
-| A private binary format       | Locks the owner out of their own data without the app        |
-| Files and database both live  | Two truths drift apart                                       |
-| Several vaults on two levels  | One vault for secrets is simpler; other documents need rules |
-| Photos and videos in a vault  | They are not secrets; rules and gatekeepers fit them better  |
-| Meaning search in the vault   | Secrets are found by name                                    |
-| YAML                          | Another parser, and it guesses types                         |
-| A short summary as the `.ego` | Loses where facts came from and what they replaced           |
-| `.vault` for a tax advisor    | They do not have the app; a share package uses ordinary PDFs |
-| A separate vector server      | One person on one laptop does not need it                    |
-| Program code inside experts   | Installing a skill would mean running unknown code           |
+| Idea                                | Why not                                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------ |
+| A private binary format             | Locks the owner out of their own data without the app                                            |
+| Files and database both live        | Two truths drift apart                                                                           |
+| Several vaults on two levels        | One vault for secrets is simpler; other documents need rules                                     |
+| Photos and videos in a vault        | They are not secrets; rules and gatekeepers fit them better                                      |
+| Meaning search in the vault         | Secrets are found by name                                                                        |
+| YAML                                | Another parser, and it guesses types                                                             |
+| A short summary as the `.ego`       | Loses where facts came from and what they replaced                                               |
+| `.vault` for a tax advisor          | They do not have the app; a share package uses ordinary PDFs                                     |
+| A separate vector server            | One person on one laptop does not need it                                                        |
+| Webhooks                            | The app accepts connections from this computer only                                              |
+| Connectors that rate their own risk | The core or the owner classifies; unknown counts as outgoing ([29](29-checks-and-connectors.md)) |
+| Program code inside experts         | Installing a skill would mean running unknown code                                               |
 
 ## Foundations decisions (resolved 2026-12-13)
 
@@ -205,6 +208,8 @@ remain unexercised, and browser dispatch is still disabled
    [26](26-file-system.md), owner review.
 5. Which deployment mode serves later phone access? — later stage
    ([02](02-architecture.md)).
+6. May Gmail be read through Google's API with reading access only? It would change the decision of 2026-12-15 —
+   owner, before that slice ([29](29-checks-and-connectors.md)).
 
 ## Change policy
 

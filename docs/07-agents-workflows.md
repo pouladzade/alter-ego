@@ -125,17 +125,20 @@ new jobs") or with "At set times" in the start form of an expert. A clock in the
 - **When:** on chosen days at a time, every few hours, or one time. Times are the local time of the computer,
   so nine stays nine when the clocks change. (Counts per day still follow UTC.)
 - **At its time** the task goes into the same queue as if the owner had pressed the button, and the runner
-  starts with everything that waits there. Limits, questions, the switch of the expert and autopilot hold as always. A
+  does this task only. What the owner left waiting keeps waiting until Start is pressed. Limits, questions, the switch of the expert and autopilot hold as always. A
   schedule never gives an expert more than it has.
 - **Never twice:** the next time is written before anything starts. While the last one is still open, no second
   one is added.
 - **Missed times** (computer off, or autopilot off) are made up for once, unless the next time is less than an hour away.
 - **Stop** stays stop: what the clock queued earlier does not start again by itself before its next time. After a
   break it tries again every five minutes. With the count of today used up it waits for its next time.
-- **Afterwards** the clone says in the conversation how it went.
+- **Afterwards** the app says in the conversation how it went. That text can quote emails and websites, so it is
+  shown to the owner but never given to the chat agent as its own words; the agent gets the task id and reads the
+  result with a tool, as data.
 - A task whose file leaves `schedule` out of `can_start` cannot be repeated, such as applying to one job.
 
-Not built: budgets per goal, and schedules that run on another computer.
+Not built: checks that remember what they have seen ([29](29-checks-and-connectors.md)), budgets per goal, and
+schedules that run on another computer.
 
 ## Failure semantics
 
