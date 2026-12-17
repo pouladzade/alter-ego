@@ -1,7 +1,7 @@
 # ux-notes.md — Cortex
 
 1. One intelligence, not twelve dashboards. The sphere represents a single assistant; screens stay connected to that identity.
-2. No simulated thinking. Highlight pathways only when real tool events occur.
+2. No simulated thinking. The core moves by its real state, and pathways light up only when real tool events occur.
 3. Autopilot is not execution. Scheduling permission and actual activity have independent labels.
 4. Control outranks spectacle. Stop is reachable from every authenticated screen during execution.
 5. Keep evidence close to the brain. Live activity sits beside the core; errors persist in task details and the audit log.
@@ -21,4 +21,4 @@
 
 ## Verification
 
-Palette combinations were numerically checked for contrast and the sprite has 50 symbols. This is a specification, not a tested React interface.
+Palette combinations were numerically checked for contrast and the sprite has 55 symbols. This is a specification, not a tested React interface.

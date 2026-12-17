@@ -4,6 +4,23 @@
 
 The central neural sphere is the visual identity.
 
+**Direction of 2026-12-17 (owner): a living core, animated like Siri.** `cortex-prototype.html` is the reference. A fluid sphere (WebGL) sits inside the existing 96-point mesh. The list under "Behavior" still names the events; the table says how the living core shows them. The static SVG stays as the fallback.
+
+| State | Shown when | Motion |
+|---|---|---|
+| Ready | Connected, nothing to do | Slow breathing, dim |
+| Listening | Microphone on | Waves follow the real voice level, cyan first |
+| Thinking | The model is working | Fast swirl, sparks along the mesh |
+| Working | A tool call runs | Steady flow, a pulse travels to the area in use |
+| Speaking | A reply is read aloud | Waves follow the spoken voice, violet first |
+| Needs you | Something waits for the owner | Slow, amber |
+| Problem | A task failed | Slow, red |
+| Not connected | No runtime | Grey, still |
+
+- A small core sits in the header of every page and in every question only the core may ask.
+- The state always comes from a real event and is also written as text.
+- Reduced motion: one still frame per state. High contrast: mesh only. No WebGL: mesh only.
+
 - Inline SVG, viewBox 0 0 800 520. Center (400,260), radius 136.
 - 96 vertices on a Fibonacci sphere, rotated 18 degrees around Y and 12 around X, projected orthographically.
 - Connect each vertex to its three nearest neighbors. Draw rear edges before front edges.
@@ -11,7 +28,7 @@ The central neural sphere is the visual identity.
 - The core halo is the only permitted decorative glow.
 - The geometry is abstract, not a visualization of model neurons or hidden reasoning.
 
-Orbit destinations: Memory, Documents, Cases, Mail & Jobs, Approvals, Grants, Activity, Chat.
+Orbit destinations: five areas in the new navigation (Work, Experts, Knowledge, Control, Needs you). Until it is built: Memory, Documents, Cases, Mail & Jobs, Approvals, Grants, Activity, Chat.
 
 Destination buttons are real HTML links positioned over the decorative SVG: icon, text label, optional actual status, minimum 44px target. There is also an independent keyboard-accessible navigation menu. On mobile they reflow to two-column links.
 
