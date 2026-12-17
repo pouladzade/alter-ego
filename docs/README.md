@@ -38,6 +38,7 @@ built it says so; the implemented state is in
 | [22 — Voice plan](22-voice-plan.md)                               | Plan for speaking to the agent and hearing replies         |
 | [23 — Claude and Cline workflow](23-claude-cline-workflow.md)     | How lead and worker agents split and verify the work       |
 | [24 — Embeddings plan](24-embeddings-plan.md)                     | Local multilingual embeddings and hybrid search plan       |
+| [25 — Backlog and work tracking](25-backlog-practice.md)          | Issues, board, sprints and how agents take work            |
 
 ## Settled direction
 
