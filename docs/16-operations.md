@@ -100,8 +100,9 @@ quitting it never stops the clone. `deploy.sh` installs it with the app (`tools/
   Escape closes. It is a GNOME shortcut, so change it in Settings, Keyboard, Custom Shortcuts.
 - **Updates:** the window changes to a new version by itself when nobody uses it and it does not listen or speak.
 
-**Once, on Ubuntu:** Ubuntu allows the sandbox only to programs it knows by name. Without this permission the window does
-not start; it is never started without the sandbox instead.
+**Once, on Ubuntu:** Ubuntu allows the sandbox only to programs it knows by name. Without this permission the window
+cannot start, and it is never started without the sandbox instead. The first time you open it, it asks for this and then
+for your password. If you refuse, the app opens in the browser. The same by hand:
 
 ```bash
 sudo install -m 644 ~/.local/lib/alter-ego/current/tools/desktop/apparmor-alter-ego-window /etc/apparmor.d/alter-ego-window
