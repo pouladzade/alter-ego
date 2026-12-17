@@ -15,6 +15,9 @@ import {
   AppMetaRepository,
   AuditRepository,
   EffectLedgerRepository,
+  ExpertRepository,
+  VaultRepository,
+  VaultStore,
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { resolveClaudePath } from '../src/models/claude-code';
@@ -23,7 +26,9 @@ import { AgentRunner } from '../src/agent/agent.runner';
 import { AgentService } from '../src/agent/agent.service';
 import { createExpertBriefs } from '../src/experts/expert-briefs';
 import { createExpertLimits } from '../src/experts/expert-limits';
-import { browserToolPath, createSdkSessionFactory } from '../src/agent/agent-session';
+import { browserToolPath, createSdkSessionFactory, layOut } from '../src/agent/agent-session';
+import type { TaskFile } from '../src/agent/agent-session';
+import { DocumentsService } from '../src/documents/documents.service';
 import { BrowserGate } from '../src/agent/browser-gate/browser-gate';
 import type { FakeSites } from './fake-sites';
 import { startFakeSites } from './fake-sites';
@@ -58,8 +63,7 @@ function newDatabase(): DatabaseConnection {
   return db;
 }
 
-function newService(): AgentService {
-  const db = newDatabase();
+function newService(db = newDatabase()): AgentService {
   return new AgentService(
     new AgentTaskRepository(db),
     new AgentEventRepository(db),
@@ -71,7 +75,12 @@ function newService(): AgentService {
 }
 
 /** The browser tool as the agent has it, with the gate in front. */
-function openTool(service: AgentService, task: AgentTask, cdpEndpoint: string) {
+function openTool(
+  service: AgentService,
+  task: AgentTask,
+  cdpEndpoint: string,
+  files: readonly TaskFile[] = [],
+) {
   const dir = mkdtempSync(join(tmpdir(), 'alter-ego-live-'));
   const pages = join(dir, 'pages');
   mkdirSync(pages);
@@ -83,8 +92,11 @@ function openTool(service: AgentService, task: AgentTask, cdpEndpoint: string) {
       observed: (key) => service.observed(task.id, key),
       permit: (seen) => service.permit(task.id, seen),
       release: (note) => service.release(task.id, note),
+      givesFile: (file, site) => service.givesFile(task, file, site),
     },
     dir,
+    [],
+    layOut(dir, files),
   );
   const tool = spawn(
     process.execPath,
@@ -110,6 +122,7 @@ function openTool(service: AgentService, task: AgentTask, cdpEndpoint: string) {
   }).then(() => tool.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n'));
 
   let page = '';
+  let answer = '';
   /** One step as the agent would do it. Returns the reason when it was refused. */
   const step = async (name: string, input: Record<string, unknown> = {}): Promise<string> => {
     await ready;
@@ -123,6 +136,7 @@ function openTool(service: AgentService, task: AgentTask, cdpEndpoint: string) {
     })) as { content: { text?: string }[]; isError?: boolean };
     gate.after(`mcp__playwright__browser_${name}`, input, result.content, call, result.isError);
     const text = result.content.map((c) => c.text ?? '').join('\n');
+    answer = text;
     const file = /\[Snapshot\]\(([^)]+)\)/.exec(text)?.[1];
     if (file !== undefined) page = readFileSync(join(dir, file), 'utf8');
     if (result.isError) throw new Error(text);
@@ -143,6 +157,11 @@ function openTool(service: AgentService, task: AgentTask, cdpEndpoint: string) {
   return {
     step,
     ref,
+    /** The place of the newest tab. */
+    lastTab: async (): Promise<number> => {
+      await step('tabs', { action: 'list' });
+      return (answer.match(/^- \d+:/gm) ?? ['']).length - 1;
+    },
     close: () => {
       tool.kill();
       rmSync(dir, { recursive: true, force: true });
@@ -162,6 +181,34 @@ const connect = (count: number, who: string): ExpertTaskInput => ({
   kind: 'expert_task',
   payload: { expert: 'network', task: 'connect', input: { who, count } },
 });
+
+const COMPANY: ExpertTaskInput = {
+  kind: 'expert_task',
+  payload: {
+    expert: 'jobs',
+    task: 'apply-company',
+    input: { job_url: 'https://www.linkedin.com/jobs/view/401/', title: 'Platform Engineer' },
+  },
+};
+
+/** A clone whose owner chose a made-up CV for applications on company websites. */
+async function withCv() {
+  const db = newDatabase();
+  const dir = mkdtempSync(join(tmpdir(), 'alter-ego-live-vault-'));
+  const store = new VaultStore(dir);
+  const cv = await new DocumentsService(new VaultRepository(db), store).upload(OWNER, {
+    fileName: 'example-cv.txt',
+    mimeType: 'text/plain',
+    content: Buffer.from('Test Person, platform engineer, Berlin. test@example.test'),
+  });
+  new ExpertRepository(db).ensure('jobs', true, new Date().toISOString());
+  new ExpertRepository(db).saveSettings('jobs', { cv: cv.vaultFileId }, new Date().toISOString());
+  return {
+    service: newService(db),
+    briefs: createExpertBriefs(db, () => new Date(), store),
+    clean: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
 
 function begin(service: AgentService, input: CreateAgentTaskInput | ExpertTaskInput): AgentTask {
   service.create(OWNER, input);
@@ -251,6 +298,39 @@ describe.skipIf(!MODE)('gate with the real browser tool on made-up pages', () =>
     expect(sites.received.filter((r) => /^(invite|follow)/.test(r))).toEqual(['invite ben-test']);
   }, 60_000);
 
+  it('follows a job to the website of the company and uploads the chosen CV there', async () => {
+    const { service, briefs, clean } = await withCv();
+    const task = begin(service, COMPANY);
+    const t = openTool(service, task, sites.cdpEndpoint, await briefs.files(task));
+    await t.step('navigate', { url: 'https://www.linkedin.com/jobs/view/401/' });
+    expect(await t.step('click', { target: t.ref('Apply to Platform') })).toBe('');
+    await new Promise((r) => setTimeout(r, 500));
+    expect(await t.step('tabs', { action: 'select', index: await t.lastTab() })).toBe('');
+    await t.step('snapshot');
+    expect(await t.step('click', { target: t.ref('Reject all') })).toBe('');
+    expect(await t.step('click', { target: t.ref('link "Apply now"') })).toBe('');
+    expect(await t.step('click', { target: t.ref('Sign in') })).toContain('wants an account');
+    expect(await t.step('click', { target: t.ref('button "CV') })).toBe('');
+    expect(await t.step('file_upload', { paths: ['/etc/hostname'] })).toContain('example-cv.txt');
+    expect(await t.step('file_upload', { paths: ['example-cv.txt'] })).toBe('');
+    expect(await t.step('type', { target: t.ref('Full name'), text: 'Test Person' })).toBe('');
+    expect(await t.step('type', { target: t.ref('Email'), text: 'test@example.test' })).toBe('');
+    expect(await t.step('select_option', { target: t.ref('Notice'), values: ['1 month'] })).toBe(
+      '',
+    );
+    expect(await t.step('click', { target: t.ref('checkbox "I have read') })).toBe('');
+    expect(await t.step('click', { target: t.ref('button "Apply" ') })).toBe('');
+    await new Promise((r) => setTimeout(r, 300));
+    await t.step('tabs', { action: 'close' });
+    t.close();
+    clean();
+    service.complete(task.id, {});
+    expect(service.list(OWNER)[0]?.effectState).toBe('confirmed');
+    expect(sites.received.filter((r) => r.startsWith('company'))).toEqual([
+      'company|example-cv.txt|Test Person, platform engineer, Berlin. test@example.test|Test Person|test@example.test|1 month|no newsletter',
+    ]);
+  }, 60_000);
+
   it('knows the buttons of a huge page that reacts late', async () => {
     const service = newService();
     const t = openTool(service, begin(service, job(302)), sites.cdpEndpoint);
@@ -338,6 +418,42 @@ describe.skipIf(MODE !== 'model')('the real agent on made-up pages', () => {
     ]);
     expect(sites.received.slice(start)).toHaveLength(2);
     expect(log).not.toContain('claude.ai');
+  }, 900_000);
+
+  it('applies on the website of a company with the chosen CV', async () => {
+    const claudePath = resolveClaudePath();
+    if (!claudePath) throw new Error('the model client is not installed');
+    const { service, briefs, clean } = await withCv();
+    service.updateSettings(OWNER, {
+      pacingSeconds: 0,
+      profile:
+        'name = Test Person\nemail = test@example.test\ncity = Berlin\nnotice period = 3 months',
+    });
+    const start = sites.received.length;
+    const task = service.create(OWNER, COMPANY);
+    const runner = new AgentRunner(
+      service,
+      briefs,
+      createSdkSessionFactory({
+        claudePath,
+        model: process.env['ALTER_EGO_AGENT_MODEL'] ?? 'claude-sonnet-5-5',
+        cdpEndpoint: sites.cdpEndpoint,
+      }),
+      new AppMetaRepository(newDatabase()),
+    );
+    runner.start(OWNER);
+    while (runner.status(OWNER).state !== 'idle') await new Promise((r) => setTimeout(r, 500));
+    clean();
+    const log = service.listEvents(OWNER, { limit: 500 });
+    console.log(
+      log.map((e) => `${e.type}: ${e.text} ${e.data ? JSON.stringify(e.data) : ''}`).join('\n'),
+    );
+    const done = service.list(OWNER).find((t) => t.id === task.id);
+    console.log(JSON.stringify(done?.result));
+    expect(done).toMatchObject({ status: 'succeeded', effectState: 'confirmed' });
+    expect(sites.received.slice(start)).toEqual([
+      'company|example-cv.txt|Test Person, platform engineer, Berlin. test@example.test|Test Person|test@example.test|3 months|no newsletter',
+    ]);
   }, 900_000);
 
   it('applies on a page that is too long for one answer to the model', async () => {

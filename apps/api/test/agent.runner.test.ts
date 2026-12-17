@@ -131,7 +131,7 @@ describe('buildTaskPrompt', () => {
     expect(prompt).toContain(
       readFileSync(join(__dirname, '../../../experts/jobs/content/instructions.md'), 'utf8').trim(),
     );
-    expect(prompt).toContain('Your task now: Apply to a job');
+    expect(prompt).toContain('Your task now: Apply on LinkedIn (Easy Apply)');
     expect(prompt).toContain('Link to the job: https://www.linkedin.com/jobs/view/1/');
     expect(prompt).toContain('Answers for this job:\n- work permit = Example Work Permit');
     expect(prompt).toContain("Done means: The job is in LinkedIn's Applied list.");

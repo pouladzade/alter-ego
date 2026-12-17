@@ -7,6 +7,7 @@ import {
   EffectLedgerRepository,
   ExpertActivityRepository,
   ExpertRepository,
+  VaultRepository,
   LimitRuleRepository,
   ScheduleRepository,
   allMigrations,
@@ -90,7 +91,7 @@ function setup() {
   registry.reload();
   const rules = new LimitRuleRepository(db);
   const activity = new ExpertActivityRepository(db);
-  const limits = new ExpertLimits(registry, records, rules, activity);
+  const limits = new ExpertLimits(registry, records, rules, activity, new VaultRepository(db));
   const audit = new AuditRepository(db);
   const agent = new AgentService(
     new AgentTaskRepository(db),

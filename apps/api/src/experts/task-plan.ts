@@ -7,6 +7,7 @@ import type {
   TaskAbout,
 } from '@alter-ego/shared';
 import { OUTGOING_EFFECTS, expertTaskPayloadSchema } from '@alter-ego/shared';
+import { linkedinJobId } from '@alter-ego/storage';
 import type { EffectTarget } from '@alter-ego/storage';
 import type { LoadedExpert } from './expert-loader';
 
@@ -47,6 +48,8 @@ export interface TaskPlan {
   max: number;
   link: string | null;
   repeats: boolean;
+  /** The address where a task begins that may go wherever its pages lead; null: only `sites`. */
+  start: string | null;
   /** What one action is about; null when the template needs an item that is not known. */
   target: (seen: SeenAction | null) => EffectTarget | null;
 }
@@ -85,6 +88,25 @@ function allText(value: unknown): string[] {
   if (value !== null && typeof value === 'object') return Object.values(value).flatMap(allText);
   const one = asText(value);
   return one === '' ? [] : [one];
+}
+
+/**
+ * A link as the name of one thing. A LinkedIn job is the same one in every form of its address and
+ * for every task, so nobody applies twice; elsewhere the parts that only track visitors do not count.
+ */
+function sameLink(value: string): { text: string; job: boolean } {
+  try {
+    const url = new URL(value);
+    const job = /(^|\.)linkedin\.com$/.test(url.hostname) ? linkedinJobId(value) : null;
+    if (job !== null) return { text: `linkedin:job:${job}`, job: true };
+    url.hash = '';
+    for (const name of [...url.searchParams.keys()]) {
+      if (/^(utm_.*|gclid|fbclid|trk|trackingid|refid)$/i.test(name)) url.searchParams.delete(name);
+    }
+    return { text: url.href.replace(/\/$/, '').toLowerCase(), job: false };
+  } catch {
+    return { text: value, job: false };
+  }
 }
 
 /** Whether the app can carry out this task of a file-defined expert today. */
@@ -127,6 +149,7 @@ export function planOf(
     max: Number.isInteger(asked) && asked > 0 ? asked : 1,
     link: task.each?.link ?? null,
     repeats: task.each !== undefined,
+    start: task.follow === undefined ? null : value(task.follow),
     target: (seen) => {
       // A task that writes its own words is only known by them at the moment of sending.
       const ownWords = task.writes === 'own_words';
@@ -135,13 +158,18 @@ export function planOf(
         return null;
       }
       const contentHash = sha256(ownWords ? (seen?.content ?? '') : written);
+      const site = seen?.site ?? manifest.sites[0] ?? '';
+      if (task.follow !== undefined && template === `{${task.follow}}`) {
+        const { text, job } = sameLink(value(task.follow));
+        return { key: job ? text : `${prefix}${text}`, site, contentHash };
+      }
       const key = template.replace(/\{([^}]*)\}/g, (_, name: string) => {
         if (name === 'item') return seen?.item ?? '';
         if (name === 'content') return contentHash;
         if (name === 'today') return now.toISOString().slice(0, 10);
         return value(name).trim().toLowerCase();
       });
-      return { key: `${prefix}${key}`, site: seen?.site ?? manifest.sites[0] ?? '', contentHash };
+      return { key: `${prefix}${key}`, site, contentHash };
     },
   };
 }

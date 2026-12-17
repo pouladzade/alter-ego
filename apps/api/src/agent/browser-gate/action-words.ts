@@ -34,6 +34,21 @@ const EFFECT_WORDS = {
 const SHORT_FINAL =
   /^(submit|send|apply|buy|order|pay|post|publish|delete|sign)( (now|it|all|application|message|email|order|reply|comment|draft))?$/;
 
+/** "Apply" on a job page leads to the form; the button under the form sends it. */
+const APPLY =
+  /^(apply\b|i.?m interested\b|start (your |the )?application\b|((jetzt|hier|online|direkt|gleich|zur|jetzt online) )*(bewerben|bewerbung)\b(?!.*(senden|absenden|abschicken|einreichen)))/;
+const SENDS = /\b(submit|send)\b/;
+/** Ways in that need an account, or that hand over the profile of another one. */
+const ACCOUNT =
+  /^((sign|log) ?(in|on|up)\b|register\b|(create|set up|open) (an |your |my |a )?(new |free |candidate )?(account|profile)\b|(hier |jetzt )?(registrieren|anmelden|einloggen)\b|(neues )?(konto|profil) (erstellen|anlegen)\b)/;
+const OTHER_ACCOUNT =
+  /\b(with|via|mit|using)\b.{0,12}\b(linkedin|indeed|google|facebook|xing|apple|github|microsoft|seek|stepstone)\b/;
+const SECRET_FIELD =
+  /^((new|your|confirm|repeat|re-?enter|choose( a)?|create( a)?|neues|ihr|dein) )*(password|passwort|kennwort|passphrase)\b|^(card number|kartennummer|kreditkarte\w*|credit card|cvc|cvv|iban)\b/;
+/** Answers to what stands in the way of a page, such as a question about cookies. */
+const ANSWERS =
+  /^(accept|decline|reject|confirm|share my|annehmen|ablehnen|bestätigen|akzeptieren)\b/;
+
 export function normalize(label: string): string {
   return label
     .normalize('NFKC')
@@ -49,6 +64,24 @@ function words(label: string): number {
 
 export function isOpener(label: string): boolean {
   return OPENER.test(label) || FILTER.test(label);
+}
+
+/** Opens the form of a job. Once something is filled in, the same words send it. */
+export function isApply(label: string): boolean {
+  return APPLY.test(label) && !SENDS.test(label);
+}
+
+export function needsAccount(label: string): boolean {
+  return words(label) <= 8 && (ACCOUNT.test(label) || OTHER_ACCOUNT.test(label));
+}
+
+/** A field for a password or a card, by the words on it. A question that mentions one is not. */
+export function isSecretField(label: string): boolean {
+  return words(label) <= 5 && SECRET_FIELD.test(label);
+}
+
+export function isAnswerToPage(label: string): boolean {
+  return ANSWERS.test(label);
 }
 
 /** For buttons: would pressing it send, buy, publish or delete something? */

@@ -366,6 +366,12 @@ export class AgentService {
     }
   }
 
+  /** Writes down, before it happens, which file of the owner goes to which website. */
+  givesFile(task: AgentTask, file: string, site: string): void {
+    this.record('agent', 'document.given', task, `${file} to ${site}`);
+    this.recordEvent('status', `Gives "${file}" to ${site}.`, { taskId: task.id });
+  }
+
   /** The permitted action certainly did not happen, so the place is free again. */
   release(taskId: string, note: string): void {
     const row = this.ledger.forTask(taskId);
@@ -553,6 +559,12 @@ export class AgentService {
       // It may have found nothing to do, so a missing action is not a missing record.
       for (const open of this.ledger.rowsOf(task.id).filter((r) => r.state === 'reserved')) {
         this.ledger.settle(open.id, 'confirmed', at, 'reported and verified by the agent');
+      }
+      // A form that was sent by the button that opened it: it counts, and is never sent again.
+      const link = this.plan(task)?.start ? this.targetOf(task.kind, task.payload) : null;
+      if (link && this.ledger.rowsOf(task.id).every((r) => r.state === 'failed')) {
+        this.ledger.insert(task.id, link, 'confirmed', at, 'reported without a permit');
+        this.record('agent', 'effect.without_permit', task, null);
       }
       return;
     }

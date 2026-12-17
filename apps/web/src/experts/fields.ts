@@ -18,6 +18,7 @@ export type ControlKind =
   | 'choice'
   | 'list'
   | 'link'
+  | 'document'
   | 'table'
   | 'cards'
   | 'group'
@@ -45,6 +46,7 @@ export function controlFor(field: ExpertField, depth = 0): ControlKind {
       if (field.format === 'uri') return 'link';
       if (field.format === 'email') return 'email';
       if (field.view === 'long_text') return 'long_text';
+      if (field.view === 'document') return 'document';
       return 'text';
     case 'integer':
     case 'number':

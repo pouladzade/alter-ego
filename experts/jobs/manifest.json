@@ -3,9 +3,9 @@
   "format_version": 1,
   "expert": {
     "id": "jobs",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "name": "Jobs",
-    "summary": "Finds jobs on LinkedIn and applies with your CV.",
+    "summary": "Finds jobs on LinkedIn and applies with your CV, also on the websites of companies.",
     "icon": "job",
     "capabilities": ["browser", "documents.read", "message"],
     "sites": ["www.linkedin.com"],
@@ -16,13 +16,26 @@
     "tasks": [
       {
         "id": "apply",
-        "title": "Apply to a job",
+        "title": "Apply on LinkedIn (Easy Apply)",
         "input": "tasks/apply.input.schema.json",
         "result": "tasks/apply.result.schema.json",
         "effects": ["observe", "submit", "disclose"],
         "target": "{input.job_url}",
         "exact": ["input.job_url"],
         "confirm": "The job is in LinkedIn's Applied list.",
+        "can_start": ["owner", "chat"]
+      },
+      {
+        "id": "apply-company",
+        "title": "Apply on a company website",
+        "input": "tasks/apply-company.input.schema.json",
+        "result": "tasks/apply-company.result.schema.json",
+        "effects": ["observe", "submit", "disclose"],
+        "target": "{input.job_url}",
+        "follow": "input.job_url",
+        "uploads": ["settings.cv"],
+        "writes": "own_words",
+        "confirm": "The website of the company says that it got the application.",
         "can_start": ["owner", "chat"]
       },
       {

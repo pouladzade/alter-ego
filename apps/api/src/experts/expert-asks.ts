@@ -10,6 +10,12 @@ export function asksOf(manifest: ExpertManifest): string[] {
     for (const effect of task.effects) {
       if (effect !== 'observe') lines.add(lower(EFFECT_LABEL[effect]));
     }
+    if (task.follow !== undefined) {
+      lines.add(`open any website the link of a task leads to, and act there (${task.title})`);
+    }
+    for (const upload of task.uploads) {
+      lines.add(`give away a file you choose: ${words(upload.slice('settings.'.length))}`);
+    }
     if (task.writes === 'own_words') lines.add(`write in its own words (${task.title})`);
   }
   for (const action of manifest.final_actions) lines.add(`press "${action.name}"`);

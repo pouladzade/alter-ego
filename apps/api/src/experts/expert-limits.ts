@@ -5,8 +5,10 @@ import {
   ExpertActivityRepository,
   ExpertRepository,
   LimitRuleRepository,
+  VaultRepository,
 } from '@alter-ego/storage';
 import type { ActivityLedgerRow, DatabaseConnection } from '@alter-ego/storage';
+import { chosenFiles, documentOf } from './chosen-files';
 import type { LoadedExpert } from './expert-loader';
 import { ExpertRegistry, defaultExpertSources } from './expert-registry';
 import { evaluateLimits, NO_USAGE } from './limit-evaluator';
@@ -66,7 +68,22 @@ export class ExpertLimits {
     @Inject(ExpertRepository) private readonly records: ExpertRepository,
     @Inject(LimitRuleRepository) private readonly rules: LimitRuleRepository,
     @Inject(ExpertActivityRepository) private readonly activity: ExpertActivityRepository,
+    @Inject(VaultRepository) private readonly vault: VaultRepository,
   ) {}
+
+  /** What the owner still has to choose before this task can start, as a sentence; or null. */
+  missingFile(expert: LoadedExpert, taskId: string): string | null {
+    const settings = this.records.getSettings(expert.manifest.id) ?? {};
+    const missing = chosenFiles(expert, taskId, settings, this.vault).find((c) => c.file === null);
+    return missing
+      ? `No file is chosen for "${missing.label}". Choose it on the page of ${expert.manifest.name}, under Settings.`
+      : null;
+  }
+
+  /** Whether this is the id of a document that still exists. */
+  hasDocument(id: unknown): boolean {
+    return documentOf(id, this.vault) !== null;
+  }
 
   /** May a task of this kind go ahead now? `ignorePace` asks the same without pauses and breaks. */
   judge(
@@ -84,13 +101,18 @@ export class ExpertLimits {
     if (!this.records.get(id)?.on) {
       return refuse(`${expert.manifest.name} is switched off.`);
     }
+    const missing = this.missingFile(expert, taskId);
+    if (missing !== null) {
+      return refuse(missing);
+    }
     const { sites, needs } = expert.manifest;
     const to = payload['to'];
     return evaluateLimits({
       step: {
         expert: id,
         effects: task.effects,
-        site: sites.length === 1 ? (sites[0] ?? null) : null,
+        // Where a link leads is not known before it is opened.
+        site: task.follow === undefined && sites.length === 1 ? (sites[0] ?? null) : null,
         recipients: typeof to === 'string' ? [to] : null,
         amount: null,
         documentsAllowed: needs.documents.every((group) => FREE_GROUPS.includes(group)),
@@ -159,5 +181,6 @@ export function createExpertLimits(db: DatabaseConnection, clock: () => Date): E
     records,
     new LimitRuleRepository(db),
     new ExpertActivityRepository(db),
+    new VaultRepository(db),
   );
 }

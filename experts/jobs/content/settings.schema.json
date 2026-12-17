@@ -1,6 +1,12 @@
 {
   "type": "object",
   "properties": {
+    "cv": {
+      "type": "string",
+      "view": "document",
+      "title": "Your CV",
+      "description": "Goes to the website of a company when the clone applies there. No other file is ever given away."
+    },
     "work_model": {
       "type": "string",
       "enum": ["Remote", "Hybrid", "On site"],

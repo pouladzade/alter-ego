@@ -52,9 +52,22 @@ browser session:
   English and German.
 - An `expert_task` gets only the final buttons and effects of its own file, for the item beside the button.
   It types only what the file allows.
-- Only the websites of the task's expert can be used. Scripts, uploads, network tools, shortcuts, and
-  Enter in a form are off.
+- Only the websites of the task's expert can be used, except for a task that follows a link (below). Scripts,
+  network tools, shortcuts, and Enter in a form are off. Uploads are off unless the owner chose a file for the task.
 - What cannot be checked is refused. If a tool ever runs without its check, the session ends.
+
+**Applications on company websites.** "Apply on a company website" of the jobs expert is for jobs without Easy
+Apply. The owner chooses the CV once, under Jobs, Settings. The task opens the job, follows "Apply" to the
+website of the company, fills in the form as a guest, uploads that CV, sends once, and reports success
+only when the website says that it got the application.
+
+- It goes only where its own steps lead (`trail.ts`); the owner's other tabs stay closed to it.
+- "Apply" opens the form. Once something is filled in, the same word sends it and needs a permit.
+- It makes no account, signs in nowhere, and types no password or card number. A website that insists on an
+  account is reported, not used.
+- The CV goes to one website per task. The timeline and the audit log say to which.
+- Tested with the real browser tool and the real agent on made-up pages (2026-12-17), not yet on a real company
+  website. Unusual forms, such as buttons without a name, are refused and reported.
 
 **The ledger** (`effect_ledger`, migration 014) gets a row before the button is pressed:
 

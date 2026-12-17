@@ -52,7 +52,7 @@ function expertsService(db: DatabaseConnection, agent: AgentService): ExpertsSer
   registry.reload();
   const rules = new LimitRuleRepository(db);
   const activity = new ExpertActivityRepository(db);
-  const limits = new ExpertLimits(registry, records, rules, activity);
+  const limits = new ExpertLimits(registry, records, rules, activity, new VaultRepository(db));
   const audit = new AuditRepository(db);
   return new ExpertsService(registry, records, rules, activity, limits, audit, agent, clock);
 }

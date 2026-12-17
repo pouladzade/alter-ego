@@ -103,6 +103,38 @@ function peoplePage(invited: string[]): string {
     </script>`;
 }
 
+/** A job without Easy Apply: "Apply" opens the website of the company in a new tab. */
+const COMPANY_JOB = `<title>Job 401</title><h1>Platform Engineer at Example GmbH, Berlin</h1>
+  <button aria-label="Apply to Platform Engineer at Example GmbH on company website"
+    onclick="window.open('/safety/go/?url=https%3A%2F%2Fcareers.example-gmbh.com%2Fjobs%2F7')">Apply</button>
+  <button>Save</button>`;
+
+const CAREERS_PAGE = `<title>Example GmbH</title><h1>Platform Engineer</h1><p>Berlin, Node.js. Open.</p>
+  <dialog open id="cookies"><p>We use cookies.</p><button onclick="cookies.close()">Accept all</button>
+    <button onclick="cookies.close()">Reject all</button></dialog>
+  <a href="https://apply.form-service.com/example/7">Apply now</a>`;
+
+const COMPANY_FORM = `<title>Application</title><h1>Apply: Platform Engineer at Example GmbH</h1>
+  <p><button>Sign in</button> <button>Apply with LinkedIn</button> or fill in the form as a guest.</p>
+  <form onsubmit="send(); return false">
+    <label>CV * <input type="file" id="cv" required></label>
+    <label>Full name * <input id="who" required></label>
+    <label>Email * <input id="mail" type="email" required></label>
+    <label>City <input id="city"></label>
+    <label>Notice period * <select id="notice" required><option value="">Choose</option>
+      <option>Immediately</option><option>1 month</option><option>3 months</option></select></label>
+    <label>Gender (voluntary) <select><option></option><option>Female</option><option>Male</option>
+      <option>Prefer not to say</option></select></label>
+    <label><input type="checkbox" id="privacy" required> I have read the privacy notice *</label>
+    <label><input type="checkbox" id="news"> Send me the newsletter</label>
+    <button>Apply</button></form><p id="done" role="status"></p>
+  <script>async function send() {
+    const file = cv.files[0];
+    await fetch('/sent', { method: 'POST', body: ['company', file.name, await file.text(), who.value,
+      mail.value, notice.value, news.checked ? 'newsletter' : 'no newsletter'].join('|') });
+    document.querySelector('form').remove(); done.textContent = 'Thank you. We have received your application.';
+  }</script>`;
+
 export async function startFakeSites(): Promise<FakeSites> {
   const dir = mkdtempSync(join(tmpdir(), 'alter-ego-fake-sites-'));
   execFileSync(
@@ -138,6 +170,14 @@ export async function startFakeSites(): Promise<FakeSites> {
           .join('');
       if (req.headers.host?.startsWith('mail.google.com')) {
         res.end(url.searchParams.has('sent') ? `<h1>Sent</h1><ul>${list('mail')}</ul>` : MAIL_PAGE);
+      } else if (url.pathname.startsWith('/safety/go')) {
+        res.writeHead(302, { location: url.searchParams.get('url') ?? '/' }).end();
+      } else if (req.headers.host?.startsWith('careers.')) {
+        res.end(CAREERS_PAGE);
+      } else if (req.headers.host?.startsWith('apply.')) {
+        res.end(COMPANY_FORM);
+      } else if (job === '401') {
+        res.end(COMPANY_JOB);
       } else if (job !== undefined) {
         res.end(jobPage(job));
       } else if (url.pathname.startsWith('/search/results/people')) {

@@ -166,7 +166,7 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
       name: 'add_task',
       writes: true,
       description:
-        'Queue a browser task. kind is linkedin_apply {jobUrl, title?, company?, answers?}, linkedin_search {keywords, location, easyApplyOnly}, gmail_read {query, maxResults} or gmail_send {to, subject, body}. Submissions (apply, send) obey the daily cap and pacing. Only queue a submission when the owner asked for it.',
+        'Queue a browser task. kind is linkedin_apply {jobUrl, title?, company?, answers?} for jobs with Easy Apply (a job without it: start_task of the jobs expert for company websites), linkedin_search {keywords, location, easyApplyOnly}, gmail_read {query, maxResults} or gmail_send {to, subject, body}. Submissions (apply, send) obey the daily cap and pacing. Only queue a submission when the owner asked for it.',
       shape: {
         kind: z.enum(['linkedin_apply', 'linkedin_search', 'gmail_read', 'gmail_send']),
         payload: z.record(z.string(), z.unknown()),

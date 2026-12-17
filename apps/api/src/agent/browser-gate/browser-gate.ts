@@ -1,19 +1,24 @@
 import { readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import type { AgentTask, AgentTaskKind } from '@alter-ego/shared';
 import type { EffectTarget } from '@alter-ego/storage';
 import { linkedinJobId } from '@alter-ego/storage';
 import type { TaskPlan } from '../../experts/task-plan';
 import {
+  isAnswerToPage,
+  isApply,
   isChangingButton,
   isFinalButton,
   isFinalText,
+  isSecretField,
   isUsualFinal,
+  needsAccount,
   normalize,
 } from './action-words';
 import { inDialog, itemOfButton } from './page-item';
 import type { PageNode } from './page-snapshot';
 import { ancestors, descendants, fullText, parseSnapshot, visibleText } from './page-snapshot';
+import { Trail, isOpenWebsite, tabsIn } from './trail';
 
 export type Verdict =
   { allow: true; input?: Record<string, unknown> } | { allow: false; reason: string };
@@ -31,6 +36,8 @@ export interface TaskGuard {
   plan?: TaskPlan | null;
   /** The page shows that the action with this key happened. */
   observed?(key: string): void;
+  /** A file of the owner is about to go to this website. */
+  givesFile?(name: string, site: string): void;
 }
 
 const PREFIX = 'mcp__playwright__';
@@ -133,15 +140,25 @@ export class BrowserGate {
   /** Actions that were allowed and that no page has shown as done yet. */
   private readonly unseen = new Map<string, string>();
   private visited = '';
+  /** For a task that may go where a link leads; null for one that stays on its websites. */
+  private readonly trail: Trail | null;
+  /** Whether a form has something in it, so that "Apply" now sends it. */
+  private filled = false;
+  /** The one website that got the owner's files. */
+  private fileSite: string | null = null;
+  private tab: number | null = null;
 
   constructor(
     private readonly guard: TaskGuard,
     /** Folder of this session; page files and nothing else may be read from it. */
     private readonly workDir: string,
     private readonly readable: readonly string[] = [],
+    /** Where the files lie that this task may upload. */
+    private readonly uploads: readonly string[] = [],
   ) {
     const { kind, payload } = guard.task;
     this.plan = guard.plan ?? null;
+    this.trail = this.plan?.start ? new Trail(this.plan.start, this.plan.sites) : null;
     this.target = kind === 'linkedin_apply' ? linkedinJobId(text(payload['jobUrl'])) : null;
   }
 
@@ -156,7 +173,7 @@ export class BrowserGate {
 
   /** The websites of this task, for a sentence. */
   private get siteNames(): string {
-    return this.sites.join(', ');
+    return this.trail ? 'a website the link of this task leads to' : this.sites.join(', ');
   }
 
   /** A task that may not send or change anything. */
@@ -212,6 +229,13 @@ export class BrowserGate {
     if (address !== undefined) {
       this.address = address;
       this.visited += `\n${address}`;
+      if (tool.endsWith('browser_tabs') && input['action'] === 'close') {
+        const index = input['index'];
+        this.trail?.closing(typeof index === 'number' ? index : null, this.tab);
+      }
+      const tabs = tabsIn(result);
+      this.tab = tabs.current;
+      this.trail?.arrived(address, tabs);
       this.jobId = linkedinJobId(address) ?? (this.isOnSite(address) ? this.jobId : null);
     }
     const file = /\[Snapshot\]\(([^)]+)\)/.exec(result)?.[1];
@@ -263,6 +287,8 @@ export class BrowserGate {
         return this.withElement(input, () => allow);
       case 'browser_press_key':
         return this.checkKey(text(input['key']));
+      case 'browser_file_upload':
+        return this.checkUpload(input['paths']);
       default:
         return refuse(
           `${name} is switched off. Use navigate, snapshot, click, type, fill_form, select_option and wait_for.`,
@@ -271,6 +297,9 @@ export class BrowserGate {
   }
 
   private isOnSite(address: string): boolean {
+    if (this.trail) {
+      return this.trail.includes(address);
+    }
     try {
       const url = new URL(address);
       if (url.protocol !== 'https:') {
@@ -289,7 +318,15 @@ export class BrowserGate {
   }
 
   private checkAddress(address: string): Verdict {
-    if (!this.isOnSite(address)) {
+    if (this.trail && !this.trail.mayOpen(address)) {
+      return refuse(
+        isOpenWebsite(address)
+          ? 'No page of this task links to this address. Start with the link of the task and follow its links.'
+          : 'This address is not a public website, or it is a place for personal accounts. It is not part of this task.',
+      );
+    }
+    this.trail?.opened(address);
+    if (!this.trail && !this.isOnSite(address)) {
       return refuse(`This task may only open https pages of ${this.siteNames}.`);
     }
     const url = new URL(address);
@@ -369,10 +406,18 @@ export class BrowserGate {
     const label = this.label(node);
     // A button can be called one thing and show another, so every reading of it counts.
     const readings = [node.name, visibleText(node), fullText(node)].map(normalize).filter(Boolean);
-    if (node.url !== null && /^[a-z][a-z\d+.-]*:/i.test(node.url) && !this.isOnSite(node.url)) {
-      return refuse(`This link leaves ${this.siteNames}. It is not part of this task.`);
-    }
     const isButton = BUTTONS.has(node.role);
+    if (node.url !== null && /^[a-z][a-z\d+.-]*:/i.test(node.url)) {
+      if (this.trail ? !isOpenWebsite(node.url) : !this.isOnSite(node.url)) {
+        return refuse(`This link leaves ${this.siteNames}. It is not part of this task.`);
+      }
+    }
+    if (this.trail) {
+      const verdict = this.checkFollowed(this.trail, node, readings);
+      if (verdict) {
+        return verdict === 'open' ? null : verdict;
+      }
+    }
     if (this.plan) {
       if (this.isPlannedFinal(node) || readings.some(isButton ? isFinalButton : isFinalText)) {
         return this.checkPlannedFinal(this.plan, node, readings, input, id);
@@ -391,10 +436,71 @@ export class BrowserGate {
         : refuse('This suggestion is a different recipient than the one in the task.');
     }
     const harmless = this.plan && !this.readsOnly ? PREPARING : HARMLESS[this.kind];
-    if (isButton && isChangingButton(label) && !harmless?.test(label)) {
+    const answers = this.trail !== null && isAnswerToPage(label);
+    if (isButton && isChangingButton(label) && !harmless?.test(label) && !answers) {
       return refuse(`"${label.slice(0, 60)}" would change something outside this task.`);
     }
     return null;
+  }
+
+  /**
+   * Buttons of a task that follows a link. "Apply" opens a form until something is filled in. The
+   * expert's own websites only lead to the form; `open` means nothing is sent by this one.
+   */
+  private checkFollowed(trail: Trail, node: PageNode, readings: string[]): Verdict | 'open' | null {
+    if (!BUTTONS.has(node.role) && node.role !== 'link') {
+      return null;
+    }
+    const shown = (readings[0] ?? '').slice(0, 60);
+    const onOwnSite = trail.isOwnSite(this.address);
+    if (readings.some(needsAccount)) {
+      return refuse(
+        `"${shown}" needs an account. Fill in the form without one. If that is not possible, report ok=false and say that this website wants an account.`,
+      );
+    }
+    if (readings.every(isApply) && (onOwnSite || !this.filled)) {
+      return 'open';
+    }
+    if (onOwnSite && this.isPlannedFinal(node)) {
+      return refuse(
+        `Here this task only follows the link to the website of the company. "${shown}" belongs to another task of this expert.`,
+      );
+    }
+    if (!trail.hasBegun && this.isPlannedFinal(node)) {
+      return refuse('Open the link of the task first.');
+    }
+    return null;
+  }
+
+  /** Only the files chosen by the owner, under the names the agent knows, and to one website. */
+  private checkUpload(paths: unknown): Verdict {
+    if (this.uploads.length === 0) {
+      return refuse('This task has no file to upload.');
+    }
+    if (paths === undefined) {
+      // Closes the question of the browser without choosing a file.
+      return allow;
+    }
+    if (this.address === null || !this.isOnSite(this.address)) {
+      return refuse(`The open page is not on ${this.siteNames}.`);
+    }
+    if (this.trail && (!this.trail.hasBegun || this.trail.isOwnSite(this.address))) {
+      return refuse('Files go only to the website the link of this task leads to.');
+    }
+    const wanted = Array.isArray(paths) ? (paths as unknown[]).map(text) : [];
+    const files = wanted.map((path) => this.uploads.find((f) => basename(f) === basename(path)));
+    if (files.length === 0 || files.some((f) => f === undefined)) {
+      const names = this.uploads.map((f) => `"${basename(f)}"`).join(', ');
+      return refuse(`Only these files may be uploaded here: ${names}.`);
+    }
+    const site = new URL(this.address).hostname;
+    if (this.fileSite !== null && this.fileSite !== site) {
+      return refuse(`Your files already went to ${this.fileSite}. They go to one website only.`);
+    }
+    this.fileSite = site;
+    this.filled = true;
+    for (const file of files) this.guard.givesFile?.(basename(file ?? ''), site);
+    return { allow: true, input: { paths: files } };
   }
 
   /** Whether the expert, or the usual words of its effects, make these words final. */
@@ -588,6 +694,11 @@ export class BrowserGate {
     if (this.isSearch(node) && !inDialog(node)) {
       return allow;
     }
+    if (isSecretField(normalize(`${node.name || node.placeholder}`))) {
+      return refuse(
+        'Passwords and card numbers are never typed. If this is needed, report ok=false and say so.',
+      );
+    }
     const piece = squeeze(value);
     if (plan.writes === 'nothing') {
       return refuse('This task sends no text of its own. It types in search fields only.');
@@ -596,6 +707,7 @@ export class BrowserGate {
       return refuse('Type only the values of the task, exactly as they are.');
     }
     this.typed += piece;
+    this.filled ||= this.trail?.isOwnSite(this.address) === false;
     return allow;
   }
 
@@ -637,10 +749,12 @@ export class BrowserGate {
     if (this.plan && (!this.isSearch(node) || inDialog(node))) {
       return false;
     }
-    const finalInForm =
-      this.kind === 'linkedin_apply' &&
-      [...this.nodes.values()].some((n) => BUTTONS.has(n.role) && isFinalButton(this.label(n)));
-    return !finalInForm;
+    // On a website of a company the form is the page itself, so a city field can send it.
+    const inForm = this.kind === 'linkedin_apply' || (this.trail !== null && this.filled);
+    return !(
+      inForm &&
+      [...this.nodes.values()].some((n) => BUTTONS.has(n.role) && isFinalButton(this.label(n)))
+    );
   }
 
   /* ---------------------------------------------------------------------- */
@@ -648,6 +762,12 @@ export class BrowserGate {
   private learn(yaml: string): void {
     const found = parseSnapshot(yaml).filter((n) => n.ref !== null);
     this.nodes = new Map(found.map((n) => [n.ref as string, n]));
+    if (this.trail && this.address !== null && this.isOnSite(this.address)) {
+      this.trail.saw(
+        found.flatMap((n) => (n.url === null ? [] : [n.url])),
+        this.address,
+      );
+    }
     this.noticeDone(found);
   }
 

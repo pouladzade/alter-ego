@@ -94,6 +94,8 @@ An unknown field stops the install, so a spelling mistake cannot hide a request.
 | `exact`     | Inputs the gate compares with what is really on the page before the final action                      |
 | `writes`    | What the task may type: `nothing`, only its `input`, or `own_words`                                   |
 | `each`      | For a task that does the same action several times: `max` and the `link` that marks one item          |
+| `follow`    | The link of the form where the task starts; from there it may go where the pages lead                 |
+| `uploads`   | Settings with `view: "document"`: the files the task may give to the website it works on              |
 | `confirm`   | How success is proven. Seeing a button disappear is not proof                                         |
 | `can_start` | Where it may be started from: `owner`, `chat`, `schedule`. Default: all three                         |
 
@@ -109,6 +111,18 @@ ledger row. Its target is the item beside the button, which the core reads from 
 and puts in as `{item}`. If the core cannot tell which item a button belongs to, it refuses. The same item
 is never used twice. At the maximum, or at a limit of the owner, the task stops and
 reports what it did.
+
+**Following a link.** The website of a company cannot be listed beforehand. With `"follow": "input.job_url"`
+the task starts at that link and may go wherever its own steps lead. The gate keeps the trail: a website
+counts only when a link, a redirect or a new tab of this task led there. The owner's other tabs, sign-in pages,
+shops, social networks, mail and addresses of the home network never count. The expert's own `sites` then
+only lead to the form; the final button there belongs to other tasks. A LinkedIn job is one target for every
+task, so nobody applies to it twice in two ways.
+
+**Giving a file away.** `"uploads": ["settings.cv"]` names a setting in which the owner chose one of the
+documents. Only a copy of that file can be uploaded, to one website per task, and each time it is written to the
+audit log first. The task needs the effect `disclose`. Without a chosen file it does not start. A form or the
+chat cannot choose a file.
 
 **Schemas** use a small part of JSON Schema: `object`, `string`, `integer`, `number`, `boolean`,
 `array`, `enum`, `required`, `default`, lengths and ranges, and the formats `date`, `email`,
@@ -252,7 +266,7 @@ type Decision =
 | --- | ------------------------------------------------------------------------------------------------ | ------ |
 | 1   | The task is running, Stop was not pressed, autopilot is on, the site is not stopped by a warning | refuse |
 | 2   | The effect is in the task's `effects`                                                            | refuse |
-| 3   | The site is in the expert's `sites`                                                              | refuse |
+| 3   | The site is in the expert's `sites`, or on the trail of a task with `follow`                     | refuse |
 | 4   | The page matches the task's `target` and `exact` inputs                                          | refuse |
 | 5   | The same target is not reserved, confirmed or unknown                                            | refuse |
 | 6   | The mode is not "blocked"                                                                        | refuse |
@@ -318,15 +332,15 @@ every expert can use it. Planned ways to reach a service without the browser are
 
 Observed with the exact version to be pinned (`@playwright/mcp` 0.0.87) on a local test page:
 
-| Observation                                                                  | Consequence                                                                            |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| The description of a click is written by the model                           | It is never trusted; the gate looks the element up in the page snapshot                |
-| A click accepts a free selector as well as a reference                       | Only references from a known snapshot are accepted                                     |
-| A page snapshot is often saved to a file, and only its path is returned      | The session may read those snapshot files and no other file                            |
-| A long answer is replaced by a note before the gate sees it (2026-12-17)     | A snapshot is always complete and always goes to a file of the session                 |
-| Typing has a `submit` option, and Enter can send                             | Both are refused, except in a search field                                             |
-| Tools exist for running scripts, uploading files and reading network traffic | Scripts and network tools are off; an upload is a `disclose` effect and needs the gate |
-| A click on an icon or on text inside a button acts on the button             | The label of the surrounding button counts                                             |
+| Observation                                                                  | Consequence                                                                    |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| The description of a click is written by the model                           | It is never trusted; the gate looks the element up in the page snapshot        |
+| A click accepts a free selector as well as a reference                       | Only references from a known snapshot are accepted                             |
+| A page snapshot is often saved to a file, and only its path is returned      | The session may read those snapshot files and no other file                    |
+| A long answer is replaced by a note before the gate sees it (2026-12-17)     | A snapshot is always complete and always goes to a file of the session         |
+| Typing has a `submit` option, and Enter can send                             | Both are refused, except in a search field                                     |
+| Tools exist for running scripts, uploading files and reading network traffic | Scripts and network tools are off; only a file the owner chose can be uploaded |
+| A click on an icon or on text inside a button acts on the button             | The label of the surrounding button counts                                     |
 
 The SDK offers a hook before and after every tool call. The gate is placed there, and all
 built-in tools except the restricted file reading are off.
@@ -432,6 +446,7 @@ counts, outcomes and money per month.
 The type of a field decides the control: text, number, date, money, yes or no, choice, list, link.
 `title` and `description` in the schema become the label and the help text. One optional hint,
 `view`, picks between controls that fit the same type, for example `long_text`, `cards` or `table`.
+`document` lets the owner choose one of the documents; it is allowed in settings only.
 
 ### Limits
 
@@ -715,7 +730,8 @@ Job applications keep working at every step ([27](27-expert-platform.md)).
 | Several counted actions in one task (`each`)               | Built; first used by the network expert                                                   |
 | Roles and rules made by the owner                          | Built; the second reading of a finished text is not                                       |
 | The gate's knowledge of the final buttons                  | From the expert file; jobs and email still have their own code                            |
-| Paying, deleting, signing; uploading a document            | Not built, so refused: shopping shows its page but cannot buy                             |
+| Following a link, uploading a chosen file                  | Built; first used by "Apply on a company website" of the jobs expert                      |
+| Paying, deleting, signing                                  | Not built, so refused: shopping shows its page but cannot buy                             |
 | Site trust, document and vault passes                      | Not built                                                                                 |
 | Days in the owner's time zone                              | Not built; a day still ends at 00:00 UTC                                                  |
 | Packing, installing, updating, editing, going back         | Built (section 8); practice tests are not                                                 |

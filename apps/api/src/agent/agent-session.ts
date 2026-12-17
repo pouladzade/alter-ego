@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { createSdkMcpServer, query, tool } from '@anthropic-ai/claude-agent-sdk';
 import type { HookCallback, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
@@ -29,10 +29,19 @@ export interface AgentSession {
   stop(): Promise<void>;
 }
 
+/** A file the owner chose for a task. `name` is what a website sees. */
+export interface TaskFile {
+  name: string;
+  label: string;
+  content: Buffer;
+}
+
 export interface SessionRequest {
   prompt: string;
   /** Decides about every step of this task. */
   guard: TaskGuard;
+  /** The owner's files this task may upload. A copy lies in the session's folder until it ends. */
+  files?: readonly TaskFile[];
   /** Called when the agent reports the task as done. */
   onReport: (report: { ok: boolean; summary: string; warning: boolean; details: unknown }) => void;
 }
@@ -171,6 +180,17 @@ export function browserToolPath(): string {
   return join(dirname(manifest), 'cli.js');
 }
 
+/** Writes the files of a task where the browser tool may read them. */
+export function layOut(workDir: string, files: readonly TaskFile[]): string[] {
+  const folder = join(workDir, 'files');
+  mkdirSync(folder);
+  return files.map((file) => {
+    const path = join(folder, basename(file.name));
+    writeFileSync(path, file.content, { mode: 0o600, flag: 'wx' });
+    return path;
+  });
+}
+
 /** Where the model's own client keeps long tool output of a session started in `cwd`. */
 function longOutputDir(cwd: string): string {
   const root = process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude');
@@ -264,7 +284,12 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
     mkdirSync(pages);
     const seen = new Set<string>();
     const longOutput = longOutputDir(workDir);
-    const gate = new BrowserGate(request.guard, workDir, [longOutput]);
+    const gate = new BrowserGate(
+      request.guard,
+      workDir,
+      [longOutput],
+      layOut(workDir, request.files ?? []),
+    );
 
     input.push(request.prompt);
     const q = query({

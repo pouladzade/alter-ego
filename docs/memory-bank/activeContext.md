@@ -5,9 +5,12 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-17)
 
+- **Applications on company websites (branch `feat/company-applications`, local):** task `apply-company` of the jobs
+  expert, with two new parts of the contract, `follow` and `uploads` ([28](../28-expert-specification.md), section 3).
+  The gate keeps a trail of websites (`trail.ts`). Verified with the real browser tool and the real agent on made-up
+  pages; not yet on a real company website. Open: websites that insist on an account, cover letters as a file.
 - **The runner goes on by itself (branch `feat/keep-going`, local):** after breaks, restarts, the count of the day and a
-  used-up subscription ([16](../16-operations.md), Restart behavior). Open: applications on company websites need a CV
-  upload and any website, which the gate does not allow yet.
+  used-up subscription ([16](../16-operations.md), Restart behavior).
 - **Memory page rebuilt (branch `feat/memory-page`, local):** plain words instead of fields and types. Deciding
   about a replaced fact gave a 500; now the server answers 409 and the page does not offer it. Documents, Cases and
   Access still have their old content.

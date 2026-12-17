@@ -8,6 +8,9 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Applications on company websites: choose your CV once under Jobs, Settings, and the clone follows a job without
+  Easy Apply to the website of the company, fills in the form and uploads that CV. It makes no accounts, gives
+  away no other file, and never applies twice to the same job.
 - Model and account in Settings: see which login and model the clone uses, and choose a model for the
   conversation, for all experts, or for one. The clone always uses your subscription; an API key that lies
   around is never used.

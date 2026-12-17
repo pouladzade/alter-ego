@@ -101,7 +101,7 @@ export class AgentRunner
 
   constructor(
     @Inject(AgentService) private readonly agent: AgentService,
-    @Inject(ExpertBriefs) private readonly briefs: Pick<ExpertBriefs, 'brief'>,
+    @Inject(ExpertBriefs) private readonly briefs: Pick<ExpertBriefs, 'brief' | 'files'>,
     @Inject(SESSION_FACTORY) private readonly factory: SessionFactory,
     @Inject(AppMetaRepository) private readonly memory: Pick<AppMetaRepository, 'get' | 'set'>,
     @Optional()
@@ -328,9 +328,11 @@ export class AgentRunner
     let usedUp: number | null = null;
     let session: AgentSession;
     try {
+      const files = await this.briefs.files(task);
       await this.prepare?.();
       session = this.factory({
-        prompt: buildTaskPrompt(taskId, this.briefs.brief(task), this.agent.profile()),
+        prompt: buildTaskPrompt(taskId, this.briefs.brief(task), this.agent.profile(), files),
+        files,
         guard: {
           task,
           halted: () => {
@@ -351,6 +353,7 @@ export class AgentRunner
             return permit;
           },
           release: (note) => this.agent.release(taskId, note),
+          givesFile: (file, site) => this.agent.givesFile(task, file, site),
         },
         onReport: (report) => {
           if (reported) {

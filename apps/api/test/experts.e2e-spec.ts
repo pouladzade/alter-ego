@@ -306,6 +306,34 @@ describe('experts routes', () => {
     expect(audits('expert.settings')).toBe(1);
   });
 
+  it('applies on company websites only with a CV the owner chose', async () => {
+    const input = { job_url: 'https://careers.example-gmbh.com/jobs/7' };
+    const task = '/experts/jobs/tasks/apply-company';
+    const check = async (): Promise<TaskCheck> =>
+      (await send('post', `${task}/check`, { input }).expect(201)).body as TaskCheck;
+    expect(await check()).toMatchObject({
+      decision: 'refuse',
+      sentence: expect.stringContaining('No file is chosen for "Your CV"') as string,
+    });
+    const refused = await send('post', task, { input }).expect(409);
+    expect(JSON.stringify(refused.body)).toContain('under Settings');
+    const unknown = { values: { cv: 'not-a-document' } };
+    await send('put', '/experts/jobs/settings', unknown).expect(400);
+
+    const added = await owner.agent
+      .post('/api/documents/upload')
+      .set('Origin', origin)
+      .set('X-CSRF-Token', owner.csrfToken)
+      .attach('file', Buffer.from('Made-up CV'), {
+        filename: 'example-cv.txt',
+        contentType: 'text/plain',
+      })
+      .expect(201);
+    const cv = (added.body as { vaultFileId: string }).vaultFileId;
+    await send('put', '/experts/jobs/settings', { values: { cv } }).expect(200);
+    expect((await check()).decision).toBe('alone');
+  });
+
   describe('limits', () => {
     it('saves the owner’s rule, repeats it as a sentence and audits it', async () => {
       const before = audits('expert.limit.set');

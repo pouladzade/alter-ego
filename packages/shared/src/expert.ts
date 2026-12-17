@@ -45,7 +45,7 @@ export type ExpertCapability = z.infer<typeof expertCapabilitySchema>;
 
 /* --------------------------------- fields --------------------------------- */
 
-export const fieldViewSchema = z.enum(['long_text', 'money', 'table', 'cards']);
+export const fieldViewSchema = z.enum(['long_text', 'money', 'table', 'cards', 'document']);
 
 /** The part of JSON Schema an expert may use for forms, results and settings. */
 export interface ExpertField {
@@ -228,6 +228,19 @@ export const expertTaskSchema = z.strictObject({
    * words. Default: values of the form when `exact` is used, otherwise nothing.
    */
   writes: z.enum(['nothing', 'input', 'own_words']).optional(),
+  /**
+   * The link in the form where the task starts. It may go wherever that page leads, such as from a
+   * job to the form of the company. Its final action then happens there, not on the expert's sites.
+   */
+  follow: z
+    .string()
+    .regex(/^input\.[a-z][a-z0-9_]*$/)
+    .optional(),
+  /** Settings with `view: "document"`: the files this task may give to the website it works on. */
+  uploads: z
+    .array(z.string().regex(/^settings\.[a-z][a-z0-9_]*$/))
+    .max(5)
+    .default([]),
   confirm: z.string().min(1).max(400),
   /** Where the task may be started from. Leave out `schedule` when repeating it makes no sense. */
   can_start: z.array(z.enum(['owner', 'chat', 'schedule'])).default(['owner', 'chat', 'schedule']),
@@ -449,6 +462,8 @@ export interface ExpertPage {
   permissions: {
     capabilities: ExpertCapability[];
     sites: string[];
+    /** Titles of the tasks that may go to any website their link leads to. */
+    follows: string[];
     facts: string[];
     documents: string[];
     vault: string[];

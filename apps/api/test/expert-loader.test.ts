@@ -185,6 +185,26 @@ describe('a broken expert', () => {
     expect(problems(dir).some((p) => p.includes('needs a target'))).toBe(true);
   });
 
+  it('checks what a task follows and which files it gives away', () => {
+    const dir = copy((d) =>
+      change(d, (e) => {
+        const tasks = e['tasks'] as Record<string, unknown>[];
+        const buy = at(
+          tasks,
+          tasks.findIndex((t) => t['id'] === 'buy'),
+        );
+        buy['follow'] = 'input.quantity';
+        buy['uploads'] = ['settings.used'];
+      }),
+    );
+    expect(problems(dir)).toEqual([
+      'task buy: follow must name a required link of the form',
+      'task buy: uploads names settings.used, which is not a document setting',
+      'task buy: giving a file away needs the effect disclose',
+      'task buy: giving a file away needs the capability documents.read',
+    ]);
+  });
+
   it('checks that exact and target name inputs that exist', () => {
     const dir = copy((d) =>
       change(d, (e) => {

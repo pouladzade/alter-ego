@@ -126,6 +126,12 @@ function readSchema(
   return parsed.data;
 }
 
+/** Whether a field, or one inside it, asks for one of the owner's documents. */
+function asksForDocument(field: ExpertField): boolean {
+  const inside = [...Object.values(field.properties ?? {}), ...(field.items ? [field.items] : [])];
+  return field.view === 'document' || inside.some(asksForDocument);
+}
+
 const isNumber = (field: ExpertField | undefined): boolean =>
   field?.type === 'integer' || field?.type === 'number';
 
@@ -134,6 +140,7 @@ function crossCheck(
   manifest: ExpertManifest,
   schemas: LoadedExpert['schemas'],
   reports: ExpertReport[],
+  settings: ExpertField | null,
 ): string[] {
   const problems: string[] = [];
   const taskIds = manifest.tasks.map((t) => t.id);
@@ -182,6 +189,34 @@ function crossCheck(
     }
     if (!(task.target ?? '').includes('{item}')) {
       problems.push(`task ${task.id}: a task with "each" needs {item} in its target`);
+    }
+  }
+
+  for (const task of manifest.tasks) {
+    const { input, result } = schemas[task.id] ?? {};
+    if ([input, result].some((s) => s && asksForDocument(s))) {
+      problems.push(`task ${task.id}: a document is chosen in the settings, not in a form`);
+    }
+    if (task.follow !== undefined) {
+      const name = task.follow.slice('input.'.length);
+      if (input?.properties?.[name]?.format !== 'uri' || !input.required?.includes(name)) {
+        problems.push(`task ${task.id}: follow must name a required link of the form`);
+      }
+      if (task.each) {
+        problems.push(`task ${task.id}: a task cannot have both "follow" and "each"`);
+      }
+    }
+    for (const upload of task.uploads) {
+      const field = settings?.properties?.[upload.slice('settings.'.length)];
+      if (field?.type !== 'string' || field.view !== 'document') {
+        problems.push(`task ${task.id}: uploads names ${upload}, which is not a document setting`);
+      }
+    }
+    if (task.uploads.length > 0 && !task.effects.includes('disclose')) {
+      problems.push(`task ${task.id}: giving a file away needs the effect disclose`);
+    }
+    if (task.uploads.length > 0 && !manifest.capabilities.includes('documents.read')) {
+      problems.push(`task ${task.id}: giving a file away needs the capability documents.read`);
     }
   }
 
@@ -403,7 +438,7 @@ export function loadExpertFiles(files: Map<string, Buffer>, found: string[] = []
     }
   }
   if (problems.length === 0) {
-    problems.push(...crossCheck(manifest, schemas, reports));
+    problems.push(...crossCheck(manifest, schemas, reports, settings));
   }
   if (problems.length > 0) {
     return { ok: false, problems };

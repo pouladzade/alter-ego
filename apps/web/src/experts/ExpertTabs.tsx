@@ -538,6 +538,7 @@ export function PermissionsTab(props: { permissions: ExpertPage['permissions'] }
       <dl className="xp-facts">
         {group('It may', p.capabilities, (c) => CAPABILITY_TEXT[c] ?? c)}
         {group('Websites', p.sites)}
+        {group('Any website a link leads to', p.follows)}
         {group('Facts about you', p.facts)}
         {group('Document groups', p.documents)}
         {group('Secrets from the vault', p.vault)}

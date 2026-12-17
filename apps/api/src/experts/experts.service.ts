@@ -143,6 +143,12 @@ export class ExpertsService {
     if (!checked.ok) {
       throw validation(`invalid settings: ${describeErrors(checked.errors)}`);
     }
+    for (const [name, field] of Object.entries(expert.settings.properties ?? {})) {
+      const value = checked.value[name];
+      if (field.view === 'document' && value !== undefined && !this.limits.hasDocument(value)) {
+        throw validation(`${field.title ?? name}: this document does not exist any more`);
+      }
+    }
     this.records.saveSettings(id, checked.value, this.clock().toISOString());
     this.record('expert.settings', id, JSON.stringify(checked.value));
     return this.buildPage(ctx, expert);
@@ -375,6 +381,10 @@ export class ExpertsService {
       if (!canCarryOut(expert.manifest, this.requireTask(expert, taskId))) {
         throw unsupported(NOT_RUNNABLE);
       }
+      const missing = this.limits.missingFile(expert, taskId);
+      if (missing !== null) {
+        throw conflict(missing);
+      }
       return this.agent.create(ctx, {
         kind: 'expert_task',
         payload: { expert: id, task: taskId, input: checked.value },
@@ -542,6 +552,7 @@ export class ExpertsService {
       permissions: {
         capabilities: manifest.capabilities,
         sites: manifest.sites,
+        follows: manifest.tasks.filter((t) => t.follow !== undefined).map((t) => t.title),
         facts: manifest.needs.facts,
         documents: manifest.needs.documents,
         vault: manifest.needs.vault,

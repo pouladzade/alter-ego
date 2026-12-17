@@ -52,6 +52,7 @@ describe('choosing controls', () => {
     expect(controlFor(prop(applyInput, 'answers'))).toBe('table');
     expect(controlFor(prop(jobsSettings, 'work_model'))).toBe('choice');
     expect(controlFor(prop(jobsSettings, 'avoid'))).toBe('list');
+    expect(controlFor(prop(jobsSettings, 'cv'))).toBe('document');
     expect(controlFor(prop(shopSettings, 'used'))).toBe('toggle');
     expect(controlFor(prop(searchResult, 'jobs'))).toBe('table');
     expect(controlFor({ type: 'string', format: 'date' })).toBe('date');

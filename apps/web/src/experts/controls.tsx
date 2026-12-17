@@ -2,6 +2,7 @@ import { useState, type JSX, type ReactNode } from 'react';
 import type { ExpertField } from '@alter-ego/shared';
 import { controlFor, labelOf, toDraft, type Draft, type DraftObject } from './fields';
 import { Icon } from '../components/Icon';
+import { DocumentControl } from './DocumentControl';
 
 /**
  * One component per kind of control. `FieldControl` picks it from the field's
@@ -87,6 +88,16 @@ export function FieldControl(props: FieldControlProps): JSX.Element {
           aria-describedby={describedBy}
           aria-invalid={invalid}
           onChange={(e) => onChange(e.target.value)}
+        />,
+      );
+    case 'document':
+      return shell(
+        <DocumentControl
+          id={id}
+          value={text}
+          describedBy={describedBy}
+          invalid={invalid}
+          onChange={onChange}
         />,
       );
     case 'number':
