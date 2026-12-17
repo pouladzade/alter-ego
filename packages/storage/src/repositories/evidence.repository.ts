@@ -1,6 +1,7 @@
 import type { ClaimEvidence, EvidenceItem, EvidenceRole } from '@alter-ego/shared';
 import type { DatabaseConnection } from '../database';
 import { newId } from '../id';
+import { originalPath } from './vault.repository';
 
 interface EvidenceItemRow {
   id: string;
@@ -94,7 +95,7 @@ export class EvidenceRepository {
         ? {
             passageId: row.passage_id,
             text: row.text ?? '',
-            relativePath: row.relative_path,
+            relativePath: row.relative_path === null ? null : originalPath(row.relative_path),
             pageNo: row.page_no,
             versionNo: row.version_no,
             documentId: row.document_id,

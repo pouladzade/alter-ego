@@ -181,6 +181,10 @@ unreadable**. The UX remains optional and has not been reviewed by the owner.
   **never while a backup pin is active** and never for a hash still referenced
   by a live file (deduplicated blobs are preserved). Every removal appends a
   `retention_event` row for auditability; recovery is by restore.
+- Uploading a file to a path that was deleted brings the document back: the file
+  is listed again, the new version is searchable and, being referenced by a live
+  file, safe from retention, even when its blob was already reclaimed (the upload
+  stores it again). Passages of the versions the owner deleted stay invalidated.
 - **Fail closed on pins.** An unreleased `backup_pin` blocks deletion
   regardless of its age — a pin has no maximum age, so a long-running backup is
   never silently overtaken by a "stale pin" timeout. Because `createBackup`

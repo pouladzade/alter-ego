@@ -26,10 +26,27 @@ interface VaultFileVersionRow {
   created_at: string;
 }
 
+/**
+ * A deleted file gives its path back when the same path is uploaded again, by
+ * being renamed to `RETIRED_MARK + id + RETIRED_MARK + original`. Control
+ * characters are refused in every upload name (`VaultStore.sanitizeRelativePath`),
+ * so no upload can ever produce, or collide with, a retired name.
+ */
+const RETIRED_MARK = '\u0001';
+
+/** The name the owner knows a file by, also for a retired record. */
+export function originalPath(stored: string): string {
+  if (!stored.startsWith(RETIRED_MARK)) {
+    return stored;
+  }
+  const end = stored.indexOf(RETIRED_MARK, 1);
+  return end === -1 ? stored : stored.slice(end + 1);
+}
+
 function toVaultFile(row: VaultFileRow): VaultFile {
   return {
     id: row.id,
-    relativePath: row.relative_path,
+    relativePath: originalPath(row.relative_path),
     createdAt: row.created_at,
     deletedAt: row.deleted_at,
   };
@@ -69,6 +86,35 @@ export class VaultRepository {
     return toVaultFile(
       this.db.prepare('SELECT * FROM vault_file WHERE id = ?').get(id) as VaultFileRow,
     );
+  }
+
+  /**
+   * The live file at a path, or a new one. A deleted record at that path stays
+   * deleted for good: it is renamed out of the way (so its versions, stored
+   * files and passages never come back) and the new file starts at version 1.
+   * Both steps happen in one transaction.
+   */
+  liveFileOrNew(relativePath: string): VaultFile {
+    const run = this.db.transaction((): string => {
+      const row = this.db
+        .prepare('SELECT * FROM vault_file WHERE relative_path = ?')
+        .get(relativePath) as VaultFileRow | undefined;
+      if (row && row.deleted_at === null) {
+        return row.id;
+      }
+      if (row) {
+        this.db
+          .prepare('UPDATE vault_file SET relative_path = ? WHERE id = ?')
+          .run(`${RETIRED_MARK}${row.id}${RETIRED_MARK}${row.relative_path}`, row.id);
+      }
+      return this.createVaultFile(relativePath).id;
+    });
+    const id = run();
+    const file = this.getVaultFileById(id);
+    if (!file) {
+      throw new Error(`vault file vanished: ${id}`);
+    }
+    return file;
   }
 
   getVaultFileByPath(relativePath: string): VaultFile | null {
@@ -243,7 +289,7 @@ export class VaultRepository {
       id: row.id,
       vaultFileVersionId: row.vault_file_version_id,
       vaultFileId: row.vault_file_id,
-      relativePath: row.relative_path,
+      relativePath: originalPath(row.relative_path),
       mimeType: row.mime_type,
       versionNo: row.version_no,
       pageCount: row.page_count,
@@ -280,7 +326,7 @@ export class VaultRepository {
       id: row.id,
       vaultFileVersionId: row.vault_file_version_id,
       vaultFileId: row.vault_file_id,
-      relativePath: row.relative_path,
+      relativePath: originalPath(row.relative_path),
       mimeType: row.mime_type,
       versionNo: row.version_no,
       pageCount: row.page_count,
@@ -311,18 +357,19 @@ export class VaultRepository {
       this.db.prepare('UPDATE vault_file SET deleted_at = ? WHERE id = ?').run(now, vaultFileId);
       this.db
         .prepare(
+          `INSERT INTO passage_fts (passage_fts, rowid, text)
+           SELECT 'delete', rowid, text FROM passage
+           WHERE vault_file_version_id IN (SELECT id FROM vault_file_version WHERE vault_file_id = ?)
+             AND invalidated_at IS NULL`,
+        )
+        .run(vaultFileId);
+      this.db
+        .prepare(
           `UPDATE passage SET invalidated_at = ?
            WHERE vault_file_version_id IN (SELECT id FROM vault_file_version WHERE vault_file_id = ?)
              AND invalidated_at IS NULL`,
         )
         .run(now, vaultFileId);
-      this.db
-        .prepare(
-          `INSERT INTO passage_fts (passage_fts, rowid, text)
-           SELECT 'delete', rowid, text FROM passage
-           WHERE vault_file_version_id IN (SELECT id FROM vault_file_version WHERE vault_file_id = ?)`,
-        )
-        .run(vaultFileId);
       this.db
         .prepare(
           `UPDATE passage_embedding SET invalidated_at = ?
