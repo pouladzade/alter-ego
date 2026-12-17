@@ -76,6 +76,9 @@ the conversation or from "At set times" in the start form ([07](07-agents-workfl
 **Problems** (Control) — what went wrong in the server, the page and the work of the experts, each problem once, with
 a text to copy ([16](16-operations.md)).
 
+**Model and account** (Settings) — how Claude Code is signed in, and the model for the conversation, for all
+experts, or for one of them ([20](20-browser-agent.md)).
+
 **Earlier chats** (Knowledge) — the older conversations of the Codex connection
 ([17](17-provider-execution.md)). It stays until its content moves into the one conversation.
 

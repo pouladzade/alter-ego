@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import { ThemeControl } from './ThemeControl';
+import { ModelSettings } from './ModelSettings';
 import { ReportSettings } from './ReportSettings';
 import { SearchSettings } from './SearchSettings';
 import { VoiceSettings } from './VoiceSettings';
@@ -145,6 +146,7 @@ export function ProviderView({ children }: { children?: ReactNode }) {
         <ThemeControl />
       </section>
 
+      <ModelSettings />
       <ReportSettings />
       <SearchSettings />
       <VoiceSettings />

@@ -430,6 +430,14 @@ input[type='radio'] {
   align-items: center;
 }
 
+.model-choices {
+  align-items: start;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+  margin-block: var(--space-3);
+}
+
 /* -------------------------------- responsive ------------------------------ */
 
 @media (max-width: 959px) {

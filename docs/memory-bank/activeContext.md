@@ -5,6 +5,8 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-17)
 
+- **Model and account in Settings (branch `feat/model-settings`, local):** `apps/api/src/models/`. The login stays
+  the one of Claude Code; API keys in the environment are kept away from it ([20](../20-browser-agent.md)).
 - **New direction from the owner:** digital clone, installable experts, full autonomy within
   owner limits, an own file format, a vault for secrets only, rules for documents and photos
   ([13](../13-decisions.md), "Owner decisions of 2026-12-17").

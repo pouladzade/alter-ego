@@ -12,3 +12,4 @@ export * from './voice';
 export * from './embeddings';
 export * from './schedule';
 export * from './problem';
+export * from './models';

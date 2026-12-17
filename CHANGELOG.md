@@ -8,6 +8,9 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Model and account in Settings: see which login and model the clone uses, and choose a model for the
+  conversation, for all experts, or for one. The clone always uses your subscription; an API key that lies
+  around is never used.
 - The clone tells you when work is done: one message in the conversation with what worked and what did not, a
   short note on the desktop, and a number in the browser tab.
 - The clone goes on by itself. Ask it to apply to five jobs, and it searches, chooses, applies and reports,

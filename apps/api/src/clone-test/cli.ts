@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { resolveDataDir } from '@alter-ego/storage';
-import { DEFAULT_MODEL, resolveClaudePath } from '../agent/agent.module';
+import { resolveClaudePath, standardModel } from '../models/claude-code';
 import { createSdkTurnRunner } from '../agent/assistant-turn';
 import type { TurnRunner } from '../agent/assistant-turn';
 import { parseCloneTestFile } from './format';
@@ -109,7 +109,7 @@ export async function main(argv: string[]): Promise<number> {
       rmSync(workDir, { recursive: true, force: true });
       throw new Error('Claude Code was not found. Install it, or set ALTER_EGO_CLAUDE_PATH.');
     }
-    model = process.env['ALTER_EGO_AGENT_MODEL'] ?? DEFAULT_MODEL;
+    model = standardModel();
     turn = createSdkTurnRunner({ claudePath, model, cwd: workDir });
     console.log(`LIVE: asking ${model} through your Claude Code subscription.\n`);
   } else {

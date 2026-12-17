@@ -223,12 +223,18 @@ event log, owner chat messages are relayed into the session, and a task whose
 agent ends without reporting is marked failed. Tasks left running by a crash are
 marked failed on the next start. The session uses the installed Claude Code
 (`ALTER_EGO_CLAUDE_PATH`, default `claude` on PATH) and its existing login;
-`ALTER_EGO_AGENT_MODEL` picks the model (default `claude-sonnet-5-5`).
+the owner picks the model in Settings, and `ALTER_EGO_AGENT_MODEL` sets the standard one
+(default `claude-sonnet-5-5`).
+
+**Model and account.** `apps/api/src/models/` keeps the choice: the chat, all experts, and single experts. It
+holds from the next message and the next task. Settings asks Claude Code how it is signed in and what it offers;
+no model is asked for that. Claude Code gets its environment without `ANTHROPIC_*` and `CLAUDE*` variables,
+except where its login is, so an API key never replaces the subscription. If Claude Code itself is signed in
+with an API key, Settings says so.
 
 **Verified live (2026-12-16):** a read-only LinkedIn search ran end to end
 against the signed-in browser and returned job links; that run submitted nothing.
-**Not built yet:** a model and connection setting in the UI, and job search
-results and mail previews on the board. The older OAuth/API code was removed on
+**Not built yet:** job search results and mail previews on the board. The older OAuth/API code was removed on
 2026-12-16; the board is now the only path for Gmail and LinkedIn.
 
 **In use (owner, 2026-12-17):** the agent applies to LinkedIn jobs for the owner through the

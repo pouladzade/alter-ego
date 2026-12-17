@@ -1,4 +1,5 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
+import { subscriptionEnv } from '../models/claude-code';
 
 /** Turns pasted text into an updated profile. Injectable so tests need no model. */
 export type ProfileExtractor = (input: { current: string; pasted: string }) => Promise<string>;
@@ -39,6 +40,7 @@ export function createSdkProfileExtractor(options: SdkExtractorOptions): Profile
       prompt: buildExtractionPrompt(current, pasted),
       options: {
         pathToClaudeCodeExecutable: options.claudePath,
+        env: subscriptionEnv(),
         model: options.model,
         cwd: options.cwd,
         settingSources: [],

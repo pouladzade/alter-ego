@@ -42,7 +42,7 @@ variables:
 | Variable                    | Default                        | Purpose                                    |
 | --------------------------- | ------------------------------ | ------------------------------------------ |
 | `ALTER_EGO_CLAUDE_PATH`     | `claude` on `PATH`             | Claude Code executable                     |
-| `ALTER_EGO_AGENT_MODEL`     | `claude-sonnet-5-5`            | Model for the chat agent and the runner    |
+| `ALTER_EGO_AGENT_MODEL`     | `claude-sonnet-5-5`            | Model when none is chosen in Settings      |
 | `ALTER_EGO_BROWSER_PROFILE` | `~/.alter-ego/browser-profile` | Chrome profile holding your saved sign-ins |
 | `ALTER_EGO_BROWSER_PORT`    | `9222`                         | Local debug port the agent attaches to     |
 | `ALTER_EGO_CHROME_PATH`     | `google-chrome` on `PATH`      | Chrome executable                          |

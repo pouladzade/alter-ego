@@ -2,6 +2,7 @@ import { createSdkMcpServer, query, tool } from '@anthropic-ai/claude-agent-sdk'
 import type { SessionEvent } from './agent-session';
 import { translate } from './agent-session';
 import type { ToolSpec } from './assistant-tools';
+import { subscriptionEnv } from '../models/claude-code';
 
 export type TurnEvent = SessionEvent | { kind: 'session'; id: string };
 
@@ -81,6 +82,7 @@ export function createSdkTurnRunner(options: {
       prompt: input.text,
       options: {
         pathToClaudeCodeExecutable: options.claudePath,
+        env: subscriptionEnv(),
         model: options.model,
         cwd: options.cwd,
         settingSources: [],

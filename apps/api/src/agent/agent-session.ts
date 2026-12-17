@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { REPORT_TOOL } from './agent-prompt';
 import type { TaskGuard } from './browser-gate/browser-gate';
 import { BrowserGate } from './browser-gate/browser-gate';
+import { subscriptionEnv } from '../models/claude-code';
 
 /** Normalized things a session reports back to the runner. */
 export type SessionEvent =
@@ -258,6 +259,7 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
       prompt: input.iterate(),
       options: {
         pathToClaudeCodeExecutable: options.claudePath,
+        env: subscriptionEnv(),
         model: options.model,
         cwd: workDir,
         persistSession: false,

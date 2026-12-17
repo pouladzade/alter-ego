@@ -19,6 +19,7 @@ import { VoiceModule } from './voice/voice.module';
 import { OwnerSessionGuard } from './auth/owner-session.guard';
 import { CsrfGuard } from './auth/csrf.guard';
 import { BootstrapGuard } from './auth/bootstrap.guard';
+import { ModelsModule } from './models/models.module';
 import { ReportsModule } from './reports/reports.module';
 import { ProblemsModule } from './problems/problems.module';
 import { ServerProblemFilter } from './problems/server-problems';
@@ -37,6 +38,7 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     SchedulesModule,
     AssistantModule,
     ReportsModule,
+    ModelsModule,
     ProviderModule,
     VoiceModule,
     EmbeddingsModule,

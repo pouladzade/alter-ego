@@ -16,7 +16,7 @@ import {
   EffectLedgerRepository,
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
-import { resolveClaudePath } from '../src/agent/agent.module';
+import { resolveClaudePath } from '../src/models/claude-code';
 import { createSdkTurnRunner } from '../src/agent/assistant-turn';
 import { AgentRunner } from '../src/agent/agent.runner';
 import { AgentService } from '../src/agent/agent.service';
