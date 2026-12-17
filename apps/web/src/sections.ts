@@ -86,6 +86,11 @@ export const SECTIONS: readonly Section[] = [
     description: 'What went wrong in the app, in this page, and in the work of your experts.',
   },
   {
+    id: 'log',
+    label: 'Log',
+    description: 'Everything the app did and noticed, with how long it took: to find out why.',
+  },
+  {
     id: 'settings',
     label: 'Settings',
     description: 'Display, search, voice, and technical details.',

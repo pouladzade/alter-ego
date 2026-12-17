@@ -327,6 +327,33 @@ subscription is used up, the task goes back in the queue instead of failing.
   problem once, with how often and when. "Copy" gives a text to pass on. The chat agent reads the same list
   with `list_problems`.
 
+### The system log
+
+Everything the app does and notices, in one timeline: Control, Log. It is for finding out why something failed or
+was slow. What the owner and the clone said stays in Activity; the log has only that it happened and how long.
+
+- **Server** (`apps/api/src/logs/`): start, version and stop; every request with a number (`X-Request-Id`), its answer
+  and how long it took. Changes, refusals, failures and slow answers (over 2 s) get a line each; quick reads are
+  counted and written as one line every five minutes. What was sent is never written, and addresses lose what follows
+  `?`. Nest's own messages and every problem of the Problems page are in it too.
+- **Experts**: every step from `agent_event`, copied every two seconds: tools with their input (cut short) and how long
+  they took, results, errors with their whole message, and the cost of a session.
+- **Programs**: the local voice writes when it starts, how long it took to be ready and each answer, and when it fails
+  its last 30 lines of output, which it otherwise keeps only in memory. Speech engines write how long they took.
+- **Pages**: opened screens and load time, failed and slow calls with the same number as in the server, console
+  errors and warnings, a page that was busy for 300 ms or more, network gone and back, microphone and voice failures.
+  They are sent together every five seconds, an error at once (`POST /api/logs`, at most 100 at a time).
+- **Window**: its own file in its folder (`~/.config/alter-ego-window/logs`), read together with the rest: start,
+  the app running or not, pages that ended or hang, parts of Chromium that ended, refused permissions, updates. When
+  the window cannot start at all, `open-window.sh` writes its exit code and its last 40 lines there.
+- **Files:** `logs/system/<day>.jsonl` in the data directory, one entry per line, readable by the owner only. A file
+  and not a table, so it works when the database does not. Days older than 14 are deleted. After 50 MB in one day only
+  warnings and errors are written until midnight. Email addresses, long keys, the home folder and the ends of
+  addresses are taken out.
+- **Reading:** Control, Log, newest first: level (Everything, Normal, Warnings, Errors), part, period, words, Follow,
+  "Copy shown". `GET /api/logs?level=&source=&q=&since=&before=&task=&limit=`. The chat agent reads it with
+  `read_log`.
+
 ### Where events and audit rows are stored
 
 - Every agent step and every owner chat message is one row in the `agent_event`

@@ -5,6 +5,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-17)
 
+- **System log (branch `feat/system-log`, local):** the owner asked for a comprehensive log of backend and frontend
+  (2026-12-17); the Problems page alone was not that. One timeline in `logs/system/<day>.jsonl` plus the window's own
+  folder; writer and reader `apps/api/src/logs/system-log.ts`, requests `request-log.ts`, experts `agent-log.ts`, page
+  `apps/web/src/core/log.ts`, window `apps/desktop/src/log.ts` and `note.ts`. Screen Control, Log; chat tool
+  `read_log` ([16](../16-operations.md), The system log). Not yet: a screenshot and page text of a failed task.
 - **Desktop app (branch `feat/desktop-app`, local):** agreed with the owner 2026-12-17 in three steps: 1 the app as a
   service that always runs ([16](../16-operations.md)); 2 an own window (Electron, only a window on the service) with
   an icon near the clock; 3 a key to talk to it from any program. All three are built. The engine never runs inside Electron (`apps/desktop` is only a window). Ubuntu needs one permission from the owner (AppArmor file); opening the window asks for it (`open-window.sh`), because without it Electron aborts at once. The window stays signed in until the owner signs out (decided 2026-12-17); browser tabs end after one hour.

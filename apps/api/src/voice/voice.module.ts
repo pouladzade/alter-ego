@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SystemLog } from '../logs/system-log';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,12 +37,16 @@ export function createSpeechToText(
     },
     {
       provide: TextToSpeech,
-      useFactory: (memory: AppMetaRepository) =>
+      useFactory: (memory: AppMetaRepository, log: SystemLog) =>
         new TextToSpeech(
-          speakerSpecs.map((spec) => createSpeaker(spec, process.env)),
+          speakerSpecs.map((spec) =>
+            createSpeaker(spec, process.env, undefined, (level, message, more) =>
+              log.write({ ...more, level, source: 'program', area: 'voice', message }),
+            ),
+          ),
           memory,
         ),
-      inject: [AppMetaRepository],
+      inject: [AppMetaRepository, SystemLog],
     },
     { provide: TRANSCRIBER, useExisting: SpeechToText },
     {

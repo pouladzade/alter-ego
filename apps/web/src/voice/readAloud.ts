@@ -4,6 +4,7 @@ import { reportLevel, setSpeaking } from '../core/voiceActivity';
 import { speakInBrowser } from './browserVoice';
 import { canPlaySound, playSound } from './playSound';
 import { spokenParts } from './spokenParts';
+import { pageLog } from '../core/log';
 import { guessLanguage } from './speechLanguage';
 
 /*
@@ -84,7 +85,16 @@ async function read(
   const make = (part: string | undefined): Promise<ArrayBuffer | null> =>
     part === undefined || !canPlaySound()
       ? Promise.resolve(null)
-      : fetchSpeech({ text: part, language }, signal).catch(() => null);
+      : fetchSpeech({ text: part, language }, signal).catch((error: unknown) => {
+          if (!signal.aborted) {
+            pageLog.write(
+              'warn',
+              'voice',
+              `The local voice failed, the browser reads: ${String(error)}`,
+            );
+          }
+          return null;
+        });
   let next = make(parts[0]);
   for (let i = 0; i < parts.length; i += 1) {
     const sound = await next;

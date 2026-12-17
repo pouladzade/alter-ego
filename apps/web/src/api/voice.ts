@@ -9,7 +9,7 @@ import type {
   VoiceTranscribeResult,
 } from '@alter-ego/shared';
 import { getJson, postJson, putJson } from './client';
-import { csrfHeaders } from './client';
+import { csrfHeaders, watchedFetch } from './client';
 
 export function fetchVoiceStatus(): Promise<VoiceStatus> {
   return getJson<unknown>('/api/voice/status').then((v) => voiceStatusSchema.parse(v));
@@ -41,11 +41,10 @@ export async function fetchSpeech(
   part: SpeakRequest,
   signal: AbortSignal,
 ): Promise<ArrayBuffer | null> {
-  const res = await fetch('/api/voice/speak', {
+  const res = await watchedFetch('/api/voice/speak', {
     method: 'POST',
     headers: csrfHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(part),
-    credentials: 'same-origin',
     signal,
   });
   if (!res.ok) throw new Error(`speaking failed (${res.status})`);
@@ -54,11 +53,10 @@ export async function fetchSpeech(
 
 /** Sends one recorded clip to the local transcriber. Audio is never stored. */
 export async function transcribeAudio(clip: Blob): Promise<VoiceTranscribeResult> {
-  const res = await fetch('/api/voice/transcribe', {
+  const res = await watchedFetch('/api/voice/transcribe', {
     method: 'POST',
     headers: csrfHeaders({ 'Content-Type': clip.type.split(';')[0] || 'audio/webm' }),
     body: clip,
-    credentials: 'same-origin',
   });
   if (!res.ok) {
     let detail = '';

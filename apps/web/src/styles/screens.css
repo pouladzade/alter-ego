@@ -741,3 +741,101 @@ section.facts {
     gap: 0;
   }
 }
+
+/* ---------------------------------- log ----------------------------------- */
+/* Control, Log: one dense line per entry, details on a click. */
+
+.log-search {
+  min-width: 12rem;
+  flex: 1;
+}
+
+.log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+
+.log-row + .log-row {
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+.log-line {
+  display: grid;
+  grid-template-columns: 6.5rem 5.5rem 10rem minmax(0, 1fr) 4.5rem;
+  gap: var(--space-2);
+  align-items: baseline;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.log-line:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.log-line:hover:not(:disabled),
+.log-line:focus-visible {
+  background: var(--surface-raised);
+}
+
+.log-line .chip {
+  justify-self: start;
+}
+
+.log-time,
+.log-ms {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.log-ms {
+  text-align: right;
+}
+
+.log-where {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-message {
+  overflow-wrap: anywhere;
+}
+
+.log-debug .log-message {
+  color: var(--text-muted);
+}
+
+.log-error .log-message {
+  color: var(--state-failed);
+}
+
+.log-older {
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 720px) {
+  .log-line {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .log-where,
+  .log-ms {
+    display: none;
+  }
+
+  .log-search {
+    flex-basis: 100%;
+  }
+}

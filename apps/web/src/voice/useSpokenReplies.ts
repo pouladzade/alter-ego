@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { prepareSpeech } from '../api/voice';
 import { readAloud, stopReading } from './readAloud';
 import { canSpeak, setSound, soundOn, useSound } from './soundSetting';
+import { pageLog } from '../core/log';
 import { speakable } from './speakable';
 
 export interface SpokenReplies {
@@ -35,7 +36,9 @@ export function useSpokenReplies(): SpokenReplies {
     try {
       await readAloud(text);
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : String(problem));
+      const message = problem instanceof Error ? problem.message : String(problem);
+      pageLog.write('warn', 'voice', `Could not read aloud: ${message}`);
+      setError(message);
     }
   }, []);
 

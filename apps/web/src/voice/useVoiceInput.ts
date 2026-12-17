@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchVoiceStatus, transcribeAudio } from '../api/voice';
+import { pageLog } from '../core/log';
 import { reportLevel, setListening } from '../core/voiceActivity';
 
 export type VoicePhase = 'idle' | 'recording' | 'transcribing';
@@ -170,10 +171,16 @@ export function useVoiceInput(
         void transcribeAudio(clip)
           .then((result) => {
             const text = result.text.trim();
-            if (text.length === 0) setError('No speech was detected. Try again.');
-            else onTranscriptRef.current(text);
+            if (text.length === 0) {
+              pageLog.write('info', 'voice', 'Nothing was understood in the clip');
+              setError('No speech was detected. Try again.');
+            } else onTranscriptRef.current(text);
           })
-          .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+          .catch((err: unknown) => {
+            const message = err instanceof Error ? err.message : String(err);
+            pageLog.write('warn', 'voice', `Not understood: ${message}`);
+            setError(message);
+          })
           .finally(() => setPhase('idle'));
       };
       rec.start();
@@ -184,9 +191,11 @@ export function useVoiceInput(
       });
       setPhase('recording');
       setListening(true);
+      pageLog.write('debug', 'voice', 'Listening');
     } catch (err) {
       release();
       setPhase('idle');
+      pageLog.write('warn', 'voice', `The microphone could not be opened: ${String(err)}`);
       setError(
         err instanceof DOMException && err.name === 'NotAllowedError'
           ? 'Microphone access was blocked. Allow it in the browser to use voice.'

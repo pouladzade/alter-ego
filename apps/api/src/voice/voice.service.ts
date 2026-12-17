@@ -111,7 +111,7 @@ export class VoiceService {
     void this.speaking.prepare();
   }
 
-  /** Sound of one part of a reply; null when the browser is to read it. Nothing is stored or logged. */
+  /** Sound of one part of a reply; null when the browser is to read it. Nothing is stored; the log gets only how long it took. */
   speak(
     ctx: AuthorizationContext,
     { text, language }: SpeakRequest,

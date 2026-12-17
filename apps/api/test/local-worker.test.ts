@@ -92,3 +92,31 @@ describe('a local program that stays running', () => {
     await expect(w.ask({ text: 'a' })).rejects.toThrow('did not answer in time');
   });
 });
+
+describe('what a local program leaves in the log', () => {
+  it('writes its start, its answers, and on failure its last lines', async () => {
+    const lines: { level: string; message: string; data?: Record<string, unknown> }[] = [];
+    const w = worker(
+      program(
+        `process.stderr.write('loading weights\\n'); if (request.text === 'x') { process.stderr.write('CUDA out of memory\\n'); process.exit(7); } say({ ok: true });`,
+      ),
+      {
+        log: (level: string, message: string, more?: { data?: Record<string, unknown> }) =>
+          lines.push({ level, message, ...(more?.data ? { data: more.data } : {}) }),
+      },
+    );
+    await w.ask({ text: 'a' });
+    await expect(w.ask({ text: 'x' })).rejects.toThrow('it ended by itself (7)');
+    expect(lines.map((l) => `${l.level} ${l.message}`)).toEqual([
+      'info Tester starting',
+      'info Tester ready',
+      'debug Tester answered',
+      'warn Tester failed: it ended by itself (7)',
+    ]);
+    expect(lines.at(-1)?.data?.['lastLines']).toEqual([
+      'loading weights',
+      'loading weights',
+      'CUDA out of memory',
+    ]);
+  });
+});

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { resolveDataDir } from '@alter-ego/storage';
-import { ProblemLog } from './problem-log';
+import { SystemLog } from '../logs/system-log';
+import { ProblemLog, toSystemLog } from './problem-log';
 import { ProblemsController } from './problems.controller';
 import { ProblemsService } from './problems.service';
 
@@ -9,7 +10,12 @@ import { ProblemsService } from './problems.service';
   controllers: [ProblemsController],
   providers: [
     ProblemsService,
-    { provide: ProblemLog, useFactory: (): ProblemLog => new ProblemLog(resolveDataDir()) },
+    {
+      provide: ProblemLog,
+      useFactory: (log: SystemLog): ProblemLog =>
+        new ProblemLog(resolveDataDir(), undefined, toSystemLog(log)),
+      inject: [SystemLog],
+    },
   ],
   exports: [ProblemLog, ProblemsService],
 })

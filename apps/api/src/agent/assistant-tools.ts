@@ -1,6 +1,15 @@
 import { z } from 'zod';
-import type { AgentSettings, AgentTask, Claim, UpdateAgentSettingsInput } from '@alter-ego/shared';
+import type {
+  AgentSettings,
+  AgentTask,
+  Claim,
+  LogLevel,
+  LogSource,
+  UpdateAgentSettingsInput,
+} from '@alter-ego/shared';
 import {
+  LOG_LEVELS,
+  LOG_SOURCES,
   createAgentTaskInputSchema,
   updateAgentSettingsInputSchema,
   valueTypeSchema,
@@ -18,6 +27,7 @@ import { followUpTool } from './follow-up-tools';
 import { buildScheduleTools } from './schedule-tools';
 import type { SchedulesForChat } from './schedule-tools';
 import type { ProblemsService } from '../problems/problems.service';
+import type { LogsService } from '../logs/logs.service';
 import type { RetrievalService } from '../retrieval/retrieval.service';
 
 /** One capability the central agent can use. The same services back the manual screens. */
@@ -45,6 +55,7 @@ export interface AssistantDeps {
   experts?: ExpertsForChat | null;
   schedules?: SchedulesForChat | null;
   problems?: Pick<ProblemsService, 'list'> | null;
+  logs?: Pick<LogsService, 'read'> | null;
   /** Absent when the clone has gone on by itself often enough. */
   addFollowUp?: AddFollowUp | null;
 }
@@ -88,6 +99,41 @@ function problemsTool(
   };
 }
 
+function logTool(ctx: AuthorizationContext, logs: Pick<LogsService, 'read'>): ToolSpec {
+  return {
+    name: 'read_log',
+    description:
+      'The system log, newest first: what the server, the pages, the window, local programs such as the voice, and the experts did, with how long it took and every warning and error. Use it to find out why something failed or was slow. The owner sees the same under Control, Log.',
+    shape: {
+      level: z
+        .enum(LOG_LEVELS)
+        .optional()
+        .describe('the least important level shown; default warn'),
+      source: z.enum(LOG_SOURCES).optional(),
+      words: z.string().max(200).optional().describe('words that must all be in an entry'),
+      hours: z.number().min(1).max(336).optional().describe('how far back; default 24'),
+      task: z.string().max(80).optional(),
+    },
+    run: (input) => {
+      const { level, source, words, hours, task } = input as {
+        level?: LogLevel;
+        source?: LogSource;
+        words?: string;
+        hours?: number;
+        task?: string;
+      };
+      return logs.read(ctx, {
+        level: level ?? 'warn',
+        ...(source ? { source: [source] } : {}),
+        ...(words ? { q: words } : {}),
+        ...(task ? { task } : {}),
+        since: new Date(Date.now() - (hours ?? 24) * 3_600_000).toISOString(),
+        limit: 60,
+      });
+    },
+  };
+}
+
 function brief(task: AgentTask): Record<string, unknown> {
   return {
     id: task.id,
@@ -127,6 +173,7 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
     ...(deps.schedules ? buildScheduleTools(ctx, deps.schedules) : []),
     ...(deps.addFollowUp ? [followUpTool(ctx, agent, deps.addFollowUp)] : []),
     ...(deps.problems ? [problemsTool(ctx, deps.problems)] : []),
+    ...(deps.logs ? [logTool(ctx, deps.logs)] : []),
     {
       name: 'get_profile',
       description: "Read the owner's standing answers (work permit, languages, salary, ...).",

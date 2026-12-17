@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SpokenLanguage } from '@alter-ego/shared';
 import { LocalWorker } from './local-worker';
+import type { WorkerLog } from './local-worker';
 
 /*
  * The local programs that turn replies into speech. Cutting a reply into sentences,
@@ -50,6 +51,7 @@ export function createSpeaker(
   spec: SpeakerSpec,
   env: NodeJS.ProcessEnv,
   workers: string = WORKERS,
+  log: WorkerLog | null = null,
 ): Speaker {
   const program = env[spec.env.program] ?? '';
   const model = env[spec.env.model] ?? '';
@@ -65,6 +67,7 @@ export function createSpeaker(
       HF_HUB_OFFLINE: '1',
       TRANSFORMERS_OFFLINE: '1',
     },
+    log,
   });
   const problem = (): string | null => {
     for (const [name, path] of [

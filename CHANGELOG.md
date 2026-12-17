@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- A system log, Control, Log: everything the server, the pages, the window, the voice and the experts did and
+  noticed, with how long it took, in one timeline. Filter by level, part, period and words, follow it live, copy
+  what is shown. A crash of the window, also one before it opens, is in it with its last lines. The clone can read it
+  when you ask why something failed. It stays on your computer for 14 days.
 - A window of its own, without a browser, and an icon near the clock that shows whether the clone is ready, working,
   needs you, or has a problem. The first time, it asks for the permission that Ubuntu wants for it.
 - A key to talk from any program, Ctrl+Alt+Space: press, speak, and hear the answer.

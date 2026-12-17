@@ -15,6 +15,7 @@ export type ScreenId =
   | 'tasks'
   | 'activity'
   | 'problems'
+  | 'log'
   | 'grants'
   | 'settings'
   | 'approvals';
@@ -42,7 +43,17 @@ export const AREAS: readonly Area[] = [
     id: 'control',
     label: 'Control',
     icon: 'limit',
-    screens: ['limits', 'rules', 'schedule', 'tasks', 'activity', 'problems', 'grants', 'settings'],
+    screens: [
+      'limits',
+      'rules',
+      'schedule',
+      'tasks',
+      'activity',
+      'problems',
+      'log',
+      'grants',
+      'settings',
+    ],
   },
   { id: 'needs', label: 'Needs you', icon: 'approval', screens: ['approvals'] },
 ];

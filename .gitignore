@@ -32,6 +32,8 @@ id_ed25519*
 # Logs and caches
 *.log
 logs/
+# The code of the system log, not a log.
+!apps/api/src/logs/
 .turbo/
 .eslintcache
 

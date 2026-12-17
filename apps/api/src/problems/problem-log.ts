@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { clean } from './clean';
+import type { SystemLog } from '../logs/system-log';
 
 export interface LoggedProblem {
   at: string;
@@ -23,6 +24,8 @@ export class ProblemLog {
   constructor(
     dataDir: string,
     private readonly clock: () => Date = () => new Date(),
+    /** The system log gets every problem too, in its timeline. */
+    private readonly mirror: ((problem: LoggedProblem) => void) | null = null,
   ) {
     this.path = join(dataDir, 'logs', 'problems.jsonl');
   }
@@ -39,6 +42,7 @@ export class ProblemLog {
       detail: problem.detail === undefined ? null : clean(problem.detail, 6000),
       where: problem.where === undefined ? null : clean(problem.where, 200),
     };
+    this.mirror?.(entry);
     try {
       mkdirSync(join(this.path, '..'), { recursive: true, mode: 0o700 });
       this.rotate();
@@ -78,4 +82,17 @@ export class ProblemLog {
     const size = statSync(this.path, { throwIfNoEntry: false })?.size ?? 0;
     if (size > MAX_BYTES) renameSync(this.path, `${this.path}.old`);
   }
+}
+
+/** Hands a problem to the system log as an error of its source. */
+export function toSystemLog(log: SystemLog): (problem: LoggedProblem) => void {
+  return ({ at, source, message, detail, where }) =>
+    log.write({
+      at,
+      level: 'error',
+      source,
+      area: source === 'page' ? 'problem' : (where ?? 'problem'),
+      message,
+      ...(detail === null && where === null ? {} : { data: { where, detail } }),
+    });
 }

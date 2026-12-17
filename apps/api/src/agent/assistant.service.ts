@@ -10,6 +10,7 @@ import { DomainsService } from '../domains/domains.service';
 import { ExpertsService } from '../experts/experts.service';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { ProblemsService } from '../problems/problems.service';
+import { LogsService } from '../logs/logs.service';
 import { SchedulesService } from '../schedules/schedules.service';
 import { RetrievalService } from '../retrieval/retrieval.service';
 import { buildAssistantTools } from './assistant-tools';
@@ -81,6 +82,9 @@ export class AssistantService {
     @Optional()
     @Inject(FollowUpRepository)
     private readonly followUps: FollowUpRepository | null = null,
+    @Optional()
+    @Inject(LogsService)
+    private readonly logs: LogsService | null = null,
   ) {}
 
   /** Records the owner's message and answers it in the background. */
@@ -141,6 +145,7 @@ export class AssistantService {
         experts: this.experts,
         schedules: this.schedules,
         problems: this.problems,
+        logs: this.logs,
         addFollowUp:
           this.followUps && step < MAX_STEPS
             ? (taskIds, what) =>

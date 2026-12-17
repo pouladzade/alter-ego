@@ -22,12 +22,14 @@ import { BootstrapGuard } from './auth/bootstrap.guard';
 import { ModelsModule } from './models/models.module';
 import { ReportsModule } from './reports/reports.module';
 import { ProblemsModule } from './problems/problems.module';
+import { LogsModule } from './logs/logs.module';
 import { ServerProblemFilter } from './problems/server-problems';
 import { MulterExceptionFilter } from './filters/multer-exception.filter';
 
 @Module({
   imports: [
     StorageModule,
+    LogsModule,
     HealthModule,
     AuthModule,
     AuthorityModule,

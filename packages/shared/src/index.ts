@@ -14,3 +14,4 @@ export * from './schedule';
 export * from './problem';
 export * from './models';
 export * from './desktop';
+export * from './log';

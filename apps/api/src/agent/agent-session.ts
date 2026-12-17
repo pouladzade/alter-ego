@@ -138,10 +138,12 @@ export function translate(message: SDKMessage): SessionEvent[] {
     const out: SessionEvent[] = [];
     for (const block of message.message.content) {
       if (block.type === 'tool_result') {
+        const isError = block.is_error === true;
         out.push({
           kind: 'tool_result',
-          summary: textOf(block.content).slice(0, 300),
-          isError: block.is_error === true,
+          // A failure is kept whole, so that it can be looked into later.
+          summary: textOf(block.content).slice(0, isError ? 2000 : 300),
+          isError,
         });
       }
     }

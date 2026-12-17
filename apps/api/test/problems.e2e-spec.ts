@@ -50,7 +50,11 @@ describe('problems over HTTP', () => {
     broken.mockRestore();
     expect(JSON.stringify(res.body)).not.toContain('synthetic');
     expect(await list()).toMatchObject([
-      { source: 'server', message: 'Error: synthetic fault', where: 'GET /api/agent/tasks' },
+      {
+        source: 'server',
+        message: 'Error: synthetic fault',
+        where: `GET /api/agent/tasks (request ${String(res.headers['x-request-id'])})`,
+      },
     ]);
   });
 

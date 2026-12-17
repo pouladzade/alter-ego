@@ -14,11 +14,13 @@ import { AppModule } from './app.module';
 import { BootstrapSecretService } from './auth/bootstrap-secret';
 import { AgentRunner } from './agent/agent.runner';
 import { AssistantService } from './agent/assistant.service';
-import { ProblemLog } from './problems/problem-log';
+import { SystemLog, defaultWindowLogDir } from './logs/system-log';
+import { ProblemLog, toSystemLog } from './problems/problem-log';
 import { ProblemLogger } from './problems/server-problems';
 import { linuxNote } from './reports/desktop-note';
 import { ReportsService } from './reports/reports.service';
 import { endWhenQuiet } from './end-when-quiet';
+import { appVersion } from '@alter-ego/shared';
 
 /**
  * Held for the entire API process lifetime so a concurrent restore can never
@@ -59,8 +61,17 @@ async function bootstrap(): Promise<void> {
   const dataDir = resolveDataDir();
   ensureDataDirPermissions(dataDir);
   // From here on a crash leaves a trace, also one before the app is up. It still ends the process.
-  const problems = new ProblemLog(dataDir);
+  const log = new SystemLog({ dataDir, windowDir: defaultWindowLogDir() });
+  const problems = new ProblemLog(dataDir, undefined, toSystemLog(log));
   process.on('uncaughtExceptionMonitor', (error) => problems.addError(error, 'crash'));
+  const release = process.env['ALTER_EGO_RELEASE'] ?? 'development';
+  log.info('server', 'app', `Starting version ${appVersion} (${release})`, {
+    data: { node: process.version, pid: process.pid },
+  });
+  process.once('exit', (code) => log.info('server', 'app', `Ended with code ${code}`));
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+    process.prependListener(signal, () => log.info('server', 'app', `Asked to stop (${signal})`));
+  }
   lifecycleLock = acquireLifecycleLock(dataDir);
   // Release the lock on any normal process exit (clean signal-driven shutdown
   // or natural drain). On SIGKILL the OS releases the advisory lock itself.
@@ -68,7 +79,7 @@ async function bootstrap(): Promise<void> {
 
   // An open dashboard keeps a live event stream; without this, stopping would wait for it forever.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    logger: new ProblemLogger(problems),
+    logger: new ProblemLogger(problems, log),
     forceCloseConnections: true,
   });
   // Route SIGTERM/SIGINT to Nest's graceful shutdown so the lock is released
@@ -102,6 +113,7 @@ async function bootstrap(): Promise<void> {
   const runner = app.get(AgentRunner);
   const assistant = app.get(AssistantService);
   process.once('SIGUSR2', () => {
+    log.info('server', 'app', 'A new version is installed; this one ends between two tasks');
     endWhenQuiet(
       () => runner.betweenTasks && !assistant.busy,
       () => process.kill(process.pid, 'SIGTERM'),
@@ -113,6 +125,7 @@ async function bootstrap(): Promise<void> {
   app.get(ReportsService).connectDesktop(linuxNote);
   await app.listen(port, host);
   console.log(`alter-ego API listening on http://${host}:${port}`);
+  log.info('server', 'app', `Ready on port ${port}`);
 
   // On a fresh first launch, surface the one-time bootstrap secret to the
   // console (and it is also written to a 0600 file in the data directory) so a

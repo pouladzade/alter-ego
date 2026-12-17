@@ -1,7 +1,8 @@
 import type { ArgumentsHost, LoggerService } from '@nestjs/common';
 import { Catch, HttpException, Inject } from '@nestjs/common';
 import { BaseExceptionFilter, HttpAdapterHost } from '@nestjs/core';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
+import type { SystemLog } from '../logs/system-log';
 import { ProblemLog } from './problem-log';
 
 /** Writes down every request that ended in a fault of the server. The answer stays as it was. */
@@ -20,20 +21,38 @@ export class ServerProblemFilter extends BaseExceptionFilter {
         ? error.getStatus()
         : ((error as { statusCode?: unknown } | null)?.statusCode ?? 500);
     if (typeof status !== 'number' || status >= 500) {
-      const { method, path } = host.switchToHttp().getRequest<Request>();
-      this.problems.addError(error, `${method} ${path}`);
+      const http = host.switchToHttp();
+      const { method, path } = http.getRequest<Request>();
+      // The same number as in the system log and in the page that asked.
+      const request = http.getResponse<Response>().getHeader?.('X-Request-Id');
+      const id = typeof request === 'string' ? ` (request ${request})` : '';
+      this.problems.addError(error, `${method} ${path}${id}`);
     }
     super.catch(error, host);
   }
 }
 
-/** Warnings and errors that parts of the app write through Nest's logger. */
-export class ProblemLogger implements LoggerService {
-  constructor(private readonly problems: ProblemLog) {}
+/** Nest's start messages: one line per route and module, nothing to look into. */
+const STARTUP = new Set(['RoutesResolver', 'RouterExplorer', 'InstanceLoader']);
 
-  log(): void {}
-  debug(): void {}
-  verbose(): void {}
+/** What parts of the app write through Nest's logger. Warnings and errors are problems too. */
+export class ProblemLogger implements LoggerService {
+  constructor(
+    private readonly problems: ProblemLog,
+    private readonly system: SystemLog | null = null,
+  ) {}
+
+  log(message: unknown, context?: string): void {
+    if (!STARTUP.has(context ?? '')) this.system?.info('server', context ?? 'app', String(message));
+  }
+
+  debug(message: unknown, context?: string): void {
+    this.system?.debug('server', context ?? 'app', String(message));
+  }
+
+  verbose(message: unknown, context?: string): void {
+    this.debug(message, context);
+  }
 
   warn(message: unknown, context?: string): void {
     this.problems.add('server', { message: String(message), where: context });

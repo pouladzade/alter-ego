@@ -11,10 +11,11 @@ import {
 } from 'electron';
 import type { IpcMainEvent, NativeImage } from 'electron';
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { DesktopCommand, DesktopState } from '@alter-ego/shared';
 import { installedVersion, ownVersion, startEngine, watchEngine } from './engine-watch';
+import { WindowLog } from './log';
 import { canReplace, engineAddress, isOwnPage, isWebLink, shown } from './looks';
 import type { Engine } from './looks';
 
@@ -42,6 +43,10 @@ app.setName('alter-ego');
 const own = process.env['ALTER_EGO_WINDOW_DIR'] ?? join(app.getPath('appData'), 'alter-ego-window');
 mkdirSync(own, { recursive: true, mode: 0o700 });
 app.setPath('userData', own);
+const log = new WindowLog(own);
+process.on('uncaughtExceptionMonitor', (error) =>
+  log.write('error', 'crash', `${error.name}: ${error.message}`, { data: { stack: error.stack } }),
+);
 
 if (!app.requestSingleInstanceLock()) {
   // The window that is already there does what was asked.
@@ -49,7 +54,14 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', (_event, args) => act(args));
   app.on('before-quit', () => {
+    if (!quitting) log.write('info', 'app', 'The window was quit');
     quitting = true;
+  });
+  // Parts of Chromium of their own, such as the graphics; the window often goes on without them.
+  app.on('child-process-gone', (_event, { type, reason, exitCode, name }) => {
+    if (reason !== 'clean-exit') {
+      log.write('warn', 'crash', `${name ?? type} ended: ${reason}`, { data: { type, exitCode } });
+    }
   });
   // The icon stays when no window is open.
   app.on('window-all-closed', () => undefined);
@@ -57,6 +69,9 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 function start(): void {
+  log.write('info', 'app', `The window starts (${basename(ownVersion)})`, {
+    data: { args: process.argv.slice(2), electron: process.versions.electron },
+  });
   Menu.setApplicationMenu(null);
   protect();
   main = makeWindow({ width: 1280, height: 900, minWidth: 380, minHeight: 480 });
@@ -86,6 +101,13 @@ function act(args: readonly string[]): void {
 function onLook(now: Engine): void {
   const before = engine;
   engine = now;
+  if (now !== before) {
+    log.write(
+      now === 'down' ? 'warn' : 'info',
+      'engine',
+      `The app is ${now === 'up' ? 'running' : 'not running'}`,
+    );
+  }
   if (now === 'up' && before !== 'up') {
     for (const window of [main, talk]) {
       if (window && !isOwnPage(window.webContents.getURL(), address)) void load(window);
@@ -105,6 +127,7 @@ function onLook(now: Engine): void {
 function replace(): void {
   const current = installedVersion();
   if (current === null) return;
+  log.write('info', 'update', 'Changes to the new version');
   app.relaunch({
     execPath: join(current, 'tools', 'desktop', 'open-window.sh'),
     args: main?.isVisible() ? [] : ['--hidden'],
@@ -190,12 +213,29 @@ function protect(): void {
   const own = (url: string | undefined): boolean => url !== undefined && isOwnPage(url, address);
   session.defaultSession.setPermissionRequestHandler((_contents, permission, done, details) => {
     const sound = 'mediaTypes' in details && !details.mediaTypes?.includes('video');
-    done(permission === 'media' && sound && own(details.requestingUrl));
+    const allowed = permission === 'media' && sound && own(details.requestingUrl);
+    if (!allowed) log.write('info', 'permission', `Refused: ${permission}`);
+    done(allowed);
   });
   session.defaultSession.setPermissionCheckHandler(
     (_contents, permission, origin) => permission === 'media' && own(origin),
   );
   app.on('web-contents-created', (_event, contents) => {
+    contents.on('render-process-gone', (_e, { reason, exitCode }) => {
+      log.write('error', 'crash', `A page ended: ${reason}`, {
+        data: { exitCode, url: contents.getURL().split('?')[0] },
+      });
+    });
+    contents.on('unresponsive', () => log.write('warn', 'page', 'A page does not respond'));
+    contents.on('responsive', () => log.write('info', 'page', 'The page responds again'));
+    contents.on('did-fail-load', (_e, code, description, url, mainFrame) => {
+      // While the app does not run, this is expected and tried again.
+      if (mainFrame) {
+        log.write(engine === 'up' ? 'warn' : 'debug', 'page', `Could not load: ${description}`, {
+          data: { code, url: url.split('?')[0] },
+        });
+      }
+    });
     contents.on('will-navigate', (event) => {
       if (isOwnPage(event.url, address)) return;
       event.preventDefault();

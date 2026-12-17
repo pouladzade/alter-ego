@@ -6,6 +6,7 @@ import { AuthView, performSignOut } from './components/AuthView';
 import { HomeView } from './components/HomeView';
 import { ProblemBoundary } from './components/ProblemBoundary';
 import { ProblemsView } from './components/ProblemsView';
+import { LogView } from './components/LogView';
 import { LimitsView } from './components/LimitsView';
 import { RulesView } from './components/RulesView';
 import { ScheduleView } from './components/ScheduleView';
@@ -23,6 +24,7 @@ import { ExpertsView } from './experts/ExpertsView';
 import { ScreenBar } from './core/AreaNav';
 import { CoreProvider, useCore } from './core/CoreContext';
 import { problems } from './core/problems';
+import { pageLog } from './core/log';
 import { useRoute } from './core/useRoute';
 import { ProviderView } from './components/ProviderView';
 import { SECTIONS } from './sections';
@@ -75,7 +77,7 @@ export function App() {
     if (auth.kind === 'ready' && auth.status.authenticated) {
       void refreshCsrf()
         // What went wrong before the sign-in can be sent now.
-        .then(() => problems.flush())
+        .then(() => Promise.all([problems.flush(), pageLog.flush()]))
         .catch(() => {
           // A later POST surfaces the missing-token failure explicitly.
         })
@@ -187,6 +189,7 @@ function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
             {active === 'tasks' && <TasksView />}
             {active === 'activity' && <ActivityView />}
             {active === 'problems' && <ProblemsView />}
+            {active === 'log' && <LogView />}
             {active === 'grants' && <GrantsView />}
             {active === 'approvals' && <ApprovalsView />}
             {active === 'settings' && (

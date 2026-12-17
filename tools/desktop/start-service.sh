@@ -10,4 +10,5 @@ for file in "$HOME/.alter-ego/voice/env.sh" "${XDG_CONFIG_HOME:-$HOME/.config}/a
 done
 export PATH="$HOME/.local/bin:$PATH"
 
+export ALTER_EGO_RELEASE="${RELEASE##*/}"
 exec "$RELEASE/runtime/node" "$RELEASE/apps/api/dist/main.js"

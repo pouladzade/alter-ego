@@ -50,7 +50,11 @@ export class SpeechToText implements Transcriber {
       let failure: { engine: SpeechEngine; error: Error } | null = null;
       for (const engine of engines) {
         try {
+          const start = performance.now();
           const text = await engine.transcribe(wavPath, engine.takesLanguage ? language : 'auto');
+          const ms = Math.round(performance.now() - start);
+          // How long, never what was said.
+          this.log.debug(`${engine.name} understood ${text.length} characters in ${ms} ms`);
           if (failure) this.remember(failure, engine);
           return text;
         } catch (err) {

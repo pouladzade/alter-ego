@@ -20,7 +20,18 @@ export interface LocalWorkerOptions {
   answerTimeoutMs?: number;
   /** Ended after this long without a request. */
   idleMs?: number;
+  /** Where its start, its answers and its failures are written down. */
+  log?: WorkerLog | null;
 }
+
+export type WorkerLog = (
+  level: 'debug' | 'info' | 'warn',
+  message: string,
+  more?: { ms?: number; data?: Record<string, unknown> },
+) => void;
+
+/** The last lines a program wrote about itself, kept for when it fails. */
+const STDERR_LINES = 30;
 
 type Answer = Record<string, unknown>;
 
@@ -29,6 +40,8 @@ interface Running {
   ready: Promise<void>;
   /** The one who waits for the next line. */
   waiting: { resolve: (answer: Answer) => void; reject: (error: Error) => void } | null;
+  stderr: string[];
+  startedAt: number;
 }
 
 const REASONS: Record<string, string> = {
@@ -59,15 +72,27 @@ export class LocalWorker {
       // Called off while the program was loading.
       signal?.throwIfAborted();
       const { answerTimeoutMs = 60_000 } = this.options;
+      const asked = performance.now();
       const answer = this.nextLine(running, answerTimeoutMs);
       running.child.stdin.write(`${JSON.stringify(request)}\n`);
-      return answer;
+      const result = await answer;
+      this.log('debug', 'answered', { ms: performance.now() - asked });
+      return result;
     });
   }
 
   stop(): void {
     clearTimeout(this.idle);
+    if (this.running) this.log('info', 'ended to free the memory it held');
     this.end(new Error(`${this.options.name} was ended`));
+  }
+
+  private log(
+    level: Parameters<WorkerLog>[0],
+    what: string,
+    more?: Parameters<WorkerLog>[2],
+  ): void {
+    this.options.log?.(level, `${this.options.name} ${what}`, more);
   }
 
   private inTurn<T>(work: () => Promise<T>): Promise<T> {
@@ -88,10 +113,21 @@ export class LocalWorker {
     if (!this.running) {
       const { command, args, env, startTimeoutMs = 120_000 } = this.options;
       const child = spawn(command, args, { env, stdio: 'pipe' });
-      const running: Running = { child, ready: Promise.resolve(), waiting: null };
+      const running: Running = {
+        child,
+        ready: Promise.resolve(),
+        waiting: null,
+        stderr: [],
+        startedAt: performance.now(),
+      };
       this.running = running;
-      // Its log can contain the text that is spoken, so it is not kept.
-      child.stderr.resume();
+      this.log('info', 'starting');
+      // What it writes about itself can contain the spoken text, so only its last lines are
+      // kept, in memory, and written down only when it fails.
+      createInterface({ input: child.stderr }).on('line', (line) => {
+        running.stderr.push(line.slice(0, 300));
+        if (running.stderr.length > STDERR_LINES) running.stderr.shift();
+      });
       // Writing to a program that just ended; its end is reported below.
       child.stdin.on('error', () => undefined);
       createInterface({ input: child.stdout }).on('line', (line) => this.receive(running, line));
@@ -99,7 +135,9 @@ export class LocalWorker {
         this.lost(running, error.code === 'ENOENT' ? 'its program was not found' : 'cannot start'),
       );
       child.on('exit', (code) => this.lost(running, `it ended by itself (${code ?? 'killed'})`));
-      running.ready = this.nextLine(running, startTimeoutMs).then(() => undefined);
+      running.ready = this.nextLine(running, startTimeoutMs).then(() => {
+        this.log('info', 'ready', { ms: performance.now() - running.startedAt });
+      });
     }
     const running = this.running;
     await running.ready;
@@ -144,7 +182,12 @@ export class LocalWorker {
   }
 
   private lost(running: Running, reason: string): void {
-    if (this.running === running) this.end(new Error(`${this.options.name}: ${reason}`));
+    if (this.running !== running) return;
+    this.log('warn', `failed: ${reason}`, {
+      ms: performance.now() - running.startedAt,
+      data: { lastLines: running.stderr.slice(-STDERR_LINES) },
+    });
+    this.end(new Error(`${this.options.name}: ${reason}`));
   }
 
   private end(error: Error): void {
