@@ -31,6 +31,19 @@ function conflict(message: string): AppException {
   return new AppException('CONFLICT', message, 409);
 }
 
+/** The longest single wait of the browser tool, in seconds. */
+const WAIT_AT_MOST = 30;
+
+/** The pause between two actions, in a way the agent can really follow. */
+function waitFor(seconds: number): string {
+  const times = Math.ceil(seconds / WAIT_AT_MOST);
+  const how =
+    times > 1
+      ? `${seconds} seconds: use the wait tool ${times} times, at most ${WAIT_AT_MOST} seconds each`
+      : `${seconds} seconds`;
+  return `Too soon after the last one. This pause is normal and no reason to stop. Wait ${how}. Then click again and go on.`;
+}
+
 /** Injectable clock so limit logic is testable without real waiting. */
 export const AGENT_CLOCK = 'AGENT_CLOCK';
 export type Clock = () => Date;
@@ -319,7 +332,7 @@ export class AgentService {
           ok: false,
           reason:
             hold.block === 'pacing'
-              ? `Too soon after the last one. Wait ${hold.seconds} seconds, then click again.`
+              ? waitFor(hold.seconds ?? WAIT_AT_MOST)
               : `The owner's limit does not allow this now (${hold.block}). ${ending}`,
         };
       }

@@ -332,7 +332,8 @@ describe.skipIf(MODE !== 'model')('the real agent on made-up pages', () => {
     if (!claudePath) throw new Error('the model client is not installed');
     const service = newService();
     service.updateSettings(OWNER, {
-      pacingSeconds: 5,
+      // Longer than one wait of the browser tool, as on the owner's laptop.
+      pacingSeconds: 75,
       profile: 'name = Test Person\ncurrent role = platform engineer (Node.js)\ncity = Berlin',
     });
     const start = sites.received.length;
@@ -352,6 +353,7 @@ describe.skipIf(MODE !== 'model')('the real agent on made-up pages', () => {
     console.log(
       log.map((e) => `${e.type}: ${e.text} ${e.data ? JSON.stringify(e.data) : ''}`).join('\n'),
     );
+    expect(log.some((e) => e.text.includes('Too soon after the last one'))).toBe(true);
     const done = service.list(OWNER).find((t) => t.id === task.id);
     console.log(JSON.stringify(done?.result));
     expect(done).toMatchObject({ status: 'succeeded', effectState: 'confirmed' });

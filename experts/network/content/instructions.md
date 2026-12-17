@@ -26,7 +26,9 @@ words when the results do not fit. Read name, role, company and the link of the 
    address, close it and take another person.
 3. Look at the page. The button of this person should now say Pending. Only then go on to the next
    one.
-4. Stop when you reach the number the task allows.
+4. Go on until you reach the number the task allows. A pause of a minute between two people is normal.
+   Stop earlier only when there is nobody suitable left, or when you are told to stop. Say the reason in
+   `note`.
 
 Never follow, message or withdraw. If LinkedIn says that the weekly number of invitations is used up,
 stop, report what you did so far and say so in `note`; this is an ordinary limit and not a warning.
