@@ -58,6 +58,8 @@ export interface RunnerStatus {
   taskId: string | null;
   /** It does only what a schedule planned; everything else in the queue keeps waiting. */
   onlyPlanned?: true;
+  /** It rests between two tasks and goes on by itself at `until`. */
+  resting?: { why: 'pause' | 'break' | 'subscription'; until: string };
 }
 
 export function fetchRunner(): Promise<RunnerStatus> {

@@ -129,6 +129,16 @@ export class AgentTaskRepository {
     return info.changes === 1;
   }
 
+  /** Puts a running task back in the queue, at its old place; false if it was not running. */
+  requeue(id: string): boolean {
+    const info = this.db
+      .prepare(
+        `UPDATE agent_task SET status = 'queued', started_at = NULL WHERE id = ? AND status = 'running'`,
+      )
+      .run(id);
+    return info.changes === 1;
+  }
+
   /** Finishes a running task; false if it was not running. */
   finish(
     id: string,

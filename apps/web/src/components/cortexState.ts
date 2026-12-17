@@ -134,7 +134,7 @@ export function cortexState(
   if (runner.state === 'stopping') {
     return { kind: 'stopping', domain: null, detail: '' };
   }
-  if (runner.state === 'idle') {
+  if (runner.state === 'idle' || runner.resting) {
     return { kind: 'idle', domain: null, detail: '' };
   }
 
@@ -215,6 +215,16 @@ export interface CoreSnapshot {
   toolWords: string | null;
   /** Things that wait for the owner; null when it cannot be known. */
   waiting: number | null;
+}
+
+const REST_LABELS = {
+  pause: 'Short pause',
+  break: 'On a break',
+  subscription: 'Subscription used up',
+} as const;
+
+export function clockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -300,6 +310,10 @@ export function coreState(input: CoreInput): CoreSnapshot {
 
   if (input.runner.state === 'stopping') {
     return make('working', 'Waiting for the browser step to finish.', 'Stop requested');
+  }
+  if (input.runner.resting) {
+    const { why, until } = input.runner.resting;
+    return make('ready', `Goes on by itself at ${clockTime(until)}.`, REST_LABELS[why]);
   }
   if (input.runner.state === 'running') {
     if (tool.kind === 'error') return make('problem', tool.detail);

@@ -5,6 +5,7 @@ import {
   allMigrations,
   AgentEventRepository,
   AgentTaskRepository,
+  AppMetaRepository,
   ActionRepository,
   AuditRepository,
   EffectLedgerRepository,
@@ -73,6 +74,7 @@ function setup(turn: TurnRunner = async function* () {}) {
     () => {
       throw new Error('no browser in tests');
     },
+    new AppMetaRepository(db),
   );
   const knowledge = new KnowledgeService(
     new EntityRepository(db),

@@ -17,6 +17,8 @@ export type SessionEvent =
   | { kind: 'tool'; name: string; input: Record<string, unknown> }
   | { kind: 'tool_result'; summary: string; isError: boolean }
   | { kind: 'result'; ok: boolean; text: string; costUsd: number }
+  /** The subscription is used up; `until` is when it opens again (ms), if known. */
+  | { kind: 'limit'; until: number | null }
   | { kind: 'error'; message: string };
 
 export interface AgentSession {
@@ -51,6 +53,10 @@ class InputQueue {
       parent_tool_use_id: null,
     });
     this.waiter?.();
+  }
+
+  get empty(): boolean {
+    return this.items.length === 0;
   }
 
   close(): void {
@@ -131,6 +137,12 @@ export function translate(message: SDKMessage): SessionEvent[] {
       }
     }
     return out;
+  }
+  if (message.type === 'rate_limit_event') {
+    const { status, resetsAt, isUsingOverage } = message.rate_limit_info;
+    return status === 'rejected' && isUsingOverage !== true
+      ? [{ kind: 'limit', until: resetsAt === undefined ? null : resetsAt * 1000 }]
+      : [];
   }
   if (message.type === 'result') {
     const ok = message.subtype === 'success' && !message.is_error;
@@ -281,7 +293,7 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
           },
           alterego: createSdkMcpServer({ name: 'alterego', tools: [report] }),
         },
-        maxTurns: 200,
+        maxTurns: 400,
       },
     });
 
@@ -298,8 +310,8 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
           }
           for (const event of translate(message)) {
             yield event;
-            // One task per session: stop feeding input once the turn has a result.
-            if (event.kind === 'result') {
+            // One task per session: it ends with the turn, unless there is something more to say to it.
+            if (event.kind === 'result' && (!event.ok || input.empty)) {
               input.close();
             }
           }

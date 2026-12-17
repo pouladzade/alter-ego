@@ -113,7 +113,7 @@ describe('effect ledger', () => {
     const f = setup();
     const id = f.begin(JOB);
     f.service.permit(id);
-    expect(f.service.recoverInterrupted()).toBe(1);
+    expect(f.service.recoverInterrupted()).toEqual([]);
     expect(f.state(id)).toBe('unknown');
   });
 

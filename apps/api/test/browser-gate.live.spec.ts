@@ -12,6 +12,7 @@ import {
   allMigrations,
   AgentEventRepository,
   AgentTaskRepository,
+  AppMetaRepository,
   AuditRepository,
   EffectLedgerRepository,
 } from '@alter-ego/storage';
@@ -318,6 +319,7 @@ describe.skipIf(MODE !== 'model')('the real agent on made-up pages', () => {
         model: process.env['ALTER_EGO_AGENT_MODEL'] ?? 'claude-sonnet-5-5',
         cdpEndpoint: sites.cdpEndpoint,
       }),
+      new AppMetaRepository(newDatabase()),
     );
     const run = async (): Promise<void> => {
       runner.start(OWNER);
@@ -352,6 +354,7 @@ describe.skipIf(MODE !== 'model')('the real agent on made-up pages', () => {
         model: process.env['ALTER_EGO_AGENT_MODEL'] ?? 'claude-sonnet-5-5',
         cdpEndpoint: sites.cdpEndpoint,
       }),
+      new AppMetaRepository(newDatabase()),
     );
     runner.start(OWNER);
     while (runner.status(OWNER).state !== 'idle') await new Promise((r) => setTimeout(r, 500));
@@ -382,6 +385,7 @@ describe.skipIf(MODE !== 'model')('the real agent on made-up pages', () => {
         model: process.env['ALTER_EGO_AGENT_MODEL'] ?? 'claude-sonnet-5-5',
         cdpEndpoint: sites.cdpEndpoint,
       }),
+      new AppMetaRepository(newDatabase()),
     );
     runner.start(OWNER);
     while (runner.status(OWNER).state !== 'idle') await new Promise((r) => setTimeout(r, 500));

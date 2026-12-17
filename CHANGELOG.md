@@ -70,6 +70,9 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- The clone no longer stops in the middle of a list. It goes on by itself after a break, after a restart of the app,
+  the next morning when the count of the day is used up, and when your subscription opens again. Home shows when.
+- An agent that stops before its task is finished is told to go on, instead of the task being given up.
 - Memory: a fact that was replaced by a newer one no longer gives an error, and a fact you add counts at once. The
   page shows facts in plain words, with Change and Forget.
 - Applications no longer stop on very long pages with "not in the latest snapshot". The check now always knows

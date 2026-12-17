@@ -191,7 +191,8 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
     },
     {
       name: 'runner_status',
-      description: 'Whether the browser agent is idle, running or stopping, and its current task.',
+      description:
+        'Whether the browser agent is idle, running or stopping, and its current task. With `resting` it has a pause and goes on by itself at that time; nobody has to start it.',
       shape: {},
       run: () => runner.status(ctx),
     },

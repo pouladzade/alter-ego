@@ -244,21 +244,24 @@ in it, and it is not part of `pnpm ops` backups.
 - Stop interrupts the current session and the task is marked failed
   ("stopped by the owner"). A stop pressed while the browser was still opening
   is honored.
-- The runner also stops by itself when the queue is empty, the autopilot switch
-  is off, the daily submission cap is reached, or a scheduled break is running;
-  the reason is written to the event log.
+- The runner also stops by itself when the queue is empty or the autopilot switch
+  is off; the reason is written to the event log.
+- Pauses do not end a run. After the pause between two submissions, after a break, and when the subscription opens
+  again, the runner goes on by itself; Home and Tasks show the time. During a break, reading may start. When the count of
+  the day is used up, the run ends and the rest goes on the next morning at 8. Stop ends all of this.
 - The submission limits (daily cap 20, 60 s between submissions, break after 10)
   are checked when a task starts and again at the moment of sending; reads are not rate
   limited ([20](20-browser-agent.md)).
 
 ### Restart behavior
 
-On startup the runner calls `recoverInterrupted()`: every task a previous
-process left in `running` is marked failed ("interrupted: the app restarted
-while this task was running") and an error event is recorded, so a crash or
-restart does not block the queue. If it had already pressed a final button, its result becomes
-unclear and is not repeated. A task whose agent session ends
-without reporting a result is also marked failed.
+A restart is not Stop. `runner_goes_on` in `app_meta` remembers that the queue was being worked through, and the
+runner goes on after the start. The task in hand goes back in the queue when nothing had gone out. If it had already
+pressed a final button, it is marked failed, its result becomes unclear, and it is not repeated. After a crash a task
+starts again only once, because it may be what ended the app.
+
+An agent that ends its turn without a result is told to go on, twice at most; then the task is marked failed. When the
+subscription is used up, the task goes back in the queue instead of failing.
 
 ### Where problems are written down
 

@@ -5,6 +5,9 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-17)
 
+- **The runner goes on by itself (branch `feat/keep-going`, local):** after breaks, restarts, the count of the day and a
+  used-up subscription ([16](../16-operations.md), Restart behavior). Open: applications on company websites need a CV
+  upload and any website, which the gate does not allow yet.
 - **Memory page rebuilt (branch `feat/memory-page`, local):** plain words instead of fields and types. Deciding
   about a replaced fact gave a 500; now the server answers 409 and the page does not offer it. Documents, Cases and
   Access still have their old content.

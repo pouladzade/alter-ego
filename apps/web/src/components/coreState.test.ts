@@ -70,6 +70,16 @@ describe('coreState', () => {
     expect(coreState(input({ voice: 'listening', runner: running })).mood).toBe('listening');
   });
 
+  it('says when it goes on by itself while it rests', () => {
+    const until = new Date(NOW + 600_000).toISOString();
+    const snapshot = coreState(
+      input({ runner: { state: 'running', taskId: null, resting: { why: 'break', until } } }),
+    );
+    expect(snapshot.label).toBe('On a break');
+    expect(snapshot.detail).toContain('Goes on by itself at');
+    expect(snapshot.mood).toBe('ready');
+  });
+
   it('is working during a tool call and points at the area of the tool', () => {
     const snapshot = coreState(
       input({

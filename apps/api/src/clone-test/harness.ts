@@ -4,6 +4,7 @@ import {
   ActionRepository,
   AgentEventRepository,
   AgentTaskRepository,
+  AppMetaRepository,
   AuditRepository,
   CaseRepository,
   ClaimRepository,
@@ -104,6 +105,7 @@ export function createHarness(workDir: string, turn: TurnRunner): Harness {
     () => {
       throw new Error('the clone test never starts the browser agent');
     },
+    new AppMetaRepository(db),
   );
   const knowledge = new KnowledgeService(
     new EntityRepository(db),

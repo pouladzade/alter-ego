@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { CreateAgentTaskInput } from '@alter-ego/shared';
 import {
   openDatabase,
@@ -8,6 +8,7 @@ import {
   allMigrations,
   AgentEventRepository,
   AgentTaskRepository,
+  AppMetaRepository,
   AuditRepository,
   EffectLedgerRepository,
   ExpertRepository,
@@ -16,7 +17,7 @@ import type { AuthorizationContext } from '../src/authorization/authorization-co
 import { AgentService } from '../src/agent/agent.service';
 import { createExpertBriefs } from '../src/experts/expert-briefs';
 import { createExpertLimits } from '../src/experts/expert-limits';
-import { AgentRunner } from '../src/agent/agent.runner';
+import { AgentRunner, nextMorning } from '../src/agent/agent.runner';
 import { buildTaskPrompt } from '../src/agent/agent-prompt';
 import type {
   AgentSession,
@@ -103,12 +104,14 @@ function setup(factory: (onReport: (r: ReportArg) => void, prompt: string) => Ag
     return factory(req.onReport, req.prompt);
   };
   const briefs = createExpertBriefs(db, () => new Date());
-  const runner = new AgentRunner(service, briefs, sessionFactory);
+  const meta = new AppMetaRepository(db);
+  const newRunner = (): AgentRunner => new AgentRunner(service, briefs, sessionFactory, meta);
+  const runner = newRunner();
   const prompt = (input: CreateAgentTaskInput, profile?: string): string => {
     const task = service.create(OWNER, input);
     return buildTaskPrompt(task.id, briefs.brief(task), profile);
   };
-  return { db, service, runner, prompts, guards, prompt };
+  return { db, service, runner, newRunner, prompts, guards, prompt };
 }
 type ReportArg = Parameters<Parameters<SessionFactory>[0]['onReport']>[0];
 
@@ -366,13 +369,182 @@ describe('AgentRunner', () => {
     await until(() => runner.status(OWNER).state === 'idle');
   });
 
-  it('marks tasks left running by a previous process as failed on startup', () => {
-    const { service, runner } = setup(() => scripted(() => undefined).session);
+  it('starts a task again that a crash cut off, but only once', () => {
+    const { service, newRunner } = setup(() => scripted(() => undefined).session);
     const task = service.create(OWNER, READ);
+    const find = () => service.list(OWNER).find((t) => t.id === task.id);
     service.claim();
-    runner.onModuleInit();
-    const after = service.list(OWNER).find((t) => t.id === task.id);
-    expect(after?.status).toBe('failed');
-    expect(after?.error).toContain('restarted');
+    newRunner().onModuleInit();
+    expect(find()?.status).toBe('queued');
+    service.claim();
+    newRunner().onModuleInit();
+    expect(find()?.status).toBe('failed');
+    expect(find()?.error).toContain('restarted');
+  });
+});
+
+describe('going on without being asked again', () => {
+  afterEach(() => void vi.useRealTimers());
+  const applyTo = (n: number): CreateAgentTaskInput => ({
+    kind: 'linkedin_apply',
+    payload: { jobUrl: `https://www.linkedin.com/jobs/view/${n}/`, answers: {} },
+  });
+  /** Every application goes out and is reported. */
+  function applying() {
+    const t = setup(
+      (onReport) =>
+        scripted(() => {
+          expect(t.guards.at(-1)?.permit(undefined as never).ok).toBe(true);
+          onReport({ ok: true, summary: 'Applied.', warning: false, details: {} });
+        }).session,
+    );
+    const states = () =>
+      t.service
+        .list(OWNER)
+        .map((task) => task.status)
+        .reverse();
+    return { ...t, states };
+  }
+
+  it('goes on after the break by itself, and reads during the break', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-17T10:00:00.000Z') });
+    const t = applying();
+    t.service.updateSettings(OWNER, { pacingSeconds: 60, breakAfter: 2, breakMinutes: 30 });
+    for (const n of [1, 2, 3]) t.service.create(OWNER, applyTo(n));
+    t.runner.start(OWNER);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(t.runner.status(OWNER).resting?.why).toBe('pause');
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(t.states()).toEqual(['succeeded', 'succeeded', 'queued']);
+    expect(t.runner.status(OWNER)).toMatchObject({ state: 'running', resting: { why: 'break' } });
+    const notes = () => t.service.listEvents(OWNER).filter((e) => e.text.startsWith('On a break'));
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(notes()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(25 * 60_000);
+    expect(t.states()).toEqual(['succeeded', 'succeeded', 'succeeded']);
+    expect(t.runner.status(OWNER)).toEqual({ state: 'idle', taskId: null });
+  });
+
+  it('goes on the next morning when the count of the day is used up, unless Stop was pressed', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-17T10:00:00.000Z') });
+    const t = applying();
+    t.service.updateSettings(OWNER, { pacingSeconds: 0, dailyCap: 1 });
+    for (const n of [1, 2, 3]) t.service.create(OWNER, applyTo(n));
+    t.runner.start(OWNER);
+    await vi.advanceTimersByTimeAsync(1_000);
+    t.runner.resume();
+    expect(t.states()).toEqual(['succeeded', 'queued', 'queued']);
+    expect(t.runner.status(OWNER).state).toBe('idle');
+    vi.setSystemTime(nextMorning(new Date()).getTime() + 1);
+    t.runner.resume();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(t.states()).toEqual(['succeeded', 'succeeded', 'queued']);
+    await t.runner.stop(OWNER);
+    vi.setSystemTime(nextMorning(new Date()).getTime() + 1);
+    t.runner.resume();
+    expect(t.runner.status(OWNER).state).toBe('idle');
+  });
+
+  it('means a morning after midnight UTC, never the night', () => {
+    const now = new Date('2026-12-17T10:00:00.000Z');
+    const next = nextMorning(now);
+    expect(next.getHours()).toBe(8);
+    expect(next.getTime()).toBeGreaterThanOrEqual(Date.parse('2026-12-18T00:00:00.000Z'));
+    expect(next.getTime() - now.getTime()).toBeLessThan(48 * 3_600_000);
+  });
+
+  it('goes on after the app was closed, with the task that was cut off first', async () => {
+    let calls = 0;
+    const t = setup((onReport) => {
+      calls += 1;
+      return scripted(() => {
+        if (calls === 1) return new Promise<void>(() => undefined);
+        onReport({ ok: true, summary: 'Read.', warning: false, details: {} });
+        return undefined;
+      }).session;
+    });
+    const first = t.service.create(OWNER, READ);
+    t.service.create(OWNER, { ...READ, payload: { query: 'other', maxResults: 1 } });
+    t.runner.start(OWNER);
+    await until(() => calls === 1 && t.runner.status(OWNER).taskId === first.id);
+    await t.runner.beforeApplicationShutdown();
+    expect(t.service.list(OWNER).map((task) => task.status)).toEqual(['queued', 'queued']);
+    expect(t.runner.stops).toBe(0);
+    const next = t.newRunner();
+    next.onModuleInit();
+    next.onApplicationBootstrap();
+    await until(() => t.service.list(OWNER).every((task) => task.status === 'succeeded'));
+    await next.beforeApplicationShutdown();
+  });
+
+  it('never repeats a task that may have sent something before the app was closed', async () => {
+    const t = setup(() => {
+      const s = scripted(() => new Promise<void>(() => undefined));
+      return s.session;
+    });
+    t.service.create(OWNER, APPLY);
+    t.runner.start(OWNER);
+    await until(() => t.runner.status(OWNER).taskId !== null);
+    t.guards[0]?.permit(undefined);
+    await t.runner.beforeApplicationShutdown();
+    expect(t.service.list(OWNER)[0]).toMatchObject({ status: 'failed', effectState: 'unknown' });
+  });
+
+  it('tells an agent that stops too early to go on, twice at most', async () => {
+    const result: SessionEvent = { kind: 'result', ok: true, text: 'I wait.', costUsd: 0 };
+    let sent: string[] = [];
+    const late = setup((onReport) => {
+      const s = scripted(async (api) => {
+        sent = api.sent;
+        api.emit(result);
+        await until(() => api.sent.length === 1);
+        onReport({ ok: true, summary: 'Applied.', warning: false, details: {} });
+        api.emit(result);
+      });
+      return s.session;
+    });
+    late.service.create(OWNER, READ);
+    late.runner.start(OWNER);
+    await until(() => late.runner.status(OWNER).state === 'idle');
+    expect(late.service.list(OWNER)[0]?.status).toBe('succeeded');
+    expect(sent).toHaveLength(1);
+
+    const never = setup(
+      () =>
+        scripted((api) => {
+          sent = api.sent;
+          for (let n = 0; n < 4; n += 1) api.emit(result);
+        }).session,
+    );
+    never.service.create(OWNER, READ);
+    never.runner.start(OWNER);
+    await until(() => never.runner.status(OWNER).state === 'idle');
+    expect(never.service.list(OWNER)[0]?.status).toBe('failed');
+    expect(sent).toHaveLength(2);
+  });
+
+  it('waits when the subscription is used up, instead of failing one task after another', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-17T10:00:00.000Z') });
+    let calls = 0;
+    const t = setup((onReport) => {
+      calls += 1;
+      return scripted(({ emit }) => {
+        if (calls === 1) {
+          emit({ kind: 'limit', until: Date.parse('2026-12-17T11:00:00.000Z') });
+          emit({ kind: 'result', ok: false, text: "You've hit your limit", costUsd: 0 });
+          return;
+        }
+        onReport({ ok: true, summary: 'Read.', warning: false, details: {} });
+      }).session;
+    });
+    t.service.create(OWNER, READ);
+    t.runner.start(OWNER);
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(calls).toBe(1);
+    expect(t.service.list(OWNER)[0]?.status).toBe('queued');
+    expect(t.runner.status(OWNER).resting?.why).toBe('subscription');
+    expect(t.service.listEvents(OWNER).filter((e) => e.type === 'assistant')).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(31 * 60_000);
+    expect(t.service.list(OWNER)[0]?.status).toBe('succeeded');
   });
 });

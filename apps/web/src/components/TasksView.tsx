@@ -3,6 +3,7 @@ import type { AgentTask } from '@alter-ego/shared';
 import type { RunnerStatus } from '../api/agent';
 import { useCore } from '../core/CoreContext';
 import { ActivityLog } from './ActivityLog';
+import { clockTime } from './cortexState';
 import { Icon, type IconName } from './Icon';
 import { TaskAttention } from './TaskAttention';
 import { TaskDetail } from './TaskDetail';
@@ -98,6 +99,9 @@ function Bay({
   onOpen: (id: string) => void;
 }) {
   const active = runner !== null && runner.state !== 'idle';
+  const activeText = runner?.resting
+    ? `A pause. It goes on by itself at ${clockTime(runner.resting.until)}.`
+    : 'Starting the next task...';
   const idleText = paused
     ? 'Autopilot is off, so nothing runs.'
     : queued === 0
@@ -108,7 +112,7 @@ function Bay({
       <div className="task-group">
         <h3 id="working-title">Working now</h3>
         {running.length === 0 ? (
-          <p className="muted">{active ? 'Starting the next task...' : idleText}</p>
+          <p className="muted">{active ? activeText : idleText}</p>
         ) : (
           running.map((t) => <Strip key={t.id} task={t} now={now} onOpen={onOpen} />)
         )}

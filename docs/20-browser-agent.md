@@ -90,19 +90,19 @@ counts.
 | Answer of a rule | What happens to the task                                                    |
 | ---------------- | --------------------------------------------------------------------------- |
 | Ask              | Only this task waits for the owner's OK. Other tasks go on.                 |
-| Count used up    | It goes out on the next day by itself. The owner can allow it earlier.      |
+| Count used up    | It goes out the next morning by itself. The owner can allow it earlier.     |
 | Pause or break   | It goes out when the time is over. An OK does not shorten it.               |
 | Blocked, or off  | It does not run. An OK does not help; the owner changes the rule or switch. |
 
 An OK is for one task and its exact content. The chat can see why a task waits, but has no tool to
 give the OK.
 
-| Limit                | Default | Behavior                                              |
-| -------------------- | ------- | ----------------------------------------------------- |
-| Per day              | 20      | No new submission after the cap; resets at 00:00 UTC. |
-| Between submissions  | 60 s    | Refused until the gap has passed.                     |
-| Break after N in row | 10      | Then a break of `break_minutes` (default 15).         |
-| Site warning         | —       | Reporting a warning or CAPTCHA pauses everything.     |
+| Limit                | Default | Behavior                                                            |
+| -------------------- | ------- | ------------------------------------------------------------------- |
+| Per day              | 20      | No new submission after the cap; resets at 00:00 UTC.               |
+| Between submissions  | 60 s    | Refused until the gap has passed.                                   |
+| Break after N in row | 10      | Then a break of `break_minutes` (default 15); it goes on by itself. |
+| Site warning         | —       | Reporting a warning or CAPTCHA pauses everything.                   |
 
 Only one task runs at a time. A blocked submission does not hold up reads
 queued behind it.

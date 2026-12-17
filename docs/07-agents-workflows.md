@@ -130,8 +130,8 @@ new jobs") or with "At set times" in the start form of an expert. A clock in the
 - **Never twice:** the next time is written before anything starts. While the last one is still open, no second
   one is added.
 - **Missed times** (computer off, or autopilot off) are made up for once, unless the next time is less than an hour away.
-- **Stop** stays stop: what the clock queued earlier does not start again by itself before its next time. After a
-  break it tries again every five minutes. With the count of today used up it waits for its next time.
+- **Stop** stays stop: what the clock queued earlier does not start again by itself before its next time. During a
+  break the runner waits and goes on by itself. With the count of today used up it waits for its next time.
 - **Afterwards** the app says in the conversation how it went, as for all work ([20](20-browser-agent.md), How the owner
   hears about it).
 - A task whose file leaves `schedule` out of `can_start` cannot be repeated, such as applying to one job.

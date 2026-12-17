@@ -486,19 +486,38 @@ export class AgentService {
   }
 
   /**
-   * Fails every task left `running` by a previous process, so a crash or
-   * restart can never block the queue forever. Returns how many were fixed.
+   * Puts a running task back in the queue when it was cut off before anything
+   * went out; false when something may have gone out, so it must not be repeated.
    */
-  recoverInterrupted(): number {
-    let fixed = 0;
+  putBack(id: string, why: string): boolean {
+    const task = this.requireRunning(id);
+    if (this.ledger.rowsOf(id).some((row) => row.state !== 'failed')) {
+      return false;
+    }
+    this.tasks.requeue(id);
+    this.record('agent', 'agent_task.put_back', task, why);
+    this.recordEvent('status', `Back in the queue: ${why}`, { taskId: id });
+    return true;
+  }
+
+  /**
+   * Settles every task a previous process left `running`, so a crash can never
+   * block the queue. A task that had sent nothing starts again, but only once
+   * (`before` is the one that did): it may be what ended the app.
+   */
+  recoverInterrupted(before: string | null = null): string[] {
+    const again: string[] = [];
     for (const task of this.tasks.running()) {
+      if (task.id !== before && this.putBack(task.id, 'the app was restarted.')) {
+        again.push(task.id);
+        continue;
+      }
       this.fail(task.id, 'interrupted: the app restarted while this task was running', false);
       this.recordEvent('error', `Task ${task.id} was interrupted by a restart and marked failed.`, {
         taskId: task.id,
       });
-      fixed += 1;
     }
-    return fixed;
+    return again;
   }
 
   /* -------------------------------- ledger -------------------------------- */
