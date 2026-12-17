@@ -6,6 +6,7 @@ import { AreaBar } from '../core/AreaNav';
 import { LivingCore } from '../core/LivingCore';
 import { hashForArea } from '../core/navigation';
 import type { Route } from '../core/navigation';
+import { SoundButton } from '../voice/SoundButton';
 import { Wordmark } from './Brand';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
@@ -20,7 +21,7 @@ type Pending = 'none' | 'autopilot' | 'run';
 
 /**
  * The header of every page: the name, the five areas, the state of the core in
- * words (Home shows the large core instead), the autopilot switch, Start or
+ * words (Home shows the large core instead), sound, the autopilot switch, Start or
  * Stop, and the account menu. Start appears only when something waits in the
  * queue; Stop never asks for confirmation and stays visible while a task runs.
  */
@@ -101,6 +102,7 @@ export function CommandRail({ route, onSignOut }: CommandRailProps): JSX.Element
               <span className="presence-text">{snapshot.label}</span>
             </a>
           )}
+          <SoundButton />
           <button
             type="button"
             className="switch"

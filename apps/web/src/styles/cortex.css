@@ -443,6 +443,7 @@
   flex: 1;
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: start;
   width: 100%;
@@ -451,8 +452,34 @@
   background: radial-gradient(70% 60% at 50% 34%, var(--core-field), transparent 100%);
 }
 
+/* With something to read, the answer gets the room: the core is smaller, only the
+   answer scrolls, and the message box stays below it. */
 .home[data-talk] {
-  --talk-room: 230px;
+  --talk-room: 300px;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: calc(100dvh - var(--header-h));
+  min-height: 600px;
+}
+
+.home[data-talk] .orbit-stage {
+  min-width: min(100%, 400px);
+}
+
+.home[data-talk] .talk {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: var(--space-4);
+}
+
+.home[data-talk] .talk-log {
+  max-height: none;
+  min-height: 0;
+}
+
+.home[data-talk] .talk-form {
+  position: static;
+  flex: none;
 }
 
 .home > .ag-banner {
@@ -480,9 +507,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-height: 32vh;
+  max-height: 46vh;
   overflow-y: auto;
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
@@ -492,12 +519,124 @@
   background: transparent;
   color: var(--text);
   padding-inline: 0;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
 }
 
 .ag-lv-row.lv-owner .ag-lv-bubble {
   background: var(--accent-tint);
   color: var(--text);
+}
+
+/* What the clone writes: text, lists, tables and links. */
+.rich {
+  min-width: 0;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+.rich > * {
+  margin: 0 0 var(--space-3);
+}
+
+.rich > :last-child {
+  margin-bottom: 0;
+}
+
+.rich :is(h1, h2, h3, h4) {
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--leading-tight);
+}
+
+.rich ul,
+.rich ol {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: 1.3em;
+}
+
+.rich ul {
+  list-style: disc;
+}
+
+.rich ol {
+  list-style: decimal;
+}
+
+.rich a {
+  color: var(--accent);
+}
+
+.rich code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.rich pre {
+  overflow-x: auto;
+}
+
+.rich-table {
+  overflow-x: auto;
+}
+
+.rich-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-base);
+}
+
+.rich-table :is(th, td) {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+  min-width: 6rem;
+}
+
+.rich-table th {
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+}
+
+.sound-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+  justify-content: center;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sound-button:hover {
+  background: var(--surface-hover);
+}
+
+.sound-button[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.sound-error {
+  position: absolute;
+  top: 100%;
+  right: var(--space-4);
+  max-width: min(28rem, calc(100vw - var(--space-6)));
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--warning-tint);
+  color: var(--text);
+  font-size: var(--text-sm);
+  z-index: 1;
 }
 
 .talk-more {
@@ -932,6 +1071,7 @@ input:-webkit-autofill:focus {
 
 @media (max-width: 599px) {
   .presence-text,
+  .sound-button > span,
   .command .switch > span:not(.switch-track) {
     position: absolute;
     width: 1px;
@@ -1010,8 +1150,31 @@ input:-webkit-autofill:focus {
   }
 
   .home[data-talk] .orbit-core {
-    width: 210px;
-    margin-block: calc(-1 * var(--space-3));
+    width: 150px;
+    margin-block: calc(-1 * var(--space-2));
+  }
+
+  /* On a phone the page itself scrolls, and nothing shows around the message box. */
+  .home[data-talk] {
+    height: auto;
+    min-height: calc(100dvh - var(--header-h));
+  }
+
+  .home[data-talk] .talk-log {
+    overflow: visible;
+  }
+
+  .home[data-talk] .talk-form {
+    position: sticky;
+    bottom: 0;
+    margin-inline: calc(-1 * var(--space-3));
+    border-radius: 0;
+    border-width: var(--border-width) 0 0;
+    box-shadow: none;
+  }
+
+  .home[data-talk] .talk {
+    padding-bottom: 0;
   }
 
   .orbit-nav {
@@ -1020,6 +1183,15 @@ input:-webkit-autofill:focus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
     pointer-events: auto;
+  }
+
+  .home[data-talk] .orbit-nav {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .home[data-talk] .orbit-link {
+    flex: none;
   }
 
   .orbit-link,

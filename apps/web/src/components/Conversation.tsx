@@ -28,8 +28,12 @@ export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element 
   const newest = talk[talk.length - 1]?.id;
 
   useEffect(() => {
+    // The start of the newest message, so a long answer is read from the top.
     const el = log.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    const last = el?.lastElementChild;
+    if (el && last) {
+      el.scrollTop += last.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+    }
   }, [newest, all]);
 
   /** The clone answers through the event feed; waits for the reply after `sentId`. */
@@ -53,7 +57,7 @@ export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element 
     try {
       const sent = await sendAgentChat(text);
       setMessage('');
-      if (spoken.enabled) void waitForReply(sent.id).then((reply) => spoken.speak(reply));
+      void waitForReply(sent.id).then((reply) => spoken.speak(reply));
     } catch (err) {
       setProblem(err instanceof Error ? err.message : String(err));
     } finally {

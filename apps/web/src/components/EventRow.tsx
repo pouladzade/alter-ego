@@ -1,4 +1,5 @@
 import type { AgentEvent } from '@alter-ego/shared';
+import { RichText } from './RichText';
 
 function timeLabel(iso: string): string {
   const date = new Date(iso);
@@ -28,7 +29,7 @@ export function EventRow({ event }: { event: AgentEvent }) {
       return (
         <div className="ag-lv-row lv-assistant">
           <div className="ag-lv-bubble">
-            <p className="ag-lv-text">{event.text}</p>
+            <RichText text={event.text} />
             <p className="ag-lv-time">{time}</p>
           </div>
         </div>
