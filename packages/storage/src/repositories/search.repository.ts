@@ -57,6 +57,26 @@ export class SearchRepository {
     return rows.map(toHit);
   }
 
+  /** Passages of live files whose name contains one of the words. */
+  searchFileNames(words: readonly string[], limit = 50): SearchHit[] {
+    if (words.length === 0) return [];
+    const match = words.map(() => 'instr(lower(vf.relative_path), ?) > 0').join(' OR ');
+    const rows = this.db
+      .prepare(
+        `SELECT p.id AS passage_id, p.text, p.document_id, p.vault_file_version_id,
+                vfv.vault_file_id, vf.relative_path, vfv.version_no, p.page_no,
+                p.start_offset, p.end_offset
+         FROM passage p
+         JOIN vault_file_version vfv ON vfv.id = p.vault_file_version_id
+         JOIN vault_file vf ON vf.id = vfv.vault_file_id
+         WHERE p.invalidated_at IS NULL AND vf.deleted_at IS NULL AND (${match})
+         ORDER BY vf.relative_path, vfv.version_no DESC, p.page_no
+         LIMIT ?`,
+      )
+      .all(...words.map((word) => word.toLowerCase()), limit) as SearchRow[];
+    return rows.map(toHit);
+  }
+
   /**
    * Resolves passage ids to citable hits, in the order given. Passages that are
    * invalidated or whose file was deleted are dropped, exactly as in `search`.

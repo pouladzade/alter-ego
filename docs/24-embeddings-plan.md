@@ -128,6 +128,8 @@ Gate decision: the embedder gate closes in favour of `multilingual-e5-small`.
   ten nearest passages first, then keyword hits not already listed; without them
   it returns keyword hits. The chat agent's `memory_search` tool uses the same path
   and the same authorization.
+  Keyword search takes the query as written first; without a hit, any of its words
+  counts, best match first, and then the file name.
 - Settings: a "Search by meaning" panel (state, progress, download, rebuild) and a
   "Voice input" panel.
 - Measured end to end on the real path (a throwaway instance, the real model,

@@ -7,6 +7,7 @@ import { requireOwner } from '../authorization/authorization-context';
 import { notFound } from '../errors';
 import { EmbeddingService } from '../embeddings/embedding.service';
 import { MIN_SIMILARITY } from '../embeddings/model-files';
+import { anyOf, queryWords } from './query-words';
 
 /** Meaning-based matches taken ahead of keyword matches. */
 const VECTOR_HITS = 10;
@@ -54,8 +55,22 @@ export class RetrievalService {
     );
   }
 
-  /** Keyword search; a query that is not valid FTS syntax simply has no keyword hits. */
+  /**
+   * Keyword search. First the query as written, so quotes and operators work and
+   * passages with every word win. A question rarely matches like that, so without
+   * a hit any of its words counts, best match first, and last the file name.
+   */
   private keywordSearch(query: string): SearchHit[] {
+    const exact = this.tryKeywords(query);
+    if (exact.length > 0) return exact;
+    const words = queryWords(query);
+    if (words.length === 0) return [];
+    const any = this.tryKeywords(anyOf(words));
+    return any.length > 0 ? any : this.searchRepo.searchFileNames(words);
+  }
+
+  /** A query that is not valid FTS syntax has no hits. */
+  private tryKeywords(query: string): SearchHit[] {
     try {
       return this.searchRepo.search(query);
     } catch {

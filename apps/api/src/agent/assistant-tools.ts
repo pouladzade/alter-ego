@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AgentSettings, AgentTask, UpdateAgentSettingsInput } from '@alter-ego/shared';
+import type { AgentSettings, AgentTask, Claim, UpdateAgentSettingsInput } from '@alter-ego/shared';
 import {
   createAgentTaskInputSchema,
   updateAgentSettingsInputSchema,
@@ -70,6 +70,17 @@ function brief(task: AgentTask): Record<string, unknown> {
  * the same service method the matching screen calls, with the owner's own
  * context, so authorization, limits and audit logging cannot be bypassed.
  */
+/**
+ * The facts whose field name contains the given text. The caller guesses the
+ * name ("salary" for "salary_floor"), so when nothing matches it gets them all
+ * instead of an empty list that reads like "not known".
+ */
+function factsNamed(facts: Claim[], name: string): Claim[] {
+  const wanted = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_');
+  const matching = facts.filter((fact) => fact.field.toLowerCase().includes(wanted));
+  return matching.length > 0 ? matching : facts;
+}
+
 export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDeps): ToolSpec[] {
   const { agent, runner, knowledge, retrieval, documents, domains } = deps;
   const settingsPatch = updateAgentSettingsInputSchema.omit({ profile: true });
@@ -210,25 +221,22 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
     {
       name: 'memory_facts',
       description:
-        "List the owner's current remembered facts (claims): id, field, value, type, review state, validity. Optional field filter.",
+        "List the owner's current remembered facts (claims): id, field, value, type, review state, validity. The optional filter matches part of a field name; when nothing matches, all facts are returned.",
       shape: { field: z.string().optional() },
       run: (args) =>
-        knowledge
-          .listCurrent(
-            ctx,
-            undefined,
-            typeof args['field'] === 'string' ? args['field'] : undefined,
-          )
-          .map((c) => ({
-            id: c.id,
-            field: c.field,
-            value: c.value,
-            valueType: c.valueType,
-            reviewState: c.reviewState,
-            sourceKind: c.sourceKind,
-            validFrom: c.validFrom,
-            validTo: c.validTo,
-          })),
+        factsNamed(
+          knowledge.listCurrent(ctx),
+          typeof args['field'] === 'string' ? args['field'] : '',
+        ).map((c) => ({
+          id: c.id,
+          field: c.field,
+          value: c.value,
+          valueType: c.valueType,
+          reviewState: c.reviewState,
+          sourceKind: c.sourceKind,
+          validFrom: c.validFrom,
+          validTo: c.validTo,
+        })),
     },
     {
       name: 'memory_search',
