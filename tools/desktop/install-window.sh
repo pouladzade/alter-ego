@@ -16,7 +16,7 @@ Name=alter-ego
 Comment=Your digital clone
 Exec=$OPEN$1
 Icon=$APP/current/apps/desktop/icons/app.png
-StartupWMClass=alter-ego
+StartupWMClass=alter-ego-desktop
 Categories=Utility;
 Keywords=clone;agent;assistant;talk;
 ENTRY
