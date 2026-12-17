@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import type { AuthStatus } from '@alter-ego/shared';
 import { stopRunner } from '../api/agent';
 import { setup, signIn, signOut } from '../api/auth';
+import { desktop } from '../core/desktop';
 import { LivingCore } from '../core/LivingCore';
 import { Wordmark } from './Brand';
 import { Icon } from './Icon';
@@ -65,6 +66,7 @@ export function AuthView({ status, onAuthenticated }: AuthViewProps) {
         {isNew
           ? 'Choose a passphrase of at least 8 characters. Only a scrambled form is stored, so keep it safe.'
           : 'Enter your passphrase to wake your clone.'}
+        {desktop ? ' You stay signed in here until you sign out.' : ''}
       </p>
       <form
         className="gate-form"

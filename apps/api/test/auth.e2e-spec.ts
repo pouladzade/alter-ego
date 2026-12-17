@@ -236,6 +236,39 @@ describe('CSRF and origin protection', () => {
     await ctx.close();
   });
 
+  it('ends a browser session after an hour, and keeps the desktop window signed in until sign-out', async () => {
+    const cookieOf = (res: request.Response): string =>
+      [(res.headers as Record<string, string | string[] | undefined>)['set-cookie'] ?? []]
+        .flat()
+        .join();
+    const signIn = async (extra: object) => {
+      const agent = request.agent(ctx.server);
+      const res = await agent
+        .post('/api/auth/signin')
+        .set('Origin', ctx.origin)
+        .send({ passphrase: TEST_PASSPHRASE, ...extra })
+        .expect(201);
+      return { agent, res, csrf: (res.body as { csrfToken: string }).csrfToken };
+    };
+    const tab = await signIn({});
+    expect(cookieOf(tab.res)).toContain('Max-Age=3600');
+    expect(cookieOf(await tab.agent.get('/api/auth/csrf').expect(200))).toBe('');
+
+    const window = await signIn({ stay: true });
+    const days400 = `Max-Age=${400 * 24 * 3600}`;
+    expect(cookieOf(window.res)).toContain(days400);
+    const loaded = await window.agent.get('/api/auth/csrf').expect(200);
+    expect(cookieOf(loaded)).toContain(days400);
+    expect((loaded.body as { csrfToken: string }).csrfToken).toBe(window.csrf);
+
+    await window.agent
+      .post('/api/auth/signout')
+      .set('Origin', ctx.origin)
+      .set('X-CSRF-Token', window.csrf)
+      .expect(201);
+    await window.agent.get('/api/auth/csrf').expect(401);
+  });
+
   it('requires a CSRF token on state-changing requests', async () => {
     const auth = await signInOwner(ctx.server, ctx.origin);
     const res = await auth.agent.post('/api/knowledge/claims').send({

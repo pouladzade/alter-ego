@@ -158,6 +158,10 @@ SameSite=Strict` cookie and the JSON response body respectively. The CSRF token 
   non-public request re-derives the hash and validates the session is present,
   non-revoked, and non-expired. A caller-supplied header or principal is never
   treated as proof of owner identity.
+- **How long.** In a browser a session ends after one hour. In the desktop window it lasts until the owner signs out
+  (owner's decision, 2026-12-17); it is renewed for 400 days each time the window loads the app. Who can use the
+  unlocked laptop can then use the clone. The session token lies in the window's folder
+  (`~/.config/alter-ego-window`), readable only by the owner's account, like the database.
 - **First-launch bootstrap (origin/Host gate).** Public state-changing routes
   (`POST /api/auth/setup` and `/api/auth/signin`) are not exempt from origin
   checks. Each such request must (1) carry a loopback `Host` header on the

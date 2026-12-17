@@ -10,6 +10,7 @@ import {
   Tray,
 } from 'electron';
 import type { IpcMainEvent, NativeImage } from 'electron';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { DesktopCommand, DesktopState } from '@alter-ego/shared';
@@ -37,10 +38,10 @@ let quitting = false;
 // The look of the icon and the sound of a report must not wait for a click on the page.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.setName('alter-ego');
-app.setPath(
-  'userData',
-  process.env['ALTER_EGO_WINDOW_DIR'] ?? join(app.getPath('appData'), 'alter-ego-window'),
-);
+// The sign-in of the window lies here, so nobody else on this computer may read it.
+const own = process.env['ALTER_EGO_WINDOW_DIR'] ?? join(app.getPath('appData'), 'alter-ego-window');
+mkdirSync(own, { recursive: true, mode: 0o700 });
+app.setPath('userData', own);
 
 if (!app.requestSingleInstanceLock()) {
   // The window that is already there does what was asked.

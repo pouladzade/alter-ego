@@ -65,6 +65,11 @@ export class OwnerSessionRepository {
       .run(new Date().toISOString(), id);
   }
 
+  /** Moves the end of a session that lasts until the owner signs out. */
+  extend(id: string, expiresAt: string): void {
+    this.db.prepare('UPDATE owner_session SET expires_at = ? WHERE id = ?').run(expiresAt, id);
+  }
+
   /** Rotates the CSRF hash on an existing session row. */
   updateCsrfTokenHash(id: string, csrfTokenHash: string): void {
     this.db

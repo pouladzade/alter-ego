@@ -185,13 +185,18 @@ export const authSessionSchema = z.object({
 });
 export type AuthSession = z.infer<typeof authSessionSchema>;
 
+/** Asked for by the window on the desktop: signed in there until the owner signs out. */
+const stay = z.boolean().optional();
+
 export const setupInputSchema = z.object({
   passphrase: z.string().min(8),
+  stay,
 });
 export type SetupInput = z.infer<typeof setupInputSchema>;
 
 export const signInInputSchema = z.object({
   passphrase: z.string().min(1),
+  stay,
 });
 export type SignInInput = z.infer<typeof signInInputSchema>;
 

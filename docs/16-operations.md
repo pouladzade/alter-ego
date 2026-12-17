@@ -92,6 +92,7 @@ quitting it never stops the clone. `deploy.sh` installs it with the app (`tools/
 - **Window:** "alter-ego" in the app menu. Closing hides it. It shows only `http://127.0.0.1:3000`; other links open in
   the browser. It gives that page the microphone and no other permission. The page runs in the sandbox and reaches the
   window only through four functions (`packages/shared/src/desktop.ts`).
+- **Signed in:** until you sign out there. A browser tab still asks for the passphrase after one hour.
 - **Icon near the clock:** starts at sign-in. It shows ready, working, needs you, problem, or not running, and its menu
   opens the window, starts a talk, and stops the work. The page reports the state; signed out, it shows "Signed out".
 - **Key to talk:** Ctrl+Alt+Space, from every program. It opens a small window that listens. What was heard is sent after
