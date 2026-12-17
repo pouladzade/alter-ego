@@ -81,7 +81,7 @@ describe('areas', () => {
     ]);
     const all: ScreenId[] = AREAS.flatMap((a) => [...a.screens]);
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(14);
+    expect(all).toHaveLength(15);
     expect(areaForScreen('activity')).toBe('control');
     expect(areaForScreen('memory')).toBe('knowledge');
   });

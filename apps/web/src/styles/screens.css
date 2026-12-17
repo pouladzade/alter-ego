@@ -222,6 +222,8 @@ input[type='url'],
 input[type='email'],
 input[type='password'],
 input[type='number'],
+input[type='date'],
+input[type='time'],
 textarea,
 select {
   border: var(--border-width) solid var(--border);

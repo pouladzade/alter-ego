@@ -7,6 +7,7 @@ import {
   saveExpertSettings,
   startExpertTask,
 } from '../api/experts';
+import { createSchedule, fetchSchedules } from '../api/schedules';
 import { TaskAttention } from '../components/TaskAttention';
 import { taskTitle } from '../components/taskDetail';
 import { useCore } from '../core/CoreContext';
@@ -15,6 +16,9 @@ import { FieldList } from './controls';
 import { initialDraft, mergeErrors, toInput, withoutEmpty, type DraftObject } from './fields';
 import { ReportBlock } from './ReportBlocks';
 import { coverageText, currentMonth, monthLabel, shiftMonth, unclearText } from './reports';
+import { ScheduleList } from './ScheduleList';
+import { nextText, toWhen, whenDraft } from './when';
+import { WhenPicker } from './WhenPicker';
 import { ResultFacts } from './ValueView';
 import { EFFECT_STATE, STATUS, taskOfItem, whenText } from './taskInfo';
 import { errorText, useLoad } from './useLoad';
@@ -88,7 +92,27 @@ export function StartTab(props: {
         }}
       />
       <OpenTasks expertId={props.expertId} tasks={props.tasks} started={started} />
+      <Planned expertId={props.expertId} started={started} />
     </div>
+  );
+}
+
+/** What this expert does by itself. */
+function Planned(props: { expertId: string; started: number }): JSX.Element | null {
+  const { tasks, settings } = useCore();
+  const state = (tasks ?? []).map((t) => `${t.id}:${t.status}`).join();
+  const { result, reload } = useLoad(
+    fetchSchedules,
+    `planned-${props.started}-${state}-${settings?.paused}`,
+  );
+  if (result.state !== 'ready') return null;
+  const own = result.data.filter((s) => s.expert === props.expertId);
+  if (own.length === 0) return null;
+  return (
+    <section aria-labelledby="xp-planned-title">
+      <h2 id="xp-planned-title">At set times</h2>
+      <ScheduleList schedules={own} onChanged={reload} />
+    </section>
   );
 }
 
@@ -142,6 +166,9 @@ function TaskForm(props: {
   const [started, setStarted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [planned, setPlanned] = useState(false);
+  const [when, setWhen] = useState(() => whenDraft(new Date()));
+  const chosen = toWhen(when);
   const converted = useMemo(() => toInput(task.input, draft), [task.input, draft]);
   const localErrors = converted.errors;
   const hasLocal = Object.keys(localErrors).length > 0;
@@ -177,15 +204,30 @@ function TaskForm(props: {
     !busy &&
     !hasLocal &&
     check !== null &&
-    check.decision !== 'refuse' &&
+    // A limit that is used up now says nothing about the planned time.
+    (planned || check.decision !== 'refuse') &&
     check.decision !== 'invalid';
 
   const start = async (): Promise<void> => {
     setBusy(true);
     setProblem(null);
     try {
-      await startExpertTask(expertId, task.id, converted.value);
-      setStarted('Added to the queue.');
+      if (planned) {
+        if (!('when' in chosen)) {
+          setAttempted(true);
+          return;
+        }
+        const order = { expert: expertId, task: task.id, input: converted.value };
+        const saved = await createSchedule({ ...order, when: chosen.when });
+        setStarted(
+          saved.nextAt ? `Saved. First time: ${nextText(saved.nextAt, new Date())}.` : 'Saved.',
+        );
+        setPlanned(false);
+        setWhen(whenDraft(new Date()));
+      } else {
+        await startExpertTask(expertId, task.id, converted.value);
+        setStarted('Added to the queue.');
+      }
       setDraft(initialDraft(task.input));
       setCheck(null);
       setAttempted(false);
@@ -219,8 +261,40 @@ function TaskForm(props: {
           setStarted(null);
         }}
       />
+      {task.repeats ? (
+        <fieldset className="xp-set">
+          <legend>When</legend>
+          <div className="xp-seg" role="radiogroup" aria-label="When">
+            {[false, true].map((later) => (
+              <label key={String(later)}>
+                <input
+                  type="radio"
+                  name={`xp-${task.id}-when`}
+                  checked={planned === later}
+                  onChange={() => {
+                    setPlanned(later);
+                    setStarted(null);
+                  }}
+                />
+                <span>{later ? 'At set times' : 'Now'}</span>
+              </label>
+            ))}
+          </div>
+          {planned ? (
+            <WhenPicker
+              id={`xp-${task.id}-when`}
+              draft={when}
+              problem={attempted && 'problem' in chosen ? chosen.problem : null}
+              onChange={setWhen}
+            />
+          ) : null}
+        </fieldset>
+      ) : null}
       <div className="xp-verdict-slot" aria-live="polite">
-        {check && verdict && (check.decision !== 'invalid' || attempted) ? (
+        {check &&
+        verdict &&
+        !(planned && check.decision !== 'invalid') &&
+        (check.decision !== 'invalid' || attempted) ? (
           <div className={`xp-verdict ${verdict.tone}`}>
             <Icon name={verdict.icon} size="md" />
             <p>{check.sentence}</p>
@@ -230,8 +304,8 @@ function TaskForm(props: {
       </div>
       <div className="xp-actions">
         <button type="submit" className="btn primary" disabled={!canStart && !invalid}>
-          <Icon name="add" size="sm" />
-          Add to queue
+          <Icon name={planned ? 'clock' : 'add'} size="sm" />
+          {planned ? 'Save the schedule' : 'Add to queue'}
         </button>
         <span className="notice" role="status">
           {started ?? ''}

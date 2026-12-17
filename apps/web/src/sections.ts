@@ -56,6 +56,11 @@ export const SECTIONS: readonly Section[] = [
     description: 'What your clone must always or never do, in your own words.',
   },
   {
+    id: 'schedule',
+    label: 'Schedule',
+    description: 'What your experts do by themselves, and when.',
+  },
+  {
     id: 'tasks',
     label: 'Tasks',
     description: 'The work of all experts: what runs now, what waits, and every step.',

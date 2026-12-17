@@ -10,6 +10,7 @@ import {
 import type { ExpertPage, ExpertSummary } from '@alter-ego/shared';
 import { fetchExpertPage, fetchExperts, saveExpertRules, switchExpert } from '../api/experts';
 import { Icon } from '../components/Icon';
+import { Switch } from '../components/Switch';
 import { hashFor } from '../core/navigation';
 import { useHash } from '../core/useRoute';
 import './experts.css';
@@ -65,30 +66,6 @@ export function ExpertsView(): JSX.Element {
 }
 
 /* ---------------------------------- list ---------------------------------- */
-
-function Switch(props: {
-  on: boolean;
-  label: string;
-  busy?: boolean;
-  onToggle: () => void;
-}): JSX.Element {
-  return (
-    <button
-      type="button"
-      className="switch"
-      role="switch"
-      aria-checked={props.on}
-      aria-label={props.label}
-      disabled={props.busy}
-      onClick={props.onToggle}
-    >
-      <span className="switch-track">
-        <span className="switch-thumb" />
-      </span>
-      <strong className="switch-value">{props.on ? 'On' : 'Off'}</strong>
-    </button>
-  );
-}
 
 function ExpertList(): JSX.Element {
   const { result, reload } = useLoad(fetchExperts, 'list');
