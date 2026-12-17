@@ -12,17 +12,22 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   and 2 deliver it; Linux and the others come after ([28](../28-expert-specification.md), section 10).
 - **Page design (2026-12-17):** `design/cortex/cortex-prototype.html` shows the animated core, five areas, and the
   pages of jobs, email and shopping drawn from JSON by one code. Fictional data, not connected to the app.
-- **Design written, nothing built:** [26](../26-file-system.md) (file system, `.ego`,
+- **Safe base built (phase 1, branch `feat/safe-base`, local):** gate at the moment of sending, effect
+  ledger (migration 014), Stop without a session, checked backup before migrations, pinned browser tool
+  0.0.87, chat may only tighten limits. Verified with the real browser tool and the real agent on made-up
+  pages (opt-in `browser-gate.live.spec.ts`). Not yet run on the real sites: the first real
+  application after the update is the owner's, from the Agent board. Still open in phase 1: the clone
+  test. Found on the way: a button with an icon has no name of its own in the page file, so its
+  visible text counts.
+- **Design written, not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,
   `.vault`, `.expert`), [27](../27-expert-platform.md) (experts, effects, limits), [28](../28-expert-specification.md) (the expert contract), and a new
   seven-phase roadmap ([12](../12-roadmap-validation.md)). All affected documents were updated
   on branch `docs/clone-architecture`. Not merged.
 - **Open work is on the private board** ([alter-ego](https://github.com/users/pouladzade/projects/1), created 2026-12-17, 25 drafts). This file
   keeps no task list ([25](../25-backlog-practice.md)).
-- **Architecture review findings** that phase 1 must close are listed in
-  [20](../20-browser-agent.md) under "Known gaps". Until then do not leave the runner
-  unattended. Other findings: text after the first 512 tokens of a page is invisible to
-  search by meaning; re-uploading a deleted document hides it and retention can later delete
-  it; migrations run without a backup.
+- **Architecture review findings** about limits, repeats, Stop and backups are closed
+  ([20](../20-browser-agent.md)). Still open: text after the first 512 tokens of a page is invisible to
+  search by meaning; re-uploading a deleted document hides it and retention can later delete it.
 - **In use:** the owner's agent already applies to LinkedIn jobs with the CV. No change may
   interrupt that ([20](../20-browser-agent.md), [27](../27-expert-platform.md)).
 - **All documents were reviewed together on 2026-12-17** and made consistent: one home per topic

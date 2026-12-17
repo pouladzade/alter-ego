@@ -59,6 +59,9 @@ export function createSdkTurnRunner(options: {
         model: options.model,
         cwd: options.cwd,
         settingSources: [],
+        // Only the servers listed here: the owner's personal connectors stay out.
+        strictMcpConfig: true,
+        tools: [],
         systemPrompt: ASSISTANT_PROMPT,
         permissionMode: 'dontAsk',
         allowedTools: ['mcp__assistant__*'],

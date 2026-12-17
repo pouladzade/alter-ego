@@ -226,3 +226,35 @@ describe('agent events API', () => {
     expect(result.body).toContain(`data: ${JSON.stringify(seeded)}`);
   });
 });
+
+describe('stopping the agent', () => {
+  it('works without a session, from this app only, and reveals nothing', async () => {
+    const stop = () => request(server).post('/api/agent/runner/stop');
+    const ok = await stop().set('Origin', origin).send({});
+    expect(ok.status).toBe(201);
+    expect(ok.body).toEqual({ state: 'idle', taskId: null });
+    expect((await stop().set('Origin', 'https://evil.example').send({})).status).toBe(403);
+    expect((await stop().send({})).status).toBe(403);
+    expect((await stop().set('Origin', origin).type('form').send('a=b')).status).toBe(403);
+  });
+
+  it('works with an expired session and an old token', async () => {
+    const res = await request(server)
+      .post('/api/agent/runner/stop')
+      .set('Origin', origin)
+      .set('Cookie', 'alter_ego_session=expired')
+      .set('X-CSRF-Token', 'from-another-tab')
+      .send({});
+    expect(res.status).toBe(201);
+  });
+
+  it('starting and settling still need the owner', async () => {
+    for (const path of ['runner/start', 'tasks/x/settle']) {
+      const res = await request(server)
+        .post(`/api/agent/${path}`)
+        .set('Origin', origin)
+        .send({ sent: false });
+      expect(res.status).toBe(401);
+    }
+  });
+});

@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openDatabase, openDatabaseReadonly } from './database';
+import type { DatabaseConnection } from './database';
+import { openDatabaseReadonly } from './database';
 import { resolveDataDir } from './data-dir';
-import { runMigrations } from './migrate';
-import { allMigrations } from './migrations';
+import { openMigratedDatabase } from './operations/update-backup';
 import { createBackup, restoreBackup, verifyBackup } from './operations/backup';
 import { releaseAbandonedBackupPins, runRetention } from './operations/retention';
 import { VaultStore } from './vault/vault-store';
@@ -179,10 +179,9 @@ function backupIsEncrypted(backupDir: string): boolean {
   return manifest.encryption?.algorithm !== 'none';
 }
 
-function openLiveDataDir(dir: string): { db: ReturnType<typeof openDatabase>; store: VaultStore } {
+function openLiveDataDir(dir: string): { db: DatabaseConnection; store: VaultStore } {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const db = openDatabase(join(dir, 'alter-ego.sqlite'));
-  runMigrations(db, allMigrations);
+  const db = openMigratedDatabase(dir);
   return { db, store: new VaultStore(join(dir, 'vault')) };
 }
 

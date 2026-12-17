@@ -1,4 +1,5 @@
-import { Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common';
+import type { BeforeApplicationShutdown, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { AgentTask } from '@alter-ego/shared';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
@@ -36,7 +37,7 @@ function sleep(ms: number): Promise<void> {
  * one session per task, relays owner chat into it, and records every step.
  */
 @Injectable()
-export class AgentRunner implements OnModuleInit {
+export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
   private state: RunnerState = 'idle';
   private current: { task: AgentTask; session: AgentSession } | null = null;
   private stopRequested = false;
@@ -51,6 +52,11 @@ export class AgentRunner implements OnModuleInit {
 
   onModuleInit(): void {
     this.agent.recoverInterrupted();
+  }
+
+  /** Closing the app ends the agent's session first, so it never works on alone. */
+  async beforeApplicationShutdown(): Promise<void> {
+    await this.stopNow();
   }
 
   status(ctx: AuthorizationContext): RunnerStatus {
@@ -74,6 +80,14 @@ export class AgentRunner implements OnModuleInit {
   /** Stops after interrupting the current task, which is marked failed. */
   async stop(ctx: AuthorizationContext): Promise<RunnerStatus> {
     requireOwner(ctx);
+    return this.stopNow();
+  }
+
+  /**
+   * Stops without asking who is calling, so it works after the session has
+   * expired. It can only end work, never start or allow any.
+   */
+  async stopNow(): Promise<RunnerStatus> {
     if (this.state === 'idle') {
       return { state: 'idle', taskId: null };
     }
@@ -145,6 +159,25 @@ export class AgentRunner implements OnModuleInit {
       await this.prepare?.();
       session = this.factory({
         prompt: buildTaskPrompt(task, this.agent.profile()),
+        guard: {
+          task,
+          halted: () => {
+            if (this.stopRequested) {
+              return 'The owner pressed Stop. Do nothing more.';
+            }
+            return reported ? 'This task is already reported as finished. Do nothing more.' : null;
+          },
+          permit: () => {
+            const permit = this.agent.permit(taskId);
+            this.agent.recordEvent(
+              'status',
+              permit.ok ? 'Allowed to send: inside your limits.' : `Not sent: ${permit.reason}`,
+              { taskId },
+            );
+            return permit;
+          },
+          release: (note) => this.agent.release(taskId, note),
+        },
         onReport: (report) => {
           if (reported) {
             return;

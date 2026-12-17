@@ -44,7 +44,6 @@ const sessionFactory: SessionFactory = (request) => {
   return createSdkSessionFactory({
     claudePath,
     model: process.env['ALTER_EGO_AGENT_MODEL'] ?? DEFAULT_MODEL,
-    cwd: process.cwd(),
     cdpEndpoint: cdpEndpoint(browserConfig()),
   })(request);
 };

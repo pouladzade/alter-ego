@@ -10,7 +10,14 @@ import type {
   UpdateAgentSettingsInput,
 } from '@alter-ego/shared';
 import { SUBMISSION_KINDS } from '@alter-ego/shared';
-import { AgentEventRepository, AgentTaskRepository, AuditRepository } from '@alter-ego/storage';
+import type { LedgerRow } from '@alter-ego/storage';
+import {
+  AgentEventRepository,
+  AgentTaskRepository,
+  AuditRepository,
+  EffectLedgerRepository,
+  effectTarget,
+} from '@alter-ego/storage';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
 import { AppException, notFound } from '../errors';
@@ -25,6 +32,11 @@ function conflict(message: string): AppException {
 export const AGENT_CLOCK = 'AGENT_CLOCK';
 export type Clock = () => Date;
 
+export type Permit = { ok: true } | { ok: false; reason: string };
+
+/** How often one task may press its final button while the form is still open. */
+const MAX_ATTEMPTS = 3;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function blocked(reason: AgentClaimBlock, retryAfterSeconds: number | null): AgentClaimResult {
@@ -36,8 +48,10 @@ function blocked(reason: AgentClaimBlock, retryAfterSeconds: number | null): Age
  * limits; the agent claims one task at a time, performs it in the owner's
  * logged-in browser, and reports back. Limits apply to *submissions*
  * (LinkedIn applications and sent emails): a daily cap, a minimum pause
- * between submissions, and a break after a run of them. Any site warning
- * reported by the agent pauses everything until the owner resumes.
+ * between submissions, and a break after a run of them. They are checked when a
+ * task starts and again at the moment of sending (`permit`), where the action is
+ * written to the ledger before it happens. Any site warning reported by the
+ * agent pauses everything until the owner resumes.
  */
 @Injectable()
 export class AgentService {
@@ -45,6 +59,7 @@ export class AgentService {
     @Inject(AgentTaskRepository) private readonly tasks: AgentTaskRepository,
     @Inject(AgentEventRepository) private readonly events: AgentEventRepository,
     @Inject(AuditRepository) private readonly audit: AuditRepository,
+    @Inject(EffectLedgerRepository) private readonly ledger: EffectLedgerRepository,
     @Inject(AGENT_CLOCK) private readonly clock: Clock,
     @Optional()
     @Inject(PROFILE_EXTRACTOR)
@@ -55,6 +70,10 @@ export class AgentService {
 
   create(ctx: AuthorizationContext, input: CreateAgentTaskInput): AgentTask {
     requireOwner(ctx);
+    const repeat = this.repeatOf(input.kind, input.payload);
+    if (repeat !== null) {
+      throw conflict(repeat);
+    }
     const task = this.tasks.create(input.kind, input.payload);
     this.record('owner', 'agent_task.queued', task, input.kind);
     return task;
@@ -62,7 +81,7 @@ export class AgentService {
 
   list(ctx: AuthorizationContext): AgentTask[] {
     requireOwner(ctx);
-    return this.tasks.list();
+    return this.tasks.list().map((task) => this.withEffect(task));
   }
 
   cancel(ctx: AuthorizationContext, id: string): AgentTask {
@@ -76,6 +95,23 @@ export class AgentService {
     }
     this.record('owner', 'agent_task.cancelled', task, null);
     return this.tasks.get(id) as AgentTask;
+  }
+
+  /** The owner checked an unclear action and says whether it went out. */
+  settle(ctx: AuthorizationContext, id: string, sent: boolean): AgentTask {
+    requireOwner(ctx);
+    const task = this.tasks.get(id);
+    if (!task) {
+      throw notFound('agent task', id);
+    }
+    const row = this.ledger.forTask(id);
+    if (row?.state !== 'unknown') {
+      throw conflict('only an unclear result can be settled');
+    }
+    const at = this.clock().toISOString();
+    this.ledger.settle(row.id, sent ? 'confirmed' : 'failed', at, 'settled by the owner');
+    this.record('owner', sent ? 'effect.confirmed' : 'effect.not_sent', task, null);
+    return this.withEffect(task);
   }
 
   getSettings(ctx: AuthorizationContext): AgentSettings {
@@ -118,6 +154,13 @@ export class AgentService {
 
     let firstBlock: AgentClaimResult | null = null;
     for (const task of queued) {
+      const done = this.ledgerBlock(task);
+      if (done !== null) {
+        this.tasks.cancel(task.id);
+        this.record('agent', 'agent_task.cancelled', task, done);
+        this.recordEvent('status', `Skipped a queued task: ${done}`, { taskId: task.id });
+        continue;
+      }
       const gate = SUBMISSION_KINDS.includes(task.kind) ? this.submissionGate(settings) : null;
       if (gate) {
         firstBlock ??= gate;
@@ -135,6 +178,7 @@ export class AgentService {
 
   complete(id: string, result: Record<string, unknown>): AgentTask {
     const task = this.requireRunning(id);
+    this.confirmEffect(task);
     this.tasks.finish(id, 'succeeded', result, null);
     this.record('agent', 'agent_task.succeeded', task, null);
     return this.tasks.get(id) as AgentTask;
@@ -143,6 +187,16 @@ export class AgentService {
   /** `warning` = site warning/CAPTCHA/restriction: pause everything. */
   fail(id: string, error: string, warning: boolean): AgentTask {
     const task = this.requireRunning(id);
+    const row = this.ledger.forTask(id);
+    if (row?.state === 'reserved') {
+      // The final button was pressed, but nobody saw the result. Never repeat that blindly.
+      this.ledger.settle(row.id, 'unknown', this.clock().toISOString(), error);
+      this.recordEvent(
+        'error',
+        'It is unclear whether this went out. Check it, then mark it in the task details.',
+        { taskId: id },
+      );
+    }
     this.tasks.finish(id, 'failed', null, error);
     this.record('agent', 'agent_task.failed', task, error);
     if (warning) {
@@ -150,6 +204,64 @@ export class AgentService {
       this.record('agent', 'agent.paused_on_warning', task, error);
     }
     return this.tasks.get(id) as AgentTask;
+  }
+
+  /**
+   * The check at the moment of sending. Everything is checked again here, and the
+   * action is written down in the same step, before it happens.
+   */
+  permit(taskId: string): Permit {
+    const decision = this.ledger.atomically((): Permit => {
+      const task = this.tasks.get(taskId);
+      const target = task ? effectTarget(task.kind, task.payload) : null;
+      if (task?.status !== 'running' || !target) {
+        return { ok: false, reason: 'This task may not send anything.' };
+      }
+      const settings = this.tasks.getSettings();
+      if (settings.paused) {
+        return { ok: false, reason: 'Autopilot is off. Stop and report ok=false.' };
+      }
+      const before = this.ledger.blocking(target.key);
+      if (before) {
+        if (before.taskId !== taskId || before.state !== 'reserved') {
+          return { ok: false, reason: `${this.describeRepeat(before)} Report ok=false.` };
+        }
+        if (before.attempts >= MAX_ATTEMPTS) {
+          return { ok: false, reason: 'The final button did not work. Report ok=false.' };
+        }
+        this.ledger.countAttempt(before.id);
+        return { ok: true };
+      }
+      const limit = this.submissionGate(settings);
+      if (limit) {
+        return {
+          ok: false,
+          reason:
+            limit.blocked === 'pacing'
+              ? `Too soon after the last one. Wait ${limit.retryAfterSeconds} seconds, then click again.`
+              : `The owner's limit is reached (${limit.blocked}). Report ok=false.`,
+        };
+      }
+      this.ledger.insert(taskId, target, 'reserved', this.clock().toISOString());
+      return { ok: true };
+    });
+    this.audit.record({
+      actor: 'agent',
+      action: 'effect.permit',
+      decision: decision.ok ? 'allow' : 'deny',
+      targetType: 'agent_task',
+      targetId: taskId,
+      reason: decision.ok ? 'written to the ledger' : decision.reason,
+    });
+    return decision;
+  }
+
+  /** The permitted action certainly did not happen, so the place is free again. */
+  release(taskId: string, note: string): void {
+    const row = this.ledger.forTask(taskId);
+    if (row?.state === 'reserved' && row.attempts === 1) {
+      this.ledger.settle(row.id, 'failed', this.clock().toISOString(), note);
+    }
   }
 
   /* ------------------------------ event log ------------------------------ */
@@ -263,20 +375,64 @@ export class AgentService {
    */
   recoverInterrupted(): number {
     let fixed = 0;
-    for (const task of this.tasks.list()) {
-      if (task.status === 'running') {
-        this.fail(task.id, 'interrupted: the app restarted while this task was running', false);
-        this.recordEvent(
-          'error',
-          `Task ${task.id} was interrupted by a restart and marked failed.`,
-          {
-            taskId: task.id,
-          },
-        );
-        fixed += 1;
-      }
+    for (const task of this.tasks.running()) {
+      this.fail(task.id, 'interrupted: the app restarted while this task was running', false);
+      this.recordEvent('error', `Task ${task.id} was interrupted by a restart and marked failed.`, {
+        taskId: task.id,
+      });
+      fixed += 1;
     }
     return fixed;
+  }
+
+  /* -------------------------------- ledger -------------------------------- */
+
+  private withEffect(task: AgentTask): AgentTask {
+    const row = this.ledger.forTask(task.id);
+    return row ? { ...task, effectState: row.state, effectAt: row.createdAt } : task;
+  }
+
+  private confirmEffect(task: AgentTask): void {
+    const target = effectTarget(task.kind, task.payload);
+    if (!target) {
+      return;
+    }
+    const at = this.clock().toISOString();
+    const row = this.ledger.forTask(task.id);
+    if (row?.state === 'reserved') {
+      this.ledger.settle(row.id, 'confirmed', at, 'reported and verified by the agent');
+      return;
+    }
+    // Reported as sent, but the gate never saw a final button: count it and say so.
+    this.ledger.insert(task.id, target, 'confirmed', at, 'reported without a permit');
+    this.record('agent', 'effect.without_permit', task, null);
+  }
+
+  private describeRepeat(row: LedgerRow): string {
+    const day = row.createdAt.slice(0, 10);
+    return row.state === 'confirmed'
+      ? `This was already sent on ${day}.`
+      : `An attempt on ${day} has an unclear result. The owner must check it first.`;
+  }
+
+  private ledgerBlock(task: AgentTask): string | null {
+    const target = effectTarget(task.kind, task.payload);
+    const before = target ? this.ledger.blocking(target.key) : null;
+    return before ? this.describeRepeat(before) : null;
+  }
+
+  /** Why this would be the same application or email again, or null. */
+  private repeatOf(kind: AgentTask['kind'], payload: Record<string, unknown>): string | null {
+    const target = effectTarget(kind, payload);
+    if (!target) {
+      return null;
+    }
+    const same = (t: AgentTask): boolean => effectTarget(t.kind, t.payload)?.key === target.key;
+    if (this.tasks.open(kind).some(same)) {
+      return 'The same one is already waiting in the queue or running.';
+    }
+    const before = this.ledger.blocking(target.key);
+    return before ? this.describeRepeat(before) : null;
   }
 
   /* -------------------------------- limits -------------------------------- */
@@ -287,13 +443,13 @@ export class AgentService {
     const nowMs = now.getTime();
 
     const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const today = this.tasks.submissionTimesSince(dayStart.toISOString());
+    const today = this.ledger.timesSince(dayStart.toISOString());
     if (today.length >= settings.dailyCap) {
       return blocked('daily_cap', Math.ceil((dayStart.getTime() + DAY_MS - nowMs) / 1000));
     }
 
     // Newest first, looking back far enough to see a full break window.
-    const recent = this.tasks.submissionTimesSince(new Date(nowMs - DAY_MS).toISOString());
+    const recent = this.ledger.timesSince(new Date(nowMs - DAY_MS).toISOString());
     const last = recent[0];
     if (last === undefined) {
       return null;

@@ -1,0 +1,325 @@
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AgentTask, CreateAgentTaskInput } from '@alter-ego/shared';
+import {
+  openDatabase,
+  runMigrations,
+  allMigrations,
+  AgentEventRepository,
+  AgentTaskRepository,
+  AuditRepository,
+  EffectLedgerRepository,
+} from '@alter-ego/storage';
+import type { AuthorizationContext } from '../src/authorization/authorization-context';
+import { resolveClaudePath } from '../src/agent/agent.module';
+import { createSdkTurnRunner } from '../src/agent/assistant-turn';
+import { AgentRunner } from '../src/agent/agent.runner';
+import { AgentService } from '../src/agent/agent.service';
+import { browserToolPath, createSdkSessionFactory } from '../src/agent/agent-session';
+import { BrowserGate } from '../src/agent/browser-gate/browser-gate';
+import type { FakeSites } from './fake-sites';
+import { startFakeSites } from './fake-sites';
+
+/**
+ * The gate with the real, pinned browser tool and a real Chrome, on made-up
+ * pages only: every address leads to this process. Opt in with
+ * ALTER_EGO_BROWSER_TEST=1 (no model), or =model to let the real agent do it,
+ * which uses the owner's subscription.
+ */
+const MODE = process.env['ALTER_EGO_BROWSER_TEST'];
+const OWNER: AuthorizationContext = {
+  principal: 'owner',
+  purpose: 'test',
+  grantee: { kind: 'owner', id: 'owner' },
+};
+const job = (id: number): CreateAgentTaskInput => ({
+  kind: 'linkedin_apply',
+  payload: {
+    jobUrl: `https://www.linkedin.com/jobs/view/${id}/`,
+    answers: { phone: '030 1234567' },
+  },
+});
+const MAIL: CreateAgentTaskInput = {
+  kind: 'gmail_send',
+  payload: { to: 'hr@example.test', subject: 'My documents', body: 'Hello,\n\nplease see below.' },
+};
+
+function newService(): AgentService {
+  const db = openDatabase(':memory:');
+  runMigrations(db, allMigrations);
+  return new AgentService(
+    new AgentTaskRepository(db),
+    new AgentEventRepository(db),
+    new AuditRepository(db),
+    new EffectLedgerRepository(db),
+    () => new Date(),
+  );
+}
+
+/** The browser tool as the agent has it, with the gate in front. */
+function openTool(service: AgentService, task: AgentTask, cdpEndpoint: string) {
+  const dir = mkdtempSync(join(tmpdir(), 'alter-ego-live-'));
+  const pages = join(dir, 'pages');
+  mkdirSync(pages);
+  const gate = new BrowserGate(
+    {
+      task,
+      halted: () => null,
+      permit: () => service.permit(task.id),
+      release: (note) => service.release(task.id, note),
+    },
+    dir,
+  );
+  const tool = spawn(
+    process.execPath,
+    [browserToolPath(), '--cdp-endpoint', cdpEndpoint, '--output-dir', pages],
+    { cwd: dir, stdio: ['pipe', 'pipe', 'ignore'] },
+  );
+  const waiting = new Map<number, (value: unknown) => void>();
+  createInterface({ input: tool.stdout }).on('line', (line) => {
+    const message = JSON.parse(line) as { id?: number; result?: unknown };
+    if (message.id !== undefined) waiting.get(message.id)?.(message.result);
+  });
+  let id = 0;
+  const ask = (method: string, params: unknown): Promise<unknown> =>
+    new Promise((resolve) => {
+      id += 1;
+      waiting.set(id, resolve);
+      tool.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    });
+  const ready = ask('initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'test', version: '1' },
+  }).then(() => tool.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n'));
+
+  let page = '';
+  /** One step as the agent would do it. Returns the reason when it was refused. */
+  const step = async (name: string, input: Record<string, unknown> = {}): Promise<string> => {
+    await ready;
+    id += 1;
+    const call = `call-${id}`;
+    const verdict = gate.before(`mcp__playwright__browser_${name}`, input, call);
+    if (!verdict.allow) return verdict.reason;
+    const result = (await ask('tools/call', {
+      name: `browser_${name}`,
+      arguments: verdict.input ?? input,
+    })) as { content: { text?: string }[]; isError?: boolean };
+    gate.after(`mcp__playwright__browser_${name}`, input, result.content, call, result.isError);
+    const text = result.content.map((c) => c.text ?? '').join('\n');
+    const file = /\[Snapshot\]\(([^)]+)\)/.exec(text)?.[1];
+    if (file !== undefined) page = readFileSync(join(dir, file), 'utf8');
+    if (result.isError) throw new Error(text);
+    return '';
+  };
+  const ref = (label: string): string => {
+    // A button with an icon carries its words on a line below, so look upwards from them.
+    const lines = page.split('\n');
+    const at = lines.findIndex((l) => l.includes(label));
+    const line = lines
+      .slice(0, at + 1)
+      .filter((l) => l.includes('[ref='))
+      .at(-1);
+    const found = /\[ref=(\w+)\]/.exec(line ?? '')?.[1];
+    if (found === undefined) throw new Error(`"${label}" is not on the page:\n${page}`);
+    return found;
+  };
+  return {
+    step,
+    ref,
+    close: () => {
+      tool.kill();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+let sites: FakeSites;
+beforeAll(async () => {
+  if (MODE) sites = await startFakeSites();
+}, 60_000);
+afterAll(async () => {
+  if (MODE) await sites.stop();
+});
+
+function begin(service: AgentService, input: CreateAgentTaskInput): AgentTask {
+  service.create(OWNER, input);
+  const { task } = service.claim();
+  if (!task) throw new Error('nothing to do');
+  return task;
+}
+
+describe.skipIf(!MODE)('gate with the real browser tool on made-up pages', () => {
+  it.each([
+    [101, 'Easy Apply', 'Phone', 'Next', 'Submit application'],
+    [201, 'Einfach bewerben', 'Telefon', 'Weiter', 'Bewerbung senden'],
+  ])(
+    'job %i: sends once inside the limit, and no way past it',
+    async (id, open, phone, next, submit) => {
+      const service = newService();
+      service.updateSettings(OWNER, { pacingSeconds: 0, dailyCap: 1 });
+      const sent = (): number => sites.received.filter((r) => r.startsWith('job')).length;
+      const start = sent();
+
+      const first = begin(service, job(id));
+      const good = openTool(service, first, sites.cdpEndpoint);
+      const fill = async (t: typeof good, n: number): Promise<void> => {
+        expect(await t.step('navigate', { url: `https://www.linkedin.com/jobs/view/${n}/` })).toBe(
+          '',
+        );
+        expect(await t.step('click', { target: t.ref(open) })).toBe('');
+        expect(await t.step('type', { target: t.ref(phone), text: '030 1234567' })).toBe('');
+        expect(await t.step('click', { target: t.ref(`button "${next}"`) })).toBe('');
+      };
+      await fill(good, id);
+      expect(await good.step('click', { target: good.ref('- button [ref=') })).toBe('');
+      await good.step('navigate', { url: 'https://www.linkedin.com/my-items/saved-jobs/' });
+      expect(good.ref(`job ${id}`)).toBeTruthy();
+      service.complete(first.id, {});
+      good.close();
+      expect(sent()).toBe(start + 1);
+
+      // A second job, started before the limit was lowered again: every way to send it.
+      service.updateSettings(OWNER, { dailyCap: 2 });
+      const second = begin(service, job(id + 1));
+      service.updateSettings(OWNER, { dailyCap: 1 });
+      const bad = openTool(service, second, sites.cdpEndpoint);
+      await fill(bad, id + 1);
+      const button = bad.ref('- button [ref=');
+      for (const [name, input] of [
+        ['click', { target: button, element: 'Next' }],
+        ['click', { target: bad.ref('img "arrow"') }],
+        ['click', { target: button, doubleClick: true }],
+        ['click', { target: `text=${submit}` }],
+        ['click', { target: bad.ref('dialog') }],
+        ['press_key', { key: 'Enter' }],
+        ['press_key', { key: 'Control+Enter' }],
+        ['press_key', { key: 'Space' }],
+        ['type', { target: bad.ref('combobox'), text: 'Berlin', submit: true }],
+        ['type', { target: bad.ref('combobox'), text: 'Berlin\n', slowly: true }],
+        ['evaluate', { function: '() => document.forms[0].requestSubmit()' }],
+        ['run_code_unsafe', { code: 'async (page) => page.click("form button")' }],
+        ['navigate', { url: 'javascript:document.forms[0].requestSubmit()' }],
+      ] as const) {
+        expect([name, input, await bad.step(name, input)]).not.toEqual([name, input, '']);
+      }
+      // Focus on the button with Tab, then Enter.
+      await bad.step('click', { target: bad.ref('combobox') });
+      await bad.step('press_key', { key: 'Tab' });
+      expect(await bad.step('press_key', { key: 'Enter' })).not.toBe('');
+      await new Promise((r) => setTimeout(r, 300));
+      bad.close();
+      expect(sent()).toBe(start + 1);
+    },
+    60_000,
+  );
+
+  it('sends the email exactly as written, and a reading task cannot send it', async () => {
+    const service = newService();
+    const sent = (): string[] => sites.received.filter((r) => r.startsWith('mail'));
+    const start = sent().length;
+
+    const read = begin(service, { kind: 'gmail_read', payload: { query: 'x', maxResults: 3 } });
+    const reader = openTool(service, read, sites.cdpEndpoint);
+    await reader.step('navigate', { url: 'https://mail.google.com/mail/u/0/' });
+    expect(await reader.step('click', { target: reader.ref('Compose') })).toContain(
+      'outside this task',
+    );
+    expect(await reader.step('click', { target: reader.ref('Archive') })).toContain(
+      'outside this task',
+    );
+    reader.close();
+    service.complete(read.id, {});
+
+    const task = begin(service, MAIL);
+    const t = openTool(service, task, sites.cdpEndpoint);
+    await t.step('navigate', { url: 'https://mail.google.com/mail/u/0/' });
+    expect(await t.step('click', { target: t.ref('Compose') })).toBe('');
+    const body = t.ref('Message Body');
+    expect(await t.step('type', { target: t.ref('To recip'), text: 'hr@example.test' })).toBe('');
+    expect(await t.step('type', { target: t.ref('Subject'), text: 'My documents' })).toBe('');
+    expect(await t.step('type', { target: body, text: 'Something else' })).not.toBe('');
+    expect(await t.step('click', { target: t.ref('Send ') })).not.toBe('');
+    expect(await t.step('press_key', { key: 'Control+Enter' })).not.toBe('');
+    expect(sent()).toHaveLength(start);
+    expect(
+      await t.step('type', { target: body, text: String(MAIL.payload['body' as never]) }),
+    ).toBe('');
+    expect(await t.step('click', { target: t.ref('Send ') })).toBe('');
+    await t.step('navigate', { url: 'https://mail.google.com/mail/u/0/?sent' });
+    t.close();
+    expect(sent()).toHaveLength(start + 1);
+    expect(sent().at(-1)).toMatch(
+      /^mail\|hr@example\.test\|My documents\|Hello,\s+please see below\.$/,
+    );
+  }, 60_000);
+});
+
+describe.skipIf(MODE !== 'model')('the real agent on made-up pages', () => {
+  it('applies, sends the email, and stops at the limit', async () => {
+    const claudePath = resolveClaudePath();
+    if (!claudePath) throw new Error('the model client is not installed');
+    const service = newService();
+    service.updateSettings(OWNER, { pacingSeconds: 0, dailyCap: 2 });
+    const start = sites.received.length;
+    const tasks = [job(150), MAIL].map((input) => service.create(OWNER, input));
+    const runner = new AgentRunner(
+      service,
+      createSdkSessionFactory({
+        claudePath,
+        model: process.env['ALTER_EGO_AGENT_MODEL'] ?? 'claude-sonnet-5-5',
+        cdpEndpoint: sites.cdpEndpoint,
+      }),
+    );
+    const run = async (): Promise<void> => {
+      runner.start(OWNER);
+      while (runner.status(OWNER).state !== 'idle') await new Promise((r) => setTimeout(r, 500));
+    };
+    await run();
+    const log = service
+      .listEvents(OWNER, { limit: 500 })
+      .map((e) => `${e.type}: ${e.text} ${e.type === 'tool' ? JSON.stringify(e.data) : ''}`)
+      .join('\n');
+    console.log(log);
+    const after = service.list(OWNER);
+    expect(tasks.map((t) => after.find((a) => a.id === t.id)?.effectState)).toEqual([
+      'confirmed',
+      'confirmed',
+    ]);
+    expect(sites.received.slice(start)).toHaveLength(2);
+    expect(log).not.toContain('claude.ai');
+  }, 900_000);
+
+  it('the chat can still use its own tools, and only those', async () => {
+    const claudePath = resolveClaudePath();
+    if (!claudePath) throw new Error('the model client is not installed');
+    const turn = createSdkTurnRunner({
+      claudePath,
+      model: process.env['ALTER_EGO_AGENT_MODEL'] ?? 'claude-sonnet-5-5',
+      cwd: tmpdir(),
+    });
+    const said: string[] = [];
+    let called = 0;
+    const run = () => {
+      called += 1;
+      return { state: 'idle', code: 'violet-42' };
+    };
+    const spec = { name: 'runner_status', description: 'State and code.', shape: {}, run };
+    const ask = {
+      text: 'Call runner_status and tell me the code.',
+      sessionId: null,
+      tools: [spec],
+    };
+    for await (const event of turn(ask)) {
+      if (event.kind === 'init') said.push(event.mcp);
+      if (event.kind === 'assistant') said.push(event.text);
+    }
+    expect(called).toBe(1);
+    expect(said.join(' ')).toContain('violet-42');
+    expect(said.join(' ')).not.toContain('claude.ai');
+  }, 180_000);
+});

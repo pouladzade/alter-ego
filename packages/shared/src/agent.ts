@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { effectStateSchema } from './effect';
 
 /* -------------------------------------------------------------------------- */
 /* Browser-first agent tasks                                                  */
@@ -81,6 +82,9 @@ export const agentTaskSchema = z.object({
   createdAt: z.string(),
   startedAt: z.string().nullable(),
   finishedAt: z.string().nullable(),
+  /** What the ledger says about the task's outgoing action; absent when there was none. */
+  effectState: effectStateSchema.optional(),
+  effectAt: z.string().optional(),
 });
 export type AgentTask = z.infer<typeof agentTaskSchema>;
 

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { AgentSettings, AgentTask, CreateAgentTaskInput } from '@alter-ego/shared';
-import { SUBMISSION_KINDS } from '@alter-ego/shared';
 import {
   createAgentTask,
   fetchAgentSettings,
@@ -28,12 +27,9 @@ type QueueKind = 'gmail_send' | 'linkedin_search';
 
 const POLL_MS = 3000;
 
-/** When a submission task counts against the limits: finish time, or start while running. */
+/** When a task's outgoing action counts against the limits; unclear and failed ones count too. */
 function countedAt(task: AgentTask): number | null {
-  if (!SUBMISSION_KINDS.includes(task.kind)) return null;
-  if (task.status !== 'running' && task.status !== 'succeeded') return null;
-  const at = task.finishedAt ?? task.startedAt;
-  return at ? Date.parse(at) : null;
+  return task.effectAt === undefined ? null : Date.parse(task.effectAt);
 }
 
 function clock(totalSeconds: number): string {
@@ -270,11 +266,11 @@ function Capacity({
       <div className="capacity-count">
         {String(capacity.usedToday).padStart(2, '0')} <small>/ {settings.dailyCap}</small>
       </div>
-      <p className="muted">Applications sent</p>
+      <p className="muted">Applications and emails</p>
       <div
         className="meter"
         role="progressbar"
-        aria-label="Applications sent today"
+        aria-label="Applications and emails today"
         aria-valuenow={capacity.usedToday}
         aria-valuemax={settings.dailyCap}
         aria-valuemin={0}

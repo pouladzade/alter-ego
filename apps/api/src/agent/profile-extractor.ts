@@ -42,6 +42,8 @@ export function createSdkProfileExtractor(options: SdkExtractorOptions): Profile
         model: options.model,
         cwd: options.cwd,
         settingSources: [],
+        strictMcpConfig: true,
+        tools: [],
         permissionMode: 'dontAsk',
         allowedTools: [],
         maxTurns: 1,

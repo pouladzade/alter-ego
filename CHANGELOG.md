@@ -6,13 +6,30 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Limits are checked at the moment of sending, on the real page, not only when a task starts.
+  Reading tasks cannot send or change anything.
+- Every application and email is written down before it is sent. The same job or the identical
+  email is refused. An unclear result is never repeated; the task details ask "Was it sent?".
+- An automatic, checked backup before every database update.
+- Stop works without signing in and from a second tab. Closing the app stops the agent.
+
+### Changed
+
+- The chat can make limits stricter but not looser, and cannot turn autopilot on.
+- Failed and unclear attempts count against the daily limit.
+- The browser tool is pinned to one exact version and installed with the app.
+- Agent sessions no longer load personal connectors or built-in tools, and delete their page
+  files when they end.
+
 ### Documentation
 
 - New direction and design: installable experts, full autonomy within owner limits, a sealed
   vault for secrets, rules for documents and photos, and the `.ego`, `.vault`, and `.expert` file formats, with a seven-phase
   roadmap. Email and LinkedIn job applications are the main prototype. A specification every expert must follow, including pages, limits, and reports built from
   JSON. All documents reviewed together and given one home per topic.
-  Nothing of it is built yet. Known gaps in today's limits are now documented.
+  Of it, only the limit check and the ledger for jobs and email are built.
 
 ### Fixed
 

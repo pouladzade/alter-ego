@@ -23,25 +23,53 @@ document describes what is built today.
   today's capacity, the queue, finished tasks, an add-task form, limits, and a
   **Live** panel with the agent's activity timeline and an owner chat box.
 
-## Limits (checked in `AgentService` when a task starts)
+## Limits (checked at the moment of sending)
 
-Limits apply to submissions (`linkedin_apply`, `gmail_send`); reads are not
-rate limited here.
+Limits apply to submissions (`linkedin_apply`, `gmail_send`); reads are not rate limited here.
+They are checked twice: when a task starts, so no hopeless task begins, and again right before
+the final button is pressed. The second check decides.
 
-**Known gaps, found in the review of 2026-12-17.** They are closed in phase 1 of the
-roadmap ([12](12-roadmap-validation.md)); until then do not leave the runner unattended.
+**The gate** (`apps/api/src/agent/browser-gate/`) sits before and after every tool call of the
+browser session:
 
-- The check happens when a task starts. What the session does afterwards is restrained only
-  by its instructions, and every task kind has every browser tool.
-- The chat agent can raise the limits (`update_settings`) and can relay any instruction into
-  a running task (`tell_browser_agent`).
-- Failed submissions do not count, and the same job can be queued twice.
-- Stop is refused after the one-hour session ends or after a second tab is opened.
+- It looks the element up in the page the browser tool wrote down. The description the model
+  gives is never used.
+- A reading task cannot send, apply, delete or change anything, whatever it was told, also by a
+  message into the running task.
+- A sending task gets its own final button only: on the page of its own job, or after exactly
+  the recipient, subject and text of the task were typed. Final buttons are recognized in
+  English and German.
+- Only pages of LinkedIn or Gmail can be used. Scripts, uploads, network tools, shortcuts, and
+  Enter in a form are off.
+- What cannot be checked is refused. If a tool ever runs without its check, the session ends.
+
+**The ledger** (`effect_ledger`, migration 014) gets a row before the button is pressed:
+
+| State       | Meaning                              | Counts | Blocks the same one again |
+| ----------- | ------------------------------------ | ------ | ------------------------- |
+| `reserved`  | Allowed, result not known yet        | Yes    | Yes                       |
+| `confirmed` | Seen in the Applied list or in Sent  | Yes    | Yes                       |
+| `unknown`   | Pressed, but the result was not seen | Yes    | Yes, until the owner says |
+| `failed`    | Certainly not sent                   | Yes    | No                        |
+
+The same job, or the identical email, is refused when it is added to the queue. For an unclear
+result the task details ask "Was it sent?". Only the owner can answer. Earlier applications were
+carried over; a failed one that had already pressed a final button counts as unclear.
+
+**Stop** works without a session, also on the sign-in page and from a second tab. It can only end
+work. Closing the app stops the agent too.
+
+**Only the owner loosens a limit,** on the board. The chat can make limits stricter and turn
+autopilot off; it cannot raise them or turn autopilot on.
+
+**What stays partial.** The gate sees the page as of the last step. A site can change a button in
+between, or use words for "send" that the list does not know. If a task reports success without
+a permit, it is still counted and written to the audit log ([27](27-expert-platform.md)).
 
 | Limit                | Default | Behavior                                              |
 | -------------------- | ------- | ----------------------------------------------------- |
 | Per day              | 20      | No new submission after the cap; resets at 00:00 UTC. |
-| Between submissions  | 60 s    | A claim is refused until the gap has passed.          |
+| Between submissions  | 60 s    | Refused until the gap has passed.                     |
 | Break after N in row | 10      | Then a break of `break_minutes` (default 15).         |
 | Site warning         | —       | Reporting a warning or CAPTCHA pauses everything.     |
 
@@ -94,10 +122,8 @@ tool reaches the browser agent; plain chat never does. Replies, tool calls and
 errors appear in the same live timeline as the browser agent's steps (replies
 carry `source: assistant` and no task id).
 
-Outward actions are meant to stay behind the queue: the chat agent queues an application
-or email and the runner submits it under the daily cap and pacing. The chat agent is
-instructed not to work around the limits, but the code does not yet prevent it (see the
-known gaps above).
+Outward actions stay behind the queue: the chat agent queues an application or email and the
+runner sends it under the limits. The chat agent can tighten the limits but not loosen them.
 
 **Memory and documents (owner-delegated, decided 2026-12-16).** The chat agent
 acts as the owner, not through per-claim grants. It can read facts, search
@@ -110,11 +136,13 @@ goals, cases, drafts or approvals: those still need the manual screens.
 
 ## Routes
 
-All routes are owner-session protected; unsafe methods also need the CSRF token.
+All routes are owner-session protected; unsafe methods also need the CSRF token. The one
+exception is Stop, which accepts any request from this app's own page.
 
 | Route                                                 | Purpose                                                          |
 | ----------------------------------------------------- | ---------------------------------------------------------------- |
 | `GET/POST /api/agent/tasks`, `POST .../:id/cancel`    | List, queue, cancel tasks                                        |
+| `POST /api/agent/tasks/:id/settle`                    | The owner says whether an unclear one was sent                   |
 | `GET/PATCH /api/agent/settings`                       | Autopilot switch, limits, profile                                |
 | `GET /api/agent/runner`, `POST .../start`, `.../stop` | Runner status, start, stop                                       |
 | `GET /api/agent/events`, `GET .../events/stream`      | Event log (filters `afterId`, `taskId`, `limit`) and live stream |

@@ -13,6 +13,11 @@ export function cancelAgentTask(id: string): Promise<AgentTask> {
   return postJson<AgentTask>(`/api/agent/tasks/${id}/cancel`, {});
 }
 
+/** The owner checked an unclear result and says whether it was sent. */
+export function settleAgentTask(id: string, sent: boolean): Promise<AgentTask> {
+  return postJson<AgentTask>(`/api/agent/tasks/${id}/settle`, { sent });
+}
+
 export function fetchAgentSettings(): Promise<AgentSettings> {
   return getJson<AgentSettings>('/api/agent/settings');
 }

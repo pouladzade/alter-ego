@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { AuthStatus } from '@alter-ego/shared';
+import { stopRunner } from '../api/agent';
 import { setup, signIn, signOut } from '../api/auth';
 
 export interface AuthViewProps {
@@ -17,6 +18,7 @@ export function AuthView({ status, onAuthenticated }: AuthViewProps) {
   const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [stopNote, setStopNote] = useState('');
 
   const submit = useCallback(async () => {
     setBusy(true);
@@ -35,6 +37,16 @@ export function AuthView({ status, onAuthenticated }: AuthViewProps) {
       setBusy(false);
     }
   }, [passphrase, status.configured, onAuthenticated]);
+
+  const stop = useCallback(async () => {
+    setStopNote('Stopping…');
+    try {
+      const { state } = await stopRunner();
+      setStopNote(state === 'idle' ? 'The agent is not running.' : 'The agent is stopping.');
+    } catch (err) {
+      setStopNote(`Stop failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }, []);
 
   const heading = status.configured ? 'Sign in' : 'First-launch setup';
 
@@ -72,6 +84,14 @@ export function AuthView({ status, onAuthenticated }: AuthViewProps) {
         <div className="error-block" role="alert">
           <h3>{status.configured ? 'Sign in failed' : 'Setup failed'}</h3>
           <p>{error}</p>
+        </div>
+      )}
+      {status.configured && (
+        <div className="auth-stop">
+          <button type="button" className="btn" onClick={() => void stop()}>
+            Stop the agent
+          </button>
+          <p role="status">{stopNote || 'Stop works without signing in.'}</p>
         </div>
       )}
     </section>

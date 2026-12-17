@@ -7,6 +7,7 @@ import {
   AgentEventRepository,
   AgentTaskRepository,
   AuditRepository,
+  EffectLedgerRepository,
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { AgentService } from '../src/agent/agent.service';
@@ -19,10 +20,15 @@ const OWNER: AuthorizationContext = {
   grantee: { kind: 'owner', id: 'owner' },
 };
 
-const APPLY: CreateAgentTaskInput = {
-  kind: 'linkedin_apply',
-  payload: { jobUrl: 'https://www.linkedin.com/jobs/view/1/', answers: {} },
-};
+let jobs = 1;
+/** A different job each time: the same one is refused. */
+function nextJob(): CreateAgentTaskInput {
+  jobs += 1;
+  return {
+    kind: 'linkedin_apply',
+    payload: { jobUrl: `https://www.linkedin.com/jobs/view/${jobs}/`, answers: {} },
+  };
+}
 const READ: CreateAgentTaskInput = {
   kind: 'gmail_read',
   payload: { query: 'from:hosting-support', maxResults: 5 },
@@ -35,7 +41,13 @@ function fixture(start = '2026-12-15T10:00:00.000Z') {
   const events = new AgentEventRepository(db);
   const audit = new AuditRepository(db);
   const clock = { now: new Date(start) };
-  const service = new AgentService(repo, events, audit, () => clock.now);
+  const service = new AgentService(
+    repo,
+    events,
+    audit,
+    new EffectLedgerRepository(db),
+    () => clock.now,
+  );
   const advance = (seconds: number): void => {
     clock.now = new Date(clock.now.getTime() + seconds * 1000);
   };
@@ -110,8 +122,8 @@ describe('AgentService limits', () => {
 
   it('enforces the pacing gap between submissions but not between reads', () => {
     const f = fixture();
-    f.service.create(OWNER, APPLY);
-    f.service.create(OWNER, APPLY);
+    f.service.create(OWNER, nextJob());
+    f.service.create(OWNER, nextJob());
     f.claimAndSucceed();
     f.advance(30);
     const blocked = f.service.claim();
@@ -123,8 +135,8 @@ describe('AgentService limits', () => {
 
   it('lets a read run ahead of a pacing-blocked submission', () => {
     const f = fixture();
-    f.service.create(OWNER, APPLY);
-    f.service.create(OWNER, APPLY);
+    f.service.create(OWNER, nextJob());
+    f.service.create(OWNER, nextJob());
     f.claimAndSucceed();
     const read = f.service.create(OWNER, READ);
     f.advance(5);
@@ -134,7 +146,7 @@ describe('AgentService limits', () => {
   it('stops at the daily cap and resets at UTC midnight', () => {
     const f = fixture('2026-12-15T22:00:00.000Z');
     f.service.updateSettings(OWNER, { dailyCap: 2, pacingSeconds: 0 });
-    for (let i = 0; i < 3; i++) f.service.create(OWNER, APPLY);
+    for (let i = 0; i < 3; i++) f.service.create(OWNER, nextJob());
     f.claimAndSucceed();
     f.advance(10);
     f.claimAndSucceed();
@@ -154,7 +166,7 @@ describe('AgentService limits', () => {
       breakMinutes: 15,
       dailyCap: 50,
     });
-    for (let i = 0; i < 5; i++) f.service.create(OWNER, APPLY);
+    for (let i = 0; i < 5; i++) f.service.create(OWNER, nextJob());
     for (let i = 0; i < 3; i++) {
       f.claimAndSucceed();
       f.advance(61);
@@ -168,7 +180,7 @@ describe('AgentService limits', () => {
 
   it('pauses everything when the agent reports a site warning', () => {
     const f = fixture();
-    f.service.create(OWNER, APPLY);
+    f.service.create(OWNER, nextJob());
     f.service.create(OWNER, READ);
     const task = claimed(f.service);
     f.service.fail(task.id, 'LinkedIn security checkpoint', true);
@@ -180,8 +192,8 @@ describe('AgentService limits', () => {
 
   it('a plain failure does not pause and does not count as a submission', () => {
     const f = fixture();
-    f.service.create(OWNER, APPLY);
-    f.service.create(OWNER, APPLY);
+    f.service.create(OWNER, nextJob());
+    f.service.create(OWNER, nextJob());
     const task = claimed(f.service);
     f.service.fail(task.id, 'form field missing', false);
     expect(f.service.getSettings(OWNER).paused).toBe(false);
@@ -269,6 +281,7 @@ describe('AgentService event log', () => {
         new AgentTaskRepository(db),
         new AgentEventRepository(db),
         audit,
+        new EffectLedgerRepository(db),
         () => new Date('2026-12-16T10:00:00.000Z'),
         extractor,
       );

@@ -232,6 +232,14 @@ button {
   background: var(--surface-raised);
 }
 
+.auth-stop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 1.5rem;
+}
+
 .auth-panel form {
   display: flex;
   gap: 0.5rem;

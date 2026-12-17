@@ -5,7 +5,6 @@ import type {
   AgentTaskStatus,
   UpdateAgentSettingsInput,
 } from '@alter-ego/shared';
-import { SUBMISSION_KINDS } from '@alter-ego/shared';
 import type { DatabaseConnection } from '../database';
 import { newId } from '../id';
 
@@ -59,8 +58,6 @@ function toSettings(row: SettingsRow): AgentSettings {
   };
 }
 
-const SUBMISSION_SQL = SUBMISSION_KINDS.map((k) => `'${k}'`).join(',');
-
 /** Task queue and autopilot settings for the browser agent. */
 export class AgentTaskRepository {
   constructor(private readonly db: DatabaseConnection) {}
@@ -103,6 +100,13 @@ export class AgentTaskRepository {
         `SELECT * FROM agent_task WHERE status = 'queued' ORDER BY created_at ASC, id ASC LIMIT ?`,
       )
       .all(limit) as TaskRow[];
+    return rows.map(toTask);
+  }
+
+  running(): AgentTask[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM agent_task WHERE status = 'running'`)
+      .all() as TaskRow[];
     return rows.map(toTask);
   }
 
@@ -155,20 +159,12 @@ export class AgentTaskRepository {
     return info.changes === 1;
   }
 
-  /**
-   * Returns running/succeeded submission tasks since `sinceIso`, newest first,
-   * as their effective timestamp (finish time, or start time while running).
-   */
-  submissionTimesSince(sinceIso: string): string[] {
+  /** Tasks of one kind that are waiting or running. */
+  open(kind: AgentTaskKind): AgentTask[] {
     const rows = this.db
-      .prepare(
-        `SELECT COALESCE(finished_at, started_at) AS at FROM agent_task
-         WHERE kind IN (${SUBMISSION_SQL}) AND status IN ('running','succeeded')
-           AND COALESCE(finished_at, started_at) >= ?
-         ORDER BY at DESC`,
-      )
-      .all(sinceIso) as { at: string }[];
-    return rows.map((r) => r.at);
+      .prepare(`SELECT * FROM agent_task WHERE kind = ? AND status IN ('queued','running')`)
+      .all(kind) as TaskRow[];
+    return rows.map(toTask);
   }
 
   getSettings(): AgentSettings {

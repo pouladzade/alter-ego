@@ -47,7 +47,7 @@ When two documents differ, the home wins and the other is corrected.
 | Tables                                              | [04](04-data-model.md)                      |
 | Order of work and what counts as finished           | [12](12-roadmap-validation.md)              |
 | What the owner decided                              | [13](13-decisions.md)                       |
-| What the agent does today, with its known gaps      | [20](20-browser-agent.md)                   |
+| What the agent does today                           | [20](20-browser-agent.md)                   |
 
 ## Words
 
@@ -87,7 +87,7 @@ When two documents differ, the home wins and the other is corrected.
 | [07 — Agents and workflows](07-agents-workflows.md)     | Durability, unknown outcomes, handover                       |
 | [08 — Interaction and UI](08-interaction-ui.md)         | Screens today and planned                                    |
 | [15 — API and tool contracts](15-api-tool-contracts.md) | Application, provider, event, and tool interfaces            |
-| [20 — Browser-first agent](20-browser-agent.md)         | What runs today: board, queue, limits, known gaps            |
+| [20 — Browser-first agent](20-browser-agent.md)         | What runs today: board, queue, limits, gate, ledger          |
 | [22 — Voice plan](22-voice-plan.md)                     | Speaking to the agent and hearing replies                    |
 
 ### Plan and decisions

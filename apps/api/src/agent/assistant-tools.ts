@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AgentTask } from '@alter-ego/shared';
+import type { AgentSettings, AgentTask, UpdateAgentSettingsInput } from '@alter-ego/shared';
 import {
   createAgentTaskInputSchema,
   updateAgentSettingsInputSchema,
@@ -40,6 +40,17 @@ function withoutProfile(settings: object): Record<string, unknown> {
   return Object.fromEntries(Object.entries(settings).filter(([key]) => key !== 'profile'));
 }
 
+/** Names every change that would give the agent more room than it has now. */
+function loosened(now: AgentSettings, next: UpdateAgentSettingsInput): string[] {
+  const out: string[] = [];
+  if (next.paused === false && now.paused) out.push('turn autopilot on');
+  if ((next.dailyCap ?? now.dailyCap) > now.dailyCap) out.push('raise the daily limit');
+  if ((next.pacingSeconds ?? now.pacingSeconds) < now.pacingSeconds) out.push('shorten the pause');
+  if ((next.breakAfter ?? now.breakAfter) > now.breakAfter) out.push('take breaks less often');
+  if ((next.breakMinutes ?? now.breakMinutes) < now.breakMinutes) out.push('shorten the break');
+  return out;
+}
+
 function brief(task: AgentTask): Record<string, unknown> {
   return {
     id: task.id,
@@ -48,6 +59,7 @@ function brief(task: AgentTask): Record<string, unknown> {
     payload: task.payload,
     result: task.result,
     error: task.error,
+    effect: task.effectState,
     createdAt: task.createdAt,
     finishedAt: task.finishedAt,
   };
@@ -157,13 +169,19 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
       name: 'update_settings',
       writes: true,
       description:
-        'Change the autopilot switch (paused) or limits. Only change what the owner asked for.',
+        'Make the limits stricter: lower dailyCap or breakAfter, raise pacingSeconds or breakMinutes, or set paused=true. Looser limits and turning autopilot on are refused here; the owner does that on the Agent board.',
       shape: settingsPatch.shape,
       run: (args) => {
         const parsed = settingsPatch.safeParse(args);
         if (!parsed.success) {
           throw new Error(
             `invalid settings: ${parsed.error.issues.map((i) => i.message).join('; ')}`,
+          );
+        }
+        const looser = loosened(agent.getSettings(ctx), parsed.data);
+        if (looser.length > 0) {
+          throw new Error(
+            `only the owner can do this, on the Agent board: ${looser.join(', ')}. Nothing was changed.`,
           );
         }
         return withoutProfile(agent.updateSettings(ctx, parsed.data));

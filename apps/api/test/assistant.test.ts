@@ -7,6 +7,7 @@ import {
   AgentTaskRepository,
   ActionRepository,
   AuditRepository,
+  EffectLedgerRepository,
   CaseRepository,
   ClaimRepository,
   DraftRepository,
@@ -40,6 +41,7 @@ function setup(turn: TurnRunner = async function* () {}) {
     new AgentTaskRepository(db),
     new AgentEventRepository(db),
     new AuditRepository(db),
+    new EffectLedgerRepository(db),
     () => new Date('2026-12-16T10:00:00.000Z'),
   );
   const runner = new AgentRunner(agent, () => {
@@ -134,6 +136,27 @@ describe('assistant tools', () => {
     await expect(
       Promise.resolve().then(() => tool('update_settings').run({ dailyCap: -1 })),
     ).rejects.toThrow(/invalid settings/);
+  });
+
+  it('makes limits stricter but never looser, and cannot turn autopilot on', async () => {
+    const { agent, tool } = setup();
+    agent.updateSettings(OWNER, { paused: true });
+    const before = agent.getSettings(OWNER);
+    for (const change of [
+      { paused: false },
+      { dailyCap: before.dailyCap + 1 },
+      { pacingSeconds: before.pacingSeconds - 1 },
+      { breakAfter: before.breakAfter + 1 },
+      { breakMinutes: before.breakMinutes - 1 },
+      { dailyCap: 1, pacingSeconds: 0 },
+    ]) {
+      await expect(
+        Promise.resolve().then(() => tool('update_settings').run(change)),
+      ).rejects.toThrow(/only the owner/);
+    }
+    expect(agent.getSettings(OWNER)).toEqual(before);
+    await tool('update_settings').run({ pacingSeconds: before.pacingSeconds + 60 });
+    expect(agent.getSettings(OWNER).pacingSeconds).toBe(before.pacingSeconds + 60);
   });
 
   it('shows recent events, optionally only errors', async () => {

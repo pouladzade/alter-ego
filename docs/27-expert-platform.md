@@ -77,7 +77,7 @@ sequenceDiagram
 
 What follows from it:
 
-1. The gate runs at the moment of the effect. Today limits are checked when a task starts
+1. The gate runs at the moment of the effect. For jobs and email it is built
    ([20](20-browser-agent.md)).
 2. Only the owner loosens a limit, with a click on the Limits screen. No model has a tool for it.
 3. A message into a running task cannot widen it. A reading task stays a reading task.

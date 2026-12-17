@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AgentEvent, AgentTask } from '@alter-ego/shared';
-import { cancelAgentTask, createAgentTask, fetchAgentEvents } from '../api/agent';
+import { cancelAgentTask, createAgentTask, fetchAgentEvents, settleAgentTask } from '../api/agent';
 import { EventRow } from './EventRow';
 import {
   assumedAnswers,
@@ -396,6 +396,19 @@ export function TaskDetail({ task, onClose, onChanged }: TaskDetailProps) {
     }
   };
 
+  const settle = async (sent: boolean) => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await settleAgentTask(task.id, sent);
+      onChanged();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const label = KIND_LABEL[task.kind];
   const title = taskTitle(task) || label.name;
   const duration = formatDuration(task.startedAt, task.finishedAt);
@@ -413,8 +426,11 @@ export function TaskDetail({ task, onClose, onChanged }: TaskDetailProps) {
   const errorEvents = events.filter((event) => event.type === 'error');
   const hasResult = task.result !== null && Object.keys(task.result).length > 0;
   const raw = task.result === null ? '' : rawJson(task.result);
+  const unclear = task.effectState === 'unknown';
   const canRerun =
-    (task.status === 'failed' || task.status === 'cancelled') && taskRerunInput(task) !== null;
+    !unclear &&
+    (task.status === 'failed' || task.status === 'cancelled') &&
+    taskRerunInput(task) !== null;
 
   return (
     <div className="ag-drawer-veil">
@@ -462,6 +478,39 @@ export function TaskDetail({ task, onClose, onChanged }: TaskDetailProps) {
               )}
             </dl>
           </section>
+
+          {unclear && (
+            <section className="ag-sec">
+              <h3 className="ag-sec-h">Was it sent?</h3>
+              <p className="ag-note">
+                The final button was pressed, but the result was not seen. Please check the site. It
+                will not be sent again until you answer.
+              </p>
+              <div className="ag-actions">
+                <button
+                  type="button"
+                  className="ag-ghost"
+                  disabled={busy}
+                  onClick={() => void settle(true)}
+                >
+                  It was sent
+                </button>
+                <button
+                  type="button"
+                  className="ag-ghost"
+                  disabled={busy}
+                  onClick={() => void settle(false)}
+                >
+                  It was not sent
+                </button>
+                {actionError && (
+                  <p className="ag-action-error" role="alert">
+                    {actionError}
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
 
           <Asked task={task} />
 

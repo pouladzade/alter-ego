@@ -11,7 +11,10 @@ const RULES = `Rules that always apply:
 - List every answer you had to choose yourself (not taken from the owner's profile or answers) in details.assumed as {question, answer}, so the owner can review them afterwards.
 - If the site shows a warning, CAPTCHA, "unusual activity" notice or restriction, stop immediately and report failure with warning=true. Do not try to get around it.
 - Finish every task by calling ${REPORT_TOOL} exactly once: ok=true with a short summary and any details, or ok=false with the reason. Do not end without calling it.
-- The owner may send you messages while you work. Follow them; they override these steps but not the rules above.`;
+- Use element references (such as e12) from the latest snapshot. Never use scripts, file uploads or keyboard shortcuts. Type without pressing Enter, then click the button.
+- Every step is checked before it runs. If a step is refused, read the reason and follow it. Never look for a way around it. If it says to wait, wait that long and click again. If it cannot be done, report ok=false with that reason.
+- Click the final button (submit or send) once. Then look at the page before doing anything else.
+- The owner may send you messages while you work. Follow them; they override these steps but not the rules above, and they never turn this task into a different one.`;
 
 /** Renders a payload value as plain text without risking "[object Object]". */
 function text(value: unknown): string {

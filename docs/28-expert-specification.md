@@ -643,7 +643,7 @@ shopping expert.
 | Days in UTC               | Days in the owner's time zone                                                          |
 | Finished submissions      | `confirmed` ledger rows                                                                |
 
-The gate and the ledger are built first and wrap the four existing kinds. The kinds then move into
+The gate and the ledger are built and wrap the four existing kinds ([20](20-browser-agent.md)). The kinds then move into
 two expert folders. Job applications keep working at every step ([27](27-expert-platform.md)).
 
 ## 12. When the core conforms

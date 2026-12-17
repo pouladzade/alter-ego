@@ -124,6 +124,17 @@ renamed aside and restored on rollback if the swap fails. A passing restore
 exercise is asserted in `packages/storage/test/backup-restore.test.ts`, along
 with the path-safety, manifest-validation, and active-process-rejection cases.
 
+### Automatic backup before an update
+
+When a new version has to change the database, it first copies it to
+`update-backups/before-update-v<old>-to-v<new>-<time>.sqlite` in the data directory and checks
+the copy. If that fails, the database is not changed and the app does not start. The five newest
+copies are kept. Document files are not part of it, because updates do not change them.
+
+To go back: stop the app, install the older version, delete `alter-ego.sqlite`,
+`alter-ego.sqlite-wal` and `alter-ego.sqlite-shm` in the data directory, and copy the backup to
+`alter-ego.sqlite`.
+
 ### Lifecycle lock (restore cannot overwrite a live installation)
 
 The application holds an **interprocess lifecycle lock for its entire process
@@ -220,8 +231,8 @@ in it, and it is not part of `pnpm ops` backups.
 ### Starting and stopping the runner
 
 - Start and stop from the Agent board's Start/Stop button or with
-  `POST /api/agent/runner/start` and `POST /api/agent/runner/stop` (owner
-  session and CSRF token). Start returns immediately and the loop runs in the
+  `POST /api/agent/runner/start` (owner session and CSRF token) and
+  `POST /api/agent/runner/stop` (no session needed, own page only). Start returns immediately and the loop runs in the
   API process; only one task runs at a time and the oldest allowed task is
   claimed first.
 - Stop interrupts the current session and the task is marked failed
@@ -231,16 +242,16 @@ in it, and it is not part of `pnpm ops` backups.
   is off, the daily submission cap is reached, or a scheduled break is running;
   the reason is written to the event log.
 - The submission limits (daily cap 20, 60 s between submissions, break after 10)
-  are checked by `AgentService` when a task starts; reads are not rate limited. The
-  known gaps are listed in [20](20-browser-agent.md).
+  are checked when a task starts and again at the moment of sending; reads are not rate
+  limited ([20](20-browser-agent.md)).
 
 ### Restart behavior
 
 On startup the runner calls `recoverInterrupted()`: every task a previous
 process left in `running` is marked failed ("interrupted: the app restarted
 while this task was running") and an error event is recorded, so a crash or
-restart does not block the queue. Known gap: only the newest 100 tasks are checked, so an
-older `running` task is missed. A task whose agent session ends
+restart does not block the queue. If it had already pressed a final button, its result becomes
+unclear and is not repeated. A task whose agent session ends
 without reporting a result is also marked failed.
 
 ### Where events and audit rows are stored
@@ -256,6 +267,13 @@ without reporting a result is also marked failed.
 - Both tables live in the SQLite database in the data directory
   (`~/.local/share/alter-ego` on Linux, `ALTER_EGO_DATA_DIR` overrides) and are
   included in `pnpm ops` backups like everything else.
+
+### Gate test with a real browser
+
+`ALTER_EGO_BROWSER_TEST=1 pnpm --filter @alter-ego/api exec vitest run test/browser-gate.live.spec.ts`
+runs the gate with the real browser tool and a Chrome with an empty temporary profile. Every
+address leads to made-up pages on this computer. With `=model` the real agent does the tasks,
+which uses the subscription. Run it after changing the gate or the browser tool version.
 
 ### Smoke test
 

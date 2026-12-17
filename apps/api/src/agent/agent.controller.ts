@@ -4,11 +4,13 @@ import type { AgentEvent, AgentSettings, AgentTask } from '@alter-ego/shared';
 import {
   agentChatInputSchema,
   profileImportInputSchema,
+  settleEffectInputSchema,
   createAgentTaskInputSchema,
   updateAgentSettingsInputSchema,
 } from '@alter-ego/shared';
 import type { AuthenticatedRequest } from '../authorization/authorization-context';
 import { ownerContextFor } from '../authorization/authorization-context';
+import { Public } from '../auth/public.decorator';
 import { validation } from '../errors';
 import { AgentRunner } from './agent.runner';
 import type { RunnerStatus } from './agent.runner';
@@ -95,6 +97,16 @@ export class AgentController {
   @Post('tasks/:id/cancel')
   cancel(@Req() req: AuthenticatedRequest, @Param('id') id: string): AgentTask {
     return this.agent.cancel(ownerContextFor(req, 'agent.cancel'), id);
+  }
+
+  @Post('tasks/:id/settle')
+  settle(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): AgentTask {
+    const { sent } = parse(settleEffectInputSchema, body);
+    return this.agent.settle(ownerContextFor(req, 'agent.settle'), id, sent);
   }
 
   @Get('settings')
@@ -187,9 +199,16 @@ export class AgentController {
     return this.runner.start(ownerContextFor(req, 'agent.runner.start'));
   }
 
+  /**
+   * Works without a session, so Stop is never refused. Public routes still need a
+   * request from this app's own page (see `BootstrapGuard`), and the answer says
+   * nothing about the task.
+   */
+  @Public()
   @Post('runner/stop')
-  runnerStop(@Req() req: AuthenticatedRequest): Promise<RunnerStatus> {
-    return this.runner.stop(ownerContextFor(req, 'agent.runner.stop'));
+  async runnerStop(): Promise<RunnerStatus> {
+    const { state } = await this.runner.stopNow();
+    return { state, taskId: null };
   }
 
   @Post('profile/import')

@@ -7,12 +7,18 @@ import {
   AgentEventRepository,
   AgentTaskRepository,
   AuditRepository,
+  EffectLedgerRepository,
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { AgentService } from '../src/agent/agent.service';
 import { AgentRunner } from '../src/agent/agent.runner';
 import { buildTaskPrompt } from '../src/agent/agent-prompt';
-import type { AgentSession, SessionEvent, SessionFactory } from '../src/agent/agent-session';
+import type {
+  AgentSession,
+  SessionEvent,
+  SessionFactory,
+  SessionRequest,
+} from '../src/agent/agent-session';
 
 const OWNER: AuthorizationContext = {
   principal: 'owner',
@@ -80,15 +86,18 @@ function setup(factory: (onReport: (r: ReportArg) => void, prompt: string) => Ag
     new AgentTaskRepository(db),
     new AgentEventRepository(db),
     new AuditRepository(db),
+    new EffectLedgerRepository(db),
     () => new Date(),
   );
   const prompts: string[] = [];
+  const guards: SessionRequest['guard'][] = [];
   const sessionFactory: SessionFactory = (req) => {
     prompts.push(req.prompt);
+    guards.push(req.guard);
     return factory(req.onReport, req.prompt);
   };
   const runner = new AgentRunner(service, sessionFactory);
-  return { service, runner, prompts };
+  return { service, runner, prompts, guards };
 }
 type ReportArg = Parameters<Parameters<SessionFactory>[0]['onReport']>[0];
 
@@ -231,6 +240,21 @@ describe('AgentRunner', () => {
     const done = service.list(OWNER).find((t) => t.id === task.id);
     expect(done?.status).toBe('failed');
     expect(done?.error).toContain('stopped by the owner');
+  });
+
+  it('refuses every further step once Stop was pressed, without asking who pressed it', async () => {
+    const { service, runner, guards } = setup(
+      () => scripted(() => new Promise<void>(() => undefined)).session,
+    );
+    service.create(OWNER, APPLY);
+    runner.start(OWNER);
+    await until(() => runner.status(OWNER).taskId !== null);
+    expect(guards[0]?.halted()).toBeNull();
+    const stopping = runner.stopNow();
+    expect(guards[0]?.halted()).toContain('pressed Stop');
+    await stopping;
+    await until(() => runner.status(OWNER).state === 'idle');
+    expect(guards[0]?.permit().ok).toBe(false);
   });
 
   it('refuses to start twice and rejects non-owners', async () => {

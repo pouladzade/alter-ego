@@ -218,7 +218,7 @@ Personal runtime memory never belongs in these files.
   [28](../28-expert-specification.md). Planned experts: [09](../09-domains.md). Roadmap:
   [12](../12-roadmap-validation.md). Nothing in them is built.
 - Do not add another hardcoded task kind. Do not design approval for every message.
-- Start with the Ready items of phase 1 on the board. The gaps they close are in
-  [20](../20-browser-agent.md).
+- Phase 1 is built on `feat/safe-base` except the clone test ([20](../20-browser-agent.md)). Continue with
+  the board.
 - Earlier parts of this file that describe the private remote, the missing embedder, or "next
   actions" are history.
