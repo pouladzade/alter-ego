@@ -2,7 +2,7 @@
 
 Status: implemented 2026-12-16 (see "As built" below). Voice is a third way into the central agent
 ([20](20-browser-agent.md)), next to typing and the manual screens. It adds no new
-powers: a spoken request goes through the same chat agent, the same tools, the same
+powers and no new way around the limits ([28](28-expert-specification.md)): a spoken request goes through the same chat agent, the same tools, the same
 limits and the same audit log as a typed one.
 
 ## Principles

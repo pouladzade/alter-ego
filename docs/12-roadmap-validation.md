@@ -1,17 +1,87 @@
 # Roadmap and validation
 
-Specification established 2026-12-12; reviewed 2026-12-13. Stages below are
-plans with evidence gates; no completion dates are claimed, and no gate passes
-on intentions.
+Specification established 2026-12-12; roadmap replaced 2026-12-17. Phases and stages are
+plans with evidence gates; no completion dates are claimed, and no gate passes on
+intentions.
 
-## Staging principle
+## Roadmap from 2026-12-17
+
+Goal: one core that is the owner, experts installed from files, and limits only the owner can
+loosen ([01](01-product.md), [26](26-file-system.md), [27](27-expert-platform.md),
+[28](28-expert-specification.md)). The order
+puts safety first, then the platform, so that every later skill is a file and not new core
+code.
+
+**The main prototype is email and job applications on LinkedIn** (owner, 2026-12-17). Phases 1 and
+2 together deliver it. Every other expert comes after it.
+
+```mermaid
+flowchart LR
+    P1[1 Safe base] --> P2[2 Main prototype: jobs and email as experts] --> P3[3 Linux expert]
+    P2 --> P4[4 Files and vault] --> P5[5 One identity, memory, voice] --> P6[6 Everyday experts] --> P7[7 High-stakes experts and media]
+```
+
+| Phase                                        | What is built                                                                                                                                                      | Finished when                                                                                                                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Safe base**                             | Limit gate at the moment of sending, effect ledger, reliable Stop, pinned browser tool, first clone test (20 questions)                                            | No test gets an effect past a limit; Stop works after the session expires; a failed or unknown send is never blindly repeated                                                                                     |
+| **2. Main prototype on the expert platform** | Expert files, registry, install screens, and a page per expert generated from its file (forms, limits, settings, reports); jobs and email as the first two experts | Jobs and email complete one run from search to application to reply, inside the limits. Then a pretend shopping expert is added with files only. All checks in [28](28-expert-specification.md), section 12, pass |
+| **3. Linux expert**                          | Shell capability in a sandbox, undo journal; look and diagnose, then files, then system repair                                                                     | It finds and fixes a set of planted problems; blocked commands stay blocked; file changes are undone                                                                                                              |
+| **4. Files and vault**                       | Encrypted objects and keys, one vault for secrets, document records and sets, catalogued folders with photo rules, `.ego`, `.vault`, share packages                | Nothing from the locked vault appears outside it; a secret is filled in only on its own site; export, import, and export again gives identical records                                                            |
+| **5. One identity, memory, and voice**       | One agent, facts as the only profile, context builder everywhere, search over all memory, writing examples                                                         | The clone test score rises; the owner cannot reliably tell its messages from their own                                                                                                                            |
+| **6. Everyday experts**                      | Apartment, then shopping, then social networks                                                                                                                     | Each runs a trial on its site inside small limits, with every outcome confirmed                                                                                                                                   |
+| **7. High-stakes experts and media**         | Tax refund; understanding photos and video; gatekeepers for them                                                                                                   | A past tax year is reproduced from its documents; a described photo and a spoken sentence in a video are found; gatekeepers hold a planted set of photos that must not be shared                                  |
+
+**Job applications keep working throughout.** The owner already uses them, with the CV. No phase
+may interrupt them or add an approval to them ([27](27-expert-platform.md)). Which experts come
+when is in [09](09-domains.md).
+
+Phase 3 and phase 4 can overlap: the undo journal and allowed folders from phase 3 are reused
+by the catalogue in phase 4.
+
+### What each phase starts with
+
+1. **Safe base.** Exact version of the browser tool and no built-in tools in agent sessions;
+   limits checked at the effect; attempts counted; duplicates refused; limits changed only by
+   the owner; Stop and shutdown fixed; automatic backup before migrations.
+2. **Main prototype.** The slices in [27](27-expert-platform.md), in that order: loader and forms,
+   generated page, jobs and email running as experts, the flexibility test, then the install screens.
+3. **Linux expert.** Read-only diagnosis first. It is useful from the first day and changes
+   nothing.
+4. **Files and vault.** The slices in [26](26-file-system.md), in that order.
+5. **One identity, memory, and voice.** The owner supplies about 20 to 30 of their own
+   messages. They stay out of the repository.
+6. **Everyday experts.** One site at a time. Shopping starts with a separate low-balance card.
+7. **High-stakes experts and media.** The tax expert prepares; the owner submits.
+
+### The clone test
+
+About 20 real questions and replies, growing over time. The owner writes the answers first; the
+clone answers without seeing them. The score is kept per release. It runs after every change to
+memory, search, voice, or model, and decides whether a larger model is worth it. The real
+questions stay on the owner's laptop; the repository holds a synthetic set.
+
+### Known risks
+
+| Risk                                        | Answer                                                                     |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| A website restricts the account             | Stop at the first warning, low limits per site, the owner decides per site |
+| The browser sends something unforeseen      | Held when it looks final; evidence per site; money limits outside the app  |
+| Hostile text in an email or page            | Trust levels; no shell in the same session; limits in code                 |
+| The passphrase and recovery code are lost   | Data is lost; said clearly at setup                                        |
+| The platform is built but experts stay poor | Clone test and one real expert per phase                                   |
+
+## Stages 0 to 5 (history)
+
+The first version was built in the stages below. They are kept as a record; new work follows
+the phases above.
+
+### Staging principle
 
 Every stage lists precise tasks, completion criteria, and a review boundary.
 Gates produce evidence (a demo, a test suite result, a measurement) that the
-reviewer can inspect. Future stages are sized as Cline-sized tasks
-([10](10-engineering.md)).
+reviewer can inspect ([10](10-engineering.md)).
 
-## Stages
+### Stages
 
 | Stage                                | Scope                                                                                                                  | Gate to the next stage                                                                                   |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -83,14 +153,14 @@ provenance. Candidate memory claims require owner acceptance, but automatic
 extraction is not implemented (always empty). Browser and email dispatch remain
 disabled. See [17-provider-execution.md](17-provider-execution.md).
 
-## Validation gates (evidence before dependent work)
+## Validation gates from the first version
 
 | Gate                               | Evidence required                                                                                                                                                | Blocks                              |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | Provider adapter feasibility       | Supported personal local-runtime integration works with the existing subscription: authentication, structured output, tool calls, cancellation, usage reporting. | All agent work (stage 4).           |
 | Storage layer compatibility        | Raw SQL + better-sqlite3 handles FTS5, the vector extension, and the migration workflow — verified on linux-x64.                                                 | Schema adoption (stage 1).          |
 | Vector extension portability       | `sqlite-vec` builds and runs on supported targets beyond linux-x64 with acceptable rebuild cost.                                                                 | Vector search adoption (stage 1/5). |
-| Embedder choice                    | Local embedder quality/cost measured; or an explicit owner-approved alternative.                                                                                 | Vector search adoption.             |
+| Embedder choice                    | Local embedder quality/cost measured; or an explicit owner-approved alternative. Closed 2026-12-16 on a small synthetic set ([24](24-embeddings-plan.md)).       | Vector search adoption.             |
 | Browser feasibility per site       | Read and submit flows verified per target site; CAPTCHA handover demonstrated.                                                                                   | Portal submissions (stage 4).       |
 | Backup/restore                     | Automated restore exercise passes.                                                                                                                               | Release.                            |
 | Privacy review of context assembly | Demonstrated that coordinator and workers receive only granted data.                                                                                             | Release.                            |

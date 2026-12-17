@@ -1,5 +1,8 @@
 # New-agent orientation — alter-ego (2026-12-14)
 
+> **Read the update of 2026-12-17 at the end first.** The direction changed: installable
+> experts, full autonomy within limits, and an own file format.
+
 This file is the complete starting point for a supervisor or agent that has
 **zero prior knowledge** of this project's progress. It replaces the earlier
 worker-log-oriented handoff; everything needed to orient is here or linked.
@@ -218,3 +221,16 @@ Personal runtime memory never belongs in these files.
   ("Search by meaning") and indexing runs in the background.
 - Keep this memory bank current after every change ([23](../23-claude-cline-workflow.md)
   and the owner's standing instruction).
+
+## Update 2026-12-17 (new direction)
+
+- Owner decisions are in [13](../13-decisions.md). The short version: a digital clone, not a
+  bot; skills are installed files; full autonomy within owner limits; own file format with
+  a vault for secrets only, rules (later gatekeepers) for photos and videos; email and LinkedIn job applications are the main prototype, Linux comes after.
+- Design: [26](../26-file-system.md), [27](../27-expert-platform.md), and the contract
+  [28](../28-expert-specification.md). Planned experts: [09](../09-domains.md). Roadmap:
+  [12](../12-roadmap-validation.md). Nothing in them is built.
+- Do not add another hardcoded task kind. Do not design approval for every message.
+- Start with phase 1. The gaps it closes are in [20](../20-browser-agent.md).
+- Earlier parts of this file that describe the private remote, the missing embedder, or "next
+  actions" are history.

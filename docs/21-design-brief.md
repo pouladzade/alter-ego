@@ -1,5 +1,9 @@
 # Design brief
 
+> Used on 2026-12-16 for the current look and kept as a record. It predates the expert pages, the
+> vault, and the Limits screen; those are in [08](08-interaction-ui.md) and
+> [28](28-expert-specification.md), section 9.
+
 Brief for a designer (human or model) to define the interface, theme, color sets
 and icons. It uses only fictional sample data. The two-phase flow keeps the first
 answer short: three directions first, the full set of files after one is chosen.

@@ -1,14 +1,14 @@
 # Data model
 
-Specification established 2026-12-12; reviewed 2026-12-13. The tables below are
-proposed implementation plans, not implemented product features.
+Specification established 2026-12-12; reviewed 2026-12-13. This describes the
+long-term model. What exists today is listed first; everything else is intended.
 
 ## Scope and principles
 
 One application-owned SQLite database holds all canonical structured state:
 identity, claims, goals, cases, authority records, workflow state, actions, and
 document metadata. Original files live in the private vault outside source
-control ([05](05-documents-retrieval.md)); the database stores references,
+control ([05](05-documents-retrieval.md), [26](26-file-system.md)); the database stores references,
 hashes, and extracted text only.
 
 - **Typed records, not triples.** Identity, financial, and case data use
@@ -23,6 +23,23 @@ hashes, and extracted text only.
 - **Extensible domains are validated data.** Domain case payloads are JSON
   validated against a pinned schema version and cannot weaken global policy
   ([09](09-domains.md)).
+
+## What exists today
+
+Migrations 001 to 013 (version 0.2.0).
+
+| Group                   | Tables                                                                                                                                        |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| In the inventory below  | Entities, claims and evidence, documents and passages, goals, conversations, grants, approvals, actions, workflow runs, audit, owner sessions |
+| Case workflow, extra    | `candidate_claim`, `case_event`, `draft`, `draft_assumption`                                                                                  |
+| Agent                   | `agent_task`, `agent_event`, `agent_settings` ([20](20-browser-agent.md))                                                                     |
+| Provider                | `provider_run`, `provider_usage` ([17](17-provider-execution.md))                                                                             |
+| Operations              | `app_meta`, `backup_pin`, `retention_event`, `schema_migrations`, `owner_credential` ([16](16-operations.md))                                 |
+| Left from old mail code | `mail_connection`, `mail_import`, `mail_dispatch`, `job_source`, `secret` ([18](18-gmail-linkedin.md))                                        |
+
+**Not built:** the typed identity and financial records, preferences, derived summaries,
+`index_generation`, `outbox`, `policy_rule`, accounts and browser tables, and everything under
+"Planned for experts, limits, and files".
 
 ## Conventions
 
@@ -124,6 +141,36 @@ hashes, and extracted text only.
 The FTS index is a separate FTS5 virtual table (external content over
 `passage`). It is a rebuildable projection, not a canonical table
 ([05](05-documents-retrieval.md)).
+
+### Planned for experts, limits, and files
+
+Designed 2026-12-17, not built. The rules are in [28](28-expert-specification.md) for experts,
+limits and the ledger, and in [26](26-file-system.md) for files.
+
+| Table                       | Purpose                                                                                         |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| expert, expert_version      | Installed experts, reviewed content hash, active version                                        |
+| expert_setting              | The owner's preferences per expert; never a permission                                          |
+| topic_rule                  | Topic rules: followed, not guaranteed                                                           |
+| site_trust                  | Which site is trusted for which expert, and how it was earned                                   |
+| limit_rule                  | Owner limits per expert and effect, versioned                                                   |
+| effect_ledger               | Reservation and outcome of every effect; unique duplicate key                                   |
+| vault_section               | Name and wrapped key; its items are sealed outside this database                                |
+| document_group              | Name and sharing rule                                                                           |
+| media_rule                  | Owner rules for photos and videos                                                               |
+| document_record             | Type, holder, issuer, dates, period, fields, review state; replaces one table per document type |
+| doc_type, doc_set           | Schemas and checklists, from the core or an expert                                              |
+| task_pass                   | One-task permission for named vault items                                                       |
+| catalog_root, catalog_entry | The owner's own folders and files, left in place                                                |
+| undo_journal                | File changes, written before they happen                                                        |
+| memory_item                 | One search index over all memory ([03](03-memory-knowledge-graph.md))                           |
+| forgotten                   | Ids of deleted records, so an old export cannot restore them                                    |
+
+Changes to existing tables: `agent_task.kind` (a fixed list in migration 010) becomes an
+expert, version, and task id; `disclosure_record` may refer to a limit or task pass as
+well as an approval; records that can be exported gain `extra` for unknown fields.
+`identity_document` and `income_statement` above are superseded by `document_record` with
+document types.
 
 ## Entity-relationship overview
 

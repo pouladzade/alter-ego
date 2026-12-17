@@ -148,6 +148,9 @@ a leftover lock file does not block.
 
 ### Encryption decision (documented)
 
+The long-term design is [26](26-file-system.md): stronger key derivation, encryption in
+chunks, and no readable file hashes. What follows is what is built.
+
 V1 supports an **optional passphrase** that encrypts the backup with
 AES-256-GCM using a key derived with scrypt (random salt, recorded in the
 manifest). Unencrypted backups are the default and live inside the owner-only
@@ -228,15 +231,16 @@ in it, and it is not part of `pnpm ops` backups.
   is off, the daily submission cap is reached, or a scheduled break is running;
   the reason is written to the event log.
 - The submission limits (daily cap 20, 60 s between submissions, break after 10)
-  are enforced by `AgentService`, not by agent goodwill; reads are not rate
-  limited.
+  are checked by `AgentService` when a task starts; reads are not rate limited. The
+  known gaps are listed in [20](20-browser-agent.md).
 
 ### Restart behavior
 
 On startup the runner calls `recoverInterrupted()`: every task a previous
 process left in `running` is marked failed ("interrupted: the app restarted
 while this task was running") and an error event is recorded, so a crash or
-restart can never block the queue forever. A task whose agent session ends
+restart does not block the queue. Known gap: only the newest 100 tasks are checked, so an
+older `running` task is missed. A task whose agent session ends
 without reporting a result is also marked failed.
 
 ### Where events and audit rows are stored
@@ -309,7 +313,7 @@ under `~/.alter-ego/voice/`). A test: transcribe the repository's sample clip wi
 
 `GET /api/health` reports real status: database, full-text search, vector
 extension, embedding (available once the local model is downloaded and verified),
-provider (unavailable),
-browser (unavailable), backup, and retention. `pnpm ops doctor` prints the same
+provider, browser, backup, and retention. The browser entry is out of date: it says
+unavailable although the browser agent works. `pnpm ops doctor` prints the same
 information from the command line. There is no telemetry and no fabricated
 capability status.

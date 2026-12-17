@@ -6,6 +6,14 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Documentation
+
+- New direction and design: installable experts, full autonomy within owner limits, a sealed
+  vault for secrets, rules for documents and photos, and the `.ego`, `.vault`, and `.expert` file formats, with a seven-phase
+  roadmap. Email and LinkedIn job applications are the main prototype. A specification every expert must follow, including pages, limits, and reports built from
+  JSON. All documents reviewed together and given one home per topic.
+  Nothing of it is built yet. Known gaps in today's limits are now documented.
+
 ### Fixed
 
 - Read replies aloud now also reads the reply to messages typed in Chat and on the

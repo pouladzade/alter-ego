@@ -1,13 +1,18 @@
 # alter-ego
 
-A personal digital representative with shared identity, evidence-backed memory,
-specialized agents, and controlled authority to act on its owner's behalf.
+A digital clone of its owner that runs on the owner's own laptop: one core that knows who
+you are, experts you install like apps, and limits only you can loosen.
 
-Start with the [project documentation](docs/README.md). It describes the
-TypeScript application, personal knowledge graph, document vault, workflows,
-web interface, and implementation gates.
+Start with the [project documentation](docs/README.md), above all the
+[product](docs/01-product.md), the [expert platform](docs/27-expert-platform.md) and its
+[specification](docs/28-expert-specification.md), the
+[file system](docs/26-file-system.md), and the [roadmap](docs/12-roadmap-validation.md).
 
-**Status:** the foundations, memory core, authority, conversations, domains,
+**Direction (designed, not built):** skills become installable `.expert` files instead of
+fixed code, each with a page built from its own JSON, secrets go into a sealed vault, and the whole clone can be exported as
+one `.ego` file.
+
+**What works today:** the foundations, memory core, authority, conversations, domains,
 operations and provider layers are implemented, and Gmail and LinkedIn now run
 through a **browser-first agent**: an Agent board (task queue, limits, autopilot
 switch, live timeline, task detail), a session runner that drives the owner's own

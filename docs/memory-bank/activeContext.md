@@ -1,9 +1,33 @@
 # Active context — alter-ego
 
-Updated **2026-12-16** (embeddings built). This file records current engineering state; the
+Updated **2026-12-17** (new direction and design). This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
-## Latest state (2026-12-16, end of day)
+## Latest state (2026-12-17)
+
+- **New direction from the owner:** digital clone, installable experts, full autonomy within
+  owner limits, an own file format, a vault for secrets only, rules for documents and photos
+  ([13](../13-decisions.md), "Owner decisions of 2026-12-17").
+- **Main prototype (owner, 2026-12-17):** email and LinkedIn job applications, as the first two experts. Phases 1
+  and 2 deliver it; Linux and the others come after ([28](../28-expert-specification.md), section 10).
+- **Page design (2026-12-17):** `design/cortex/cortex-prototype.html` shows the animated core, five areas, and the
+  pages of jobs, email and shopping drawn from JSON by one code. Fictional data, not connected to the app.
+- **Design written, nothing built:** [26](../26-file-system.md) (file system, `.ego`,
+  `.vault`, `.expert`), [27](../27-expert-platform.md) (experts, effects, limits), [28](../28-expert-specification.md) (the expert contract), and a new
+  seven-phase roadmap ([12](../12-roadmap-validation.md)). All affected documents were updated
+  on branch `docs/clone-architecture`. Not merged; no issues created yet.
+- **Architecture review findings** that phase 1 must close are listed in
+  [20](../20-browser-agent.md) under "Known gaps". Until then do not leave the runner
+  unattended. Other findings: text after the first 512 tokens of a page is invisible to
+  search by meaning; re-uploading a deleted document hides it and retention can later delete
+  it; migrations run without a backup.
+- **In use:** the owner's agent already applies to LinkedIn jobs with the CV. No change may
+  interrupt that ([20](../20-browser-agent.md), [27](../27-expert-platform.md)).
+- **All documents were reviewed together on 2026-12-17** and made consistent: one home per topic
+  (table in [`../README.md`](../README.md)), generated expert pages, one format for limits.
+- **Next:** owner approval of the specification, then phase 1: the limit gate and the ledger.
+
+## State on 2026-12-16, end of day
 
 - **Read aloud (fixed after 0.2.0, PR #19):** typed messages on the board and in Chat
   are read too; voice choice by language; errors shown; Test voice button. Firefox

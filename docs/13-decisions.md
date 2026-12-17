@@ -1,35 +1,75 @@
 # Decisions
 
-Specification established 2026-12-12; reviewed 2026-12-13. Settled decisions
+Specification established 2026-12-12; reviewed 2026-12-17. Settled decisions
 are owner requirements; proposals are implementation choices to verify before
 adoption. Do not present proposals as working features
 ([12](12-roadmap-validation.md)).
 
 ## Settled (Required)
 
-| Decision                                                      | Status  | Notes                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript for the entire application                         | Settled | Supported Node.js LTS; NestJS backend; React + Vite static UI ([02](02-architecture.md)).                                                                                                                                                                                                                              |
-| Modular monolith, one owner/local installation                | Settled | One codebase, one application-owned database; polished installer and one launch command ([02](02-architecture.md)).                                                                                                                                                                                                    |
-| SQLite as canonical database                                  | Settled | Structured memory, workflow state, approvals; FKs on, WAL ([04](04-data-model.md)).                                                                                                                                                                                                                                    |
-| Private file vault outside source control                     | Settled | Original files; search is over rebuildable projections ([05](05-documents-retrieval.md)).                                                                                                                                                                                                                              |
-| FTS plus embedded vector search as rebuildable projections    | Settled | Specific engines are proposals; rebuildability is the requirement.                                                                                                                                                                                                                                                     |
-| Typed temporal knowledge graph in relational tables           | Settled | No separate graph server ([03](03-memory-knowledge-graph.md)).                                                                                                                                                                                                                                                         |
-| One authoritative owner identity, shared through scoped views | Settled | No duplication per agent ([03](03-memory-knowledge-graph.md)).                                                                                                                                                                                                                                                         |
-| Claims with provenance and explicit status                    | Settled | owner-stated / extracted / inferred; validity and recorded times; contradictions and supersession ([03](03-memory-knowledge-graph.md)).                                                                                                                                                                                |
-| Controlled learning with dependent invalidation               | Settled | Summaries and drafts invalidated or revalidated on change ([03](03-memory-knowledge-graph.md)).                                                                                                                                                                                                                        |
-| Four separate checks: read, process, disclose, act            | Settled | Evaluated at the moment of use; applied before results reach a model and again before dispatch ([06](06-security-authority.md)).                                                                                                                                                                                       |
-| Coordinator has no implicit unlimited access                  | Settled | Scoped results like any agent ([02](02-architecture.md)).                                                                                                                                                                                                                                                              |
-| Tool enforcement and isolation are implementation gates       | Settled | Not prompt-only claims ([06](06-security-authority.md)).                                                                                                                                                                                                                                                               |
-| Durable workflows with leases, checkpoints, idempotency       | Settled | Exact payload/version approvals; unknown outcomes reconciled before retry ([07](07-agents-workflows.md)).                                                                                                                                                                                                              |
-| Browser serialization per account/profile; human handover     | Settled | CAPTCHA/login/consent handover in the same profile ([07](07-agents-workflows.md)).                                                                                                                                                                                                                                     |
-| No Redis, microservices, or graph database                    | Settled | Not required for the stated scale ([02](02-architecture.md)).                                                                                                                                                                                                                                                          |
-| Existing AI subscriptions are required                        | Settled | Adapter feasibility is a validation gate; no silent paid API fallback or token scraping ([02](02-architecture.md), [12](12-roadmap-validation.md)).                                                                                                                                                                    |
-| Domains are extensible code plus validated task definitions   | Settled | No promise that a novel capability never changes core ([02](02-architecture.md), [09](09-domains.md)).                                                                                                                                                                                                                 |
-| Browser first for Gmail and LinkedIn (2026-12-15)             | Settled | Owner direction: the agent drives the owner's logged-in browser (Playwright tools); no Gmail OAuth/API; live actions allowed within owner limits ([20](20-browser-agent.md)).                                                                                                                                          |
-| Central chat agent acts as the owner (2026-12-16)             | Settled | Owner decision: the chat agent reads and changes the owner's data as the owner (owner-delegated full access, not per-claim grants). Every data-changing tool call is written to the audit log first; outward actions (applications, emails) only go through the task queue and its limits ([20](20-browser-agent.md)). |
-| Public repository, MIT license, hosted CI (2026-12-16)        | Settled | The repository is public under the MIT license. CI runs on GitHub-hosted runners, actions are pinned by SHA, outside-contributor workflows need owner approval, and `main` requires the `checks` job ([10](10-engineering.md)).                                                                                        |
-| Voice (2026-12-16)                                            | Settled | Local push-to-talk speech to text (Whisper small, English only), review before send, no cloud or browser speech services, no stored audio; "stop" bypasses the model. Spoken requests use the same agent, limits and audit as typed ones ([22](22-voice-plan.md)).                                                     |
+| Decision                                                      | Status                | Notes                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript for the entire application                         | Settled               | Supported Node.js LTS; NestJS backend; React + Vite static UI ([02](02-architecture.md)).                                                                                                                                                                                                                              |
+| Modular monolith, one owner/local installation                | Settled               | One codebase, one application-owned database; polished installer and one launch command ([02](02-architecture.md)).                                                                                                                                                                                                    |
+| SQLite as canonical database                                  | Settled               | Structured memory, workflow state, approvals; FKs on, WAL ([04](04-data-model.md)).                                                                                                                                                                                                                                    |
+| Private document store outside source control                 | Settled               | Original files; search is over rebuildable projections ([05](05-documents-retrieval.md)). Was called "vault" before 2026-12-17.                                                                                                                                                                                        |
+| FTS plus embedded vector search as rebuildable projections    | Settled               | Specific engines are proposals; rebuildability is the requirement.                                                                                                                                                                                                                                                     |
+| Typed temporal knowledge graph in relational tables           | Settled               | No separate graph server ([03](03-memory-knowledge-graph.md)).                                                                                                                                                                                                                                                         |
+| One authoritative owner identity, shared through scoped views | Settled               | No duplication per agent ([03](03-memory-knowledge-graph.md)).                                                                                                                                                                                                                                                         |
+| Claims with provenance and explicit status                    | Settled               | owner-stated / extracted / inferred; validity and recorded times; contradictions and supersession ([03](03-memory-knowledge-graph.md)).                                                                                                                                                                                |
+| Controlled learning with dependent invalidation               | Settled               | Summaries and drafts invalidated or revalidated on change ([03](03-memory-knowledge-graph.md)).                                                                                                                                                                                                                        |
+| Four separate checks: read, process, disclose, act            | Settled               | Evaluated at the moment of use; applied before results reach a model and again before dispatch ([06](06-security-authority.md)).                                                                                                                                                                                       |
+| Coordinator has no implicit unlimited access                  | Amended 2026-12-16    | The owner's chat agent acts as the owner (below). Experts and workers get scoped data only ([02](02-architecture.md)).                                                                                                                                                                                                 |
+| Tool enforcement and isolation are implementation gates       | Settled               | Not prompt-only claims ([06](06-security-authority.md)).                                                                                                                                                                                                                                                               |
+| Durable workflows with leases, checkpoints, idempotency       | Amended 2026-12-17    | Unknown outcomes reconciled before retry. Exact approval only outside the limits; the task queue needs no leases ([07](07-agents-workflows.md)).                                                                                                                                                                       |
+| Browser serialization per account/profile; human handover     | Settled               | CAPTCHA/login/consent handover in the same profile ([07](07-agents-workflows.md)).                                                                                                                                                                                                                                     |
+| No Redis, microservices, or graph database                    | Settled               | Not required for the stated scale ([02](02-architecture.md)).                                                                                                                                                                                                                                                          |
+| Existing AI subscriptions are required                        | Settled               | Adapter feasibility is a validation gate; no silent paid API fallback or token scraping ([02](02-architecture.md), [12](12-roadmap-validation.md)).                                                                                                                                                                    |
+| Domains are extensible code plus validated task definitions   | Superseded 2026-12-17 | No promise that a novel capability never changes core ([02](02-architecture.md), [09](09-domains.md)).                                                                                                                                                                                                                 |
+| Browser first for Gmail and LinkedIn (2026-12-15)             | Settled               | Owner direction: the agent drives the owner's logged-in browser (Playwright tools); no Gmail OAuth/API; live actions allowed within owner limits ([20](20-browser-agent.md)).                                                                                                                                          |
+| Central chat agent acts as the owner (2026-12-16)             | Settled               | Owner decision: the chat agent reads and changes the owner's data as the owner (owner-delegated full access, not per-claim grants). Every data-changing tool call is written to the audit log first; outward actions (applications, emails) only go through the task queue and its limits ([20](20-browser-agent.md)). |
+| Public repository, MIT license, hosted CI (2026-12-16)        | Settled               | The repository is public under the MIT license. CI runs on GitHub-hosted runners, actions are pinned by SHA, outside-contributor workflows need owner approval, and `main` requires the `checks` job ([10](10-engineering.md)).                                                                                        |
+| Voice (2026-12-16)                                            | Settled               | Local push-to-talk speech to text (Whisper small, English only), review before send, no cloud or browser speech services, no stored audio; "stop" bypasses the model. Spoken requests use the same agent, limits and audit as typed ones ([22](22-voice-plan.md)).                                                     |
+
+## Owner decisions of 2026-12-17
+
+| Decision                                                   | Status  | Notes                                                                                                                                                  |
+| ---------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| alter-ego is a digital clone, not a bot                    | Settled | One person's identity, memory, voice, and judgement. Each message is written for its recipient ([01](01-product.md)).                                  |
+| Skills are installable experts                             | Settled | Added by installing a file, never hardcoded. Replaces "domains are extensible code" ([27](27-expert-platform.md), [28](28-expert-specification.md)).   |
+| Full autonomy within owner-defined limits                  | Settled | No approval per message inside the limits; ask outside them. Replaces exact approval for every external effect ([06](06-security-authority.md)).       |
+| An own file format beside the database                     | Settled | For the clone, its vault, and experts ([26](26-file-system.md)).                                                                                       |
+| The vault is for secrets only                              | Settled | Credentials, credit cards, passport, deeds. Not photos and videos ([26](26-file-system.md)).                                                           |
+| Photos and videos follow rules, later gatekeepers          | Settled | They stay in the owner's folders. What a gatekeeper does exactly is proposed ([26](26-file-system.md)).                                                |
+| Tax papers are documents, not vault items                  | Settled | Usable by the tax expert while the app is unlocked; sending asks. Their text is readable in the database and may reach the AI provider.                |
+| Topic rules are offered                                    | Settled | Followed by the clone and marked "not guaranteed" ([27](27-expert-platform.md)).                                                                       |
+| Each expert's page is built from JSON                      | Settled | Forms, limits, settings, and reports. No HTML or scripts in an expert ([28](28-expert-specification.md)).                                              |
+| Limits can only be loosened by the owner                   | Settled | On the Limits screen. Amends 2026-12-16: the chat agent may only tighten them.                                                                         |
+| The core is animated, like Siri                            | Settled | Its motion shows the real state. Pages are designed from Cortex in this repository ([components](../design/cortex/components.md)).                     |
+| Email and LinkedIn job applications are the main prototype | Settled | They are the first two experts and prove the platform. Everything else comes after ([12](12-roadmap-validation.md), [28](28-expert-specification.md)). |
+| A Linux expert is the first new one after it               | Settled | An AI shell that also finds and fixes system problems. Apartment, shopping, social networks, and tax refund follow ([12](12-roadmap-validation.md)).   |
+| Websites are used through the browser                      | Settled | Confirms 2026-12-15 for new sites. The owner accepts the risk per site; the core stops a site at the first warning ([27](27-expert-platform.md)).      |
+
+**Design choices made from these decisions (Proposed, each with a gate):** the container and
+its three kinds; the open `age` envelope for exports; JSON and Markdown only; separate keys
+for documents and the vault, and one key per vault section; health papers in the vault; task passes; scrypt instead of Argon2; the sealed index opened in memory; effect classes and their
+starting modes; asking before risky administrator commands, with
+routine ones allowed once by kind (owner agreed 2026-12-17); no merging of two clones in version 1.
+
+**Considered and rejected:**
+
+| Idea                          | Why not                                                      |
+| ----------------------------- | ------------------------------------------------------------ |
+| A private binary format       | Locks the owner out of their own data without the app        |
+| Files and database both live  | Two truths drift apart                                       |
+| Several vaults on two levels  | One vault for secrets is simpler; other documents need rules |
+| Photos and videos in a vault  | They are not secrets; rules and gatekeepers fit them better  |
+| Meaning search in the vault   | Secrets are found by name                                    |
+| YAML                          | Another parser, and it guesses types                         |
+| A short summary as the `.ego` | Loses where facts came from and what they replaced           |
+| `.vault` for a tax advisor    | They do not have the app; a share package uses ordinary PDFs |
+| A separate vector server      | One person on one laptop does not need it                    |
+| Program code inside experts   | Installing a skill would mean running unknown code           |
 
 ## Foundations decisions (resolved 2026-12-13)
 
@@ -53,16 +93,16 @@ Stage 0 resolved several open proposals:
 
 ## Proposals to verify (Proposed)
 
-| Proposal                                                        | Status                                                                                                         |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| pnpm workspace layout                                           | **Resolved** — `apps/api`, `apps/web`, `packages/shared`, `packages/storage`.                                  |
-| Prisma as ORM                                                   | **Resolved** — not used; raw SQL + better-sqlite3 + typed repositories.                                        |
-| `sqlite-vec` for vector search                                  | **Partially resolved** — round-trip validated on linux-x64; portability across other targets still to measure. |
-| Local embedder for vectors                                      | Quality/cost measurement; alternative requires explicit owner approval.                                        |
-| Playwright for browser automation                               | Feasibility per target site, including handover.                                                               |
-| Vault/database at-rest encryption with a passphrase-derived key | Owner review of UX and honest limits ([06](06-security-authority.md)).                                         |
-| Vitest + Playwright test split                                  | **Resolved** — Vitest adopted for domain/API tests; Playwright deferred.                                       |
-| `verbatimModuleSyntax`                                          | Still proposed; flat ESLint config details resolved.                                                           |
+| Proposal                                         | Status                                                                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| pnpm workspace layout                            | **Resolved** — `apps/api`, `apps/web`, `packages/shared`, `packages/storage`.                                  |
+| Prisma as ORM                                    | **Resolved** — not used; raw SQL + better-sqlite3 + typed repositories.                                        |
+| `sqlite-vec` for vector search                   | **Partially resolved** — round-trip validated on linux-x64; portability across other targets still to measure. |
+| Local embedder for vectors                       | Quality/cost measurement; alternative requires explicit owner approval.                                        |
+| Playwright for browser automation                | Feasibility per target site, including handover.                                                               |
+| At-rest encryption with a passphrase-derived key | Designed in [26](26-file-system.md); owner review of its open questions.                                       |
+| Vitest + Playwright test split                   | **Resolved** — Vitest adopted for domain/API tests; Playwright deferred.                                       |
+| `verbatimModuleSyntax`                           | Still proposed; flat ESLint config details resolved.                                                           |
 
 **Resolved during Stage 5 (2026-12-13):** backup encryption uses an optional
 owner passphrase — AES-256-GCM with a scrypt-derived key (random salt recorded
@@ -71,6 +111,8 @@ data directory. At-rest database/vault encryption remains a separate proposal
 pending owner review ([16](16-operations.md)).
 
 **Resolved during the Gmail connector (2026-12-13):**
+
+_Superseded on 2026-12-15 by the browser-first decision; kept as a record._
 
 - Gmail and LinkedIn are the owner-selected V1 integration targets.
 - Gmail uses a configuration-gated local OAuth desktop flow with a
@@ -105,6 +147,8 @@ pending owner review ([16](16-operations.md)).
   User Agreement and Apply Connect policy ([18](18-gmail-linkedin.md)).
 
 **Resolved during the LinkedIn-assisted job application V1 slice (2026-12-14):**
+
+_Superseded on 2026-12-15 by the browser-first decision; kept as a record._
 
 - LinkedIn stays a job _source_ only: the owner registers a `linkedin_link`
   (HTTPS `linkedin.com` only) or a `linkedin_alert` (validated import
@@ -156,7 +200,9 @@ remain unexercised, and browser dispatch is still disabled
    during validation, not assumed.
 3. What are the measured latency, recall, and resource budgets? — measured
    during validation, not assumed.
-4. What is the backup encryption UX the owner accepts? — owner review.
+4. The vault while the owner is away, the readable main database with disk encryption,
+   the printed recovery code, no cloud reading of vault documents, and the vault inside a `.ego` — recommended in
+   [26](26-file-system.md), owner review.
 5. Which deployment mode serves later phone access? — later stage
    ([02](02-architecture.md)).
 

@@ -53,3 +53,6 @@ test-results/
 
 # OS and editor noise
 .DS_Store
+
+# Local screenshots and slide previews
+/screenshots/

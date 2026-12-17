@@ -45,9 +45,9 @@ framework requires a default export.
 
 ## Tooling
 
-- **ESLint** flat config with `typescript-eslint` typed linting; import cycle
+- **ESLint** flat config with `typescript-eslint` typed linting. Import cycle
   detection (`import/no-cycle`) and package boundary rules
-  (`no-restricted-imports`) keep the modular monolith honest.
+  (`no-restricted-imports`) are intended but not configured yet.
 - **Prettier** for formatting; **Husky** with **lint-staged** for pre-commit
   checks; **commitlint** for Conventional Commits. Commit messages describe
   what and why without tool attribution (repository rule).
@@ -57,9 +57,17 @@ framework requires a default export.
   verification; lease expiry resumes from checkpoint; unknown outcomes require
   reconciliation before retry.
 - **Playwright** for a selected set of UI and end-to-end flows (approval UX,
-  chat question round-trip), not for everything.
+  chat question round-trip), not for everything. Intended; no such tests exist yet.
 - No cargo-cult coverage thresholds and no fake tests for empty packages. Tests
   assert behavior, not counts ([12](12-roadmap-validation.md)).
+
+## Rules for the expert platform
+
+- No expert name in core code, migrations, or dashboard components. The check that enforces this is
+  part of phase 2 ([28](28-expert-specification.md), section 12).
+- Every new table declares whether it is `canonical`, `derived`, `secret`, or `local`
+  ([26](26-file-system.md)).
+- Every new effect path goes through the limit gate and ships with a test that tries to get past it.
 
 ## Database engineering
 

@@ -1,15 +1,23 @@
 # Documents and retrieval
 
-Specification established 2026-12-12; reviewed 2026-12-13. Describes intended
-behavior; nothing here is an implemented product feature.
+Specification established 2026-12-12; reviewed 2026-12-17.
 
-## Vault
+**What works today:** upload of PDF and text files up to 20 MB, text extraction, keyword
+search, and local search by meaning over documents. **Not built:** text recognition for
+scans, index generations, summaries, and search over facts, messages, and events. The
+target for the vault, document records, the owner's own folders, and encryption is
+[26](26-file-system.md), which wins where the two differ.
 
-Original files live in a private vault outside source control, under the
+## Document store
+
+Today's code calls this store the vault. In the new design the vault is only for secrets
+([26](26-file-system.md)).
+
+Original files live in a private store outside source control, under the
 installation's state directory. The database never stores file contents, only
 references, hashes, and extracted text ([04](04-data-model.md)).
 
-- Files are addressed by relative path plus content hash; every change creates
+- Files are stored by content hash; names live in the database. Every change creates
   a new `vault_file_version`, so history is stable and the current view is
   always a pointer to the latest version.
 - Origin is recorded (`uploaded`, `downloaded`, `generated`) with a source URL
@@ -69,14 +77,34 @@ sequence; publication is atomic so a failed rebuild never replaces a serving
 index, and the active generation flips only after row counts and hashes are
 verified.
 
+**Passages must become short.** Today one page, or one whole text file, is one passage,
+and the model reads only its first 512 tokens. Measured with the real model on synthetic
+text: a fact alone scored 0.838, the same fact at the start of 60 sentences 0.791, and at
+the end 0.769. The cut-off is 0.80, so both long cases were lost. Target: passages of
+about 200 to 400 tokens with overlap, and a new measurement afterwards.
+
+**Scale.** The exact scan took a median of 39 ms for 10,000 vectors, 233 ms for 50,000,
+and 508 ms for 100,000 (synthetic data), and blocks the server meanwhile. `sqlite-vec` is
+the planned next step from about 20,000 passages. A separate vector server is not needed.
+
+**Files beyond text** (planned, last roadmap phase):
+
+| Type   | Made searchable by                                                        |
+| ------ | ------------------------------------------------------------------------- |
+| Scans  | Local text recognition                                                    |
+| Images | Date and place, text in the picture, a local description, an image vector |
+| Videos | Local speech to text, and key frames treated as images                    |
+
+Image vectors come from a different model and are never mixed with text vectors.
+
 ## Retrieval operations
 
-| Operation       | Purpose                                                                    | Authority                         |
-| --------------- | -------------------------------------------------------------------------- | --------------------------------- |
-| Exact lookup    | Current accepted values for typed fields (income, notice period, address). | read grant on the subject         |
-| Text search     | Keyword queries over passages with source snippets.                        | read grants on matching documents |
-| Vector search   | Semantic neighbors for a query or passage.                                 | same read grants as text search   |
-| Graph traversal | Bounded recursive joins over relationships and claims.                     | read grants per traversed subject |
+| Operation       | Purpose                                                                                                  | Authority                         |
+| --------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Exact lookup    | Current accepted values for typed fields (income, notice period, address). Never answered by similarity. | read grant on the subject         |
+| Text search     | Keyword queries over passages with source snippets.                                                      | read grants on matching documents |
+| Vector search   | Semantic neighbors for a query or passage.                                                               | same read grants as text search   |
+| Graph traversal | Bounded recursive joins over relationships and claims.                                                   | read grants per traversed subject |
 
 All operations pass through the same authorization layer; a result never
 reaches a model without a fresh read/process evaluation

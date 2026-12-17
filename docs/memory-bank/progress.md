@@ -1,6 +1,6 @@
 # Progress — alter-ego
 
-Last updated **2026-12-16**. Verified completion vs in-progress vs blocked.
+Last updated **2026-12-17**. Verified completion vs in-progress vs blocked.
 Never mark a stage complete on plans or claims alone — only on observed evidence
 (tests, demos, measurements). Canonical stage/gate definitions:
 [`../12-roadmap-validation.md`](../12-roadmap-validation.md).
@@ -18,6 +18,19 @@ The canonical docs describe the **long-term target** schema and behavior in
 full. **V1 is a staged subset**; only stages below marked "Done (verified)" are
 shipped/available. Everything else in the spec is intended or proposed behavior,
 not a working feature.
+
+## Phases of the roadmap from 2026-12-17
+
+| Phase                                                                                                    | Status      | Note                                                                                          |
+| -------------------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------- |
+| Design ([26](../26-file-system.md), [27](../27-expert-platform.md), [28](../28-expert-specification.md)) | Written     | Owner review pending. Building blocks tried on synthetic data ([techContext](techContext.md)) |
+| 1. Safe base                                                                                             | Not started | Closes the known gaps in [20](../20-browser-agent.md)                                         |
+| 2. Main prototype: jobs and email as experts                                                             | Not started |                                                                                               |
+| 3. Linux expert                                                                                          | Not started |                                                                                               |
+| 4. Files and vault                                                                                       | Not started |                                                                                               |
+| 5. One identity, memory, voice                                                                           | Not started |                                                                                               |
+| 6. Everyday experts                                                                                      | Not started |                                                                                               |
+| 7. High-stakes experts and media                                                                         | Not started |                                                                                               |
 
 ## Spec and cleanup
 
@@ -67,8 +80,8 @@ not a working feature.
 | Provider adapter feasibility       | In progress      | Codex 0.177.4 `config/read` shape measured against the real CLI flags + empty CODEX_HOME; synthetic sandbox denial proven. Fail-closed isolation (random per-run profile id, isolated CODEX_HOME, no inherited MCP), the case-scoped grant gate, and prevalidated claim grants are implemented and tested; live isolated-home login remains unexercised.                                                                                  |
 | Storage layer compatibility        | Done             | better-sqlite3 + FTS5 + sqlite-vec + migration workflow verified on linux-x64 (Stage 0 spike + Stage 1 tests).                                                                                                                                                                                                                                                                                                                            |
 | Vector extension portability       | Partially        | sqlite-vec round-trip verified on linux-x64; other targets still unmeasured.                                                                                                                                                                                                                                                                                                                                                              |
-| Embedder choice                    | Open             | No local embedder adopted; Stage 1 ships a truthful `unavailable` vector adapter, not fake vectors. Vector semantic search is not available.                                                                                                                                                                                                                                                                                              |
-| Browser feasibility per site       | Partially        | A live read-only LinkedIn search ran end to end through the runner (2026-12-16); an application and an email have not been run through the board yet and Gmail remains unexercised.                                                                                                                                                                                                                                                       |
+| Embedder choice                    | Done             | `multilingual-e5-small` adopted 2026-12-16 on a small synthetic set; real documents unmeasured ([24](../24-embeddings-plan.md)).                                                                                                                                                                                                                                                                                                          |
+| Browser feasibility per site       | Partially        | A live read-only LinkedIn search ran end to end through the runner (2026-12-16); the owner reports job applications with the CV in regular use (2026-12-17); sending an email is not reported yet.                                                                                                                                                                                                                                        |
 | Backup/restore                     | Done             | Implemented + synthetic restore exercise passes; restore fenced by an interprocess lifecycle lock; clean linux-x64 install/restore verified end-to-end. Backup releases its own pin inside the published snapshot so a restored DB is never retention-blocked by a stale pin.                                                                                                                                                             |
 | Privacy review of context assembly | Done (synthetic) | Case-scoped `read`+`process` grants are required before any case data or memory enters the provider context; memory is claim-granular (per claim ID), with positive/absent/revoked/expired grant tests plus a sibling-claim non-leak test. Job draft runs additionally filter context to exactly the selected claim ids (fresh grant check per selected claim), so an earlier selection is never re-disclosed — proven by a two-run test. |
 

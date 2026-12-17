@@ -10,7 +10,8 @@ Settings, the health panel reports embeddings as unavailable and keyword search
 
 - `passage_embedding` table (migration 002) with `embedder_ref` and `model_version`
   pinned per row, invalidated when a vault file is deleted.
-- `sqlite-vec` loaded in every connection (round-trip verified).
+- `sqlite-vec` installed and verified by a round trip; it is loaded only by the health
+  check, not by search.
 - `VectorSearchAdapter` interface in `packages/storage/src/vector/` with an
   `UnavailableVectorSearchAdapter` that reports the gate honestly.
 - `RetrievalService.search` is FTS only; results carry citations and pass the
@@ -73,7 +74,8 @@ against a checksum committed in the repository, and loaded only from that path.
 
 - The model file is downloaded only after the owner confirms in Settings and is
   verified before use; the download URL and checksum are constants, not user input.
-- Embedding runs in the API process with bounded batch size and a per-batch timeout.
+- Embedding runs in the API process with bounded batch size. A per-batch timeout is not
+  built; a batch of long passages was measured to block the server for about one second.
 - Embedding text is never logged; failures log the passage id only.
 - Backups include `passage_embedding` or skip it; restore triggers a rebuild if the
   generation or model version differs.
@@ -138,6 +140,17 @@ Gate decision: the embedder gate closes in favour of `multilingual-e5-small`.
   now return keyword hits only. The limit is specific to this model.
 - Not done: tuning the keyword and vector mix on a larger real corpus; the
   synthetic set cannot show how the mix behaves on the owner's documents.
+
+## Next (from the review of 2026-12-17)
+
+1. Short passages of about 200 to 400 tokens, then measure again. The 0.93 recall above used
+   short synthetic passages and does not carry over to whole pages
+   ([05](05-documents-retrieval.md)).
+2. Search facts, messages, and events too ([03](03-memory-knowledge-graph.md)).
+3. Turn plain questions into usable keyword queries: today "What is my notice period?" finds
+   nothing by keyword while "notice period" does.
+4. `sqlite-vec` from about 20,000 passages.
+5. Compare larger models only with the clone test ([12](12-roadmap-validation.md)).
 
 ## Decisions for the owner
 

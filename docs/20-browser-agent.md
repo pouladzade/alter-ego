@@ -4,6 +4,11 @@ Settled by the owner on 2026-12-15 ([13](13-decisions.md)). Gmail and LinkedIn
 are operated through the owner's logged-in browser instead of OAuth or APIs.
 The application is the **control plane**; a browser agent does the clicking.
 
+**Direction of 2026-12-17.** The four task kinds below become two installed experts, jobs and
+email, and the limits move to the moment of sending ([27](27-expert-platform.md), mapping in
+[28](28-expert-specification.md), section 11). This
+document describes what is built today.
+
 ## How it fits together
 
 - The owner logs into Gmail and LinkedIn once in a normal browser. The agent
@@ -18,10 +23,20 @@ The application is the **control plane**; a browser agent does the clicking.
   today's capacity, the queue, finished tasks, an add-task form, limits, and a
   **Live** panel with the agent's activity timeline and an owner chat box.
 
-## Limits (enforced in `AgentService`, not by agent goodwill)
+## Limits (checked in `AgentService` when a task starts)
 
 Limits apply to submissions (`linkedin_apply`, `gmail_send`); reads are not
 rate limited here.
+
+**Known gaps, found in the review of 2026-12-17.** They are closed in phase 1 of the
+roadmap ([12](12-roadmap-validation.md)); until then do not leave the runner unattended.
+
+- The check happens when a task starts. What the session does afterwards is restrained only
+  by its instructions, and every task kind has every browser tool.
+- The chat agent can raise the limits (`update_settings`) and can relay any instruction into
+  a running task (`tell_browser_agent`).
+- Failed submissions do not count, and the same job can be queued twice.
+- Stop is refused after the one-hour session ends or after a second tab is opened.
 
 | Limit                | Default | Behavior                                              |
 | -------------------- | ------- | ----------------------------------------------------- |
@@ -79,9 +94,10 @@ tool reaches the browser agent; plain chat never does. Replies, tool calls and
 errors appear in the same live timeline as the browser agent's steps (replies
 carry `source: assistant` and no task id).
 
-Outward actions stay behind the queue: the chat agent queues an application or
-email and the runner submits it under the daily cap and pacing. The chat agent
-cannot bypass those limits and may queue a submission only when the owner asked.
+Outward actions are meant to stay behind the queue: the chat agent queues an application
+or email and the runner submits it under the daily cap and pacing. The chat agent is
+instructed not to work around the limits, but the code does not yet prevent it (see the
+known gaps above).
 
 **Memory and documents (owner-delegated, decided 2026-12-16).** The chat agent
 acts as the owner, not through per-claim grants. It can read facts, search
@@ -122,7 +138,8 @@ Chrome on the saved profile (`~/.alter-ego/browser-profile`, debug port 9222,
 override with `ALTER_EGO_BROWSER_PROFILE`, `ALTER_EGO_BROWSER_PORT`,
 `ALTER_EGO_CHROME_PATH`) and starts one Claude Agent SDK session that drives it
 through the Playwright tools. The session may use only those tools and a
-`report_task_result` tool; anything else is denied. Every step is written to the
+`report_task_result` tool; others are not pre-approved, but the session does not yet
+switch the built-in tools off explicitly. Every step is written to the
 event log, owner chat messages are relayed into the session, and a task whose
 agent ends without reporting is marked failed. Tasks left running by a crash are
 marked failed on the next start. The session uses the installed Claude Code
@@ -130,8 +147,12 @@ marked failed on the next start. The session uses the installed Claude Code
 `ALTER_EGO_AGENT_MODEL` picks the model (default `claude-sonnet-5-5`).
 
 **Verified live (2026-12-16):** a read-only LinkedIn search ran end to end
-against the signed-in browser and returned job links; nothing was submitted.
+against the signed-in browser and returned job links; that run submitted nothing.
 **Not built yet:** a model and connection setting in the UI, and job search
 results and mail previews on the board. The older OAuth/API code was removed on
-2026-12-16; the board is now the only path for Gmail and LinkedIn. An
-application and an email have not yet been run through the board.
+2026-12-16; the board is now the only path for Gmail and LinkedIn.
+
+**In use (owner, 2026-12-17):** the agent applies to LinkedIn jobs for the owner through the
+board and sends the CV with them, using the resume saved in LinkedIn. This is the behavior the
+new design must keep ([27](27-expert-platform.md)). Sending an email through the board has not
+been reported yet.

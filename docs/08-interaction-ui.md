@@ -1,6 +1,6 @@
 # Interaction and UI
 
-Specification established 2026-12-12; reviewed 2026-12-13. Intended behavior,
+Specification established 2026-12-12; reviewed 2026-12-17. Intended behavior,
 not an implemented product feature.
 
 ## Entry points
@@ -55,6 +55,35 @@ usage accounting: elapsed time, provider usage, and blocked work
 
 **Settings** — accounts, active grants with purpose and expiry (revocable in
 one action), provider authentication state, backup controls, and diagnostics.
+
+### Planned views
+
+Designed 2026-12-17, not built. Generated pages are specified in [28](28-expert-specification.md),
+the vault, documents, and files in [26](26-file-system.md).
+
+**Experts** — installed experts with on and off, version, last activity, and test result.
+Installing shows in plain words what an expert asks for, then its limits, then a practice
+run. Task forms are generated from the expert's schema, so a new expert needs no new screen.
+Each expert gets its own page: start a task, results, limits, settings, reports, and activity, all
+built from its file ([28](28-expert-specification.md), section 9).
+
+**Limits** — one table of experts and effects: alone, ask, or blocked, with counts, money,
+and sites. What is used today is shown beside each limit. Only the owner can loosen one. Topic rules have
+their own list, marked "followed, not guaranteed".
+
+**Vault** — passwords, cards, identity, deeds, and health, with a clear locked or open state,
+expiry reminders, and where each item was used. Values stay hidden until the owner shows one.
+
+**Documents** — by group, with the sharing rule, what is missing from a set such as a tax year,
+and who received each document.
+
+**Files** — the owner's own folders, with search, duplicates, photo and video rules, and an undo
+list.
+
+**Needs you** — one list of everything that waits for the owner: effects outside a limit,
+a locked vault, proposed facts, site warnings, and questions.
+
+Chat becomes one conversation with one agent, on the board and on the Chat screen.
 
 ## Interaction requirements
 

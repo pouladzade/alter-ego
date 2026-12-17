@@ -1,62 +1,72 @@
-# Domains
+# Life areas and experts
 
-Specification established 2026-12-12; reviewed 2026-12-13. Intended behavior,
-not an implemented product feature.
+Specification established 2026-12-12; rewritten 2026-12-17 for installable experts. This is the
+list of what the clone will do. How experts work is in [27](27-expert-platform.md), and their
+contract in [28](28-expert-specification.md). Details of one expert belong in its own file, not here.
 
-## Domain contract
+## What changed
 
-A domain contributes reviewed application code plus validated data:
+A domain used to be reviewed application code. By owner decision of 2026-12-17 a skill is an
+**expert installed from a file**. A domain is now only a life area: work, housing, taxes, health.
+It groups goals, cases, and documents. Experts do the work in it.
 
-- Task definitions with completion criteria.
-- Typed case field schema and a pinned schema version (case payloads validate
-  against it) ([04](04-data-model.md)).
-- Lifecycle transitions for cases.
-- Tool requirements and context selectors.
-- UI descriptors for tasks and approvals.
+| Before                          | Now                                                          |
+| ------------------------------- | ------------------------------------------------------------ |
+| Code per domain                 | Instructions, schemas, and knowledge in an `.expert`         |
+| Approval of every exact message | Alone inside the owner's limits; otherwise ask               |
+| Case schema in code             | Task and document schemas brought by the expert              |
+| Screens per domain              | Forms, limits, settings, and reports generated from the file |
 
-Domain data cannot weaken global policy: a case payload or task configuration
-never grants permissions the authority layer denies ([06](06-security-authority.md)).
-Adding a genuinely novel capability may still require reviewed core changes —
-there is no promise that it never does ([02](02-architecture.md)).
+Still true: domain data can never weaken the core's limits, and a genuinely new ability needs
+a reviewed capability in the core.
 
-## First usable workflow: jobs and email
+## Today
 
-The first release delivers one end-to-end, owner-controlled workflow
-([12](12-roadmap-validation.md)):
+Jobs and email work through four task kinds fixed in code ([20](20-browser-agent.md)). The
+older case and draft workflow with exact approvals also exists ([07](07-agents-workflows.md)).
+Both move onto the expert platform. **Jobs and email are the first two experts and the main
+prototype** ([28](28-expert-specification.md), section 10).
 
-1. **Job search** — the owner defines a goal with criteria (role, location,
-   exclusions). Exclusions are generic editable preferences stored in owner
-   memory and applied per goal ([01](01-product.md)). Searches run read-only
-   with the owner's browsing profile; opportunities deduplicate by URL and
-   identifier.
-2. **Application case** — an identity projection plus the job description
-   produces draft application material. Drafts record the claims they assumed;
-   changed claims flag drafts for revalidation before submission.
-3. **Approval** — the owner reviews the exact payload, edits as needed, and
-   approves the snapshot ([06](06-security-authority.md)).
-4. **Dispatch** — submission happens through the owner's email account or,
-   after the browser feasibility gate, a job portal. Portal submission is
-   gated until it is demonstrated end to end with no live account.
-5. **Reconciliation** — sent-folder or portal state confirms the outcome;
-   unknown outcomes are never blindly retried ([07](07-agents-workflows.md)).
+## Planned experts
 
-**Email drafts** follow the same pattern: read mail within a granted scope,
-draft replies, send only after exact approval, verify the sent folder.
+The modes are examples of limits. The owner sets the real ones.
 
-## Later domains
+| Area     | Expert      | Phase | Alone                             | Asks                                  | Never                      | Documents                    |
+| -------- | ----------- | ----- | --------------------------------- | ------------------------------------- | -------------------------- | ---------------------------- |
+| Work     | Jobs, email | 2     | Search, apply, reply              | Questions it cannot answer truthfully | Invent experience          | CV, certificates             |
+| Computer | Linux       | 3     | Diagnose, tidy, routine repairs   | Risky administrator commands          | Format, see passwords      | None                         |
+| Housing  | Apartment   | 6     | Search, shortlist, write          | Sending payslips; ID needs a pass     | Sign, pay a deposit        | Payslips, credit report, ID  |
+| Shopping | Shopping    | 6     | Compare; buy once a budget is set | Above the budget, unreadable price    | Change the budget          | None                         |
+| Social   | Social      | 6     | Draft; post once a count is set   | Posts until then; private messages    | Pretend to be someone else | Photos, by the owner's rules |
+| Taxes    | Tax refund  | 7     | Collect, calculate, prepare       | Gaps, conflicting figures, submission | Guess a figure             | The set for one tax year     |
 
-Each expansion has its own evidence and authority requirements and requires
-owner approval to start ([12](12-roadmap-validation.md)):
+Health, immigration, legal, and finance have no planned expert. Their documents are kept as
+described in [26](26-file-system.md): health papers and deeds in the vault, the rest as documents.
 
-| Domain                      | Core reuse                                                | Notes                                                             |
-| --------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------- |
-| Housing                     | Employment, residence, income statements, vault documents | Budget as goal constraints; payslips as income evidence.          |
-| Tax                         | Income statements, identity documents                     | High scrutiny; no submission without explicit owner confirmation. |
-| Health                      | Documents, appointments as events                         | Highest sensitivity defaults; minimal disclosure by default.      |
-| Immigration, legal, finance | Identity, documents, procedures                           | Follow the same four-check authority model.                       |
+## The Linux expert
+
+The first new expert after the main prototype, by the owner's choice: an AI shell that also finds and fixes system problems.
+
+| Level               | Examples                                   | Mode                                   |
+| ------------------- | ------------------------------------------ | -------------------------------------- |
+| Look                | Search files, read logs, explain a problem | Alone                                  |
+| Own files and apps  | Sort, rename, convert, repair settings     | Alone, with undo                       |
+| Routine system work | Updates, restarting a service              | Alone once the owner allowed that kind |
+| Risky system work   | Drivers, boot settings, removing packages  | Owner sees the command, approves       |
+
+- **The loop** is diagnose, explain, back up, fix, verify, remember. "Back up" means a copy of each
+  setting file that will change and the list of installed package versions. Before driver or kernel
+  changes it also asks for a system snapshot if the computer supports one.
+- **Routine commands** are exact forms in the core, not free text. They run through a narrow system
+  permission the owner installs once.
+- **The administrator password** goes into the system's own password window for everything else. It
+  is not kept in the vault and never reaches the clone.
+- **Blocked:** formatting disks, changing partitions, switching off security.
+
+Most of this expert is the shell capability in the core; the file adds know-how. It therefore comes
+after the platform has been proven with jobs and email.
 
 ## Owner control
 
-Every domain respects: pause/stop per goal and case, revocable grants, exact
-approvals for external effects, visible activity and usage accounting, and the
-rule that no model promotes itself to broader authority ([01](01-product.md)).
+Every expert respects: pause and stop, the owner's limits, visible activity, and the rule that
+no model promotes itself to broader authority ([01](01-product.md)).
