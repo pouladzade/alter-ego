@@ -13,3 +13,4 @@ export * from './embeddings';
 export * from './schedule';
 export * from './problem';
 export * from './models';
+export * from './desktop';

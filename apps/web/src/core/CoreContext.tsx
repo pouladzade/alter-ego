@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { JSX, ReactNode } from 'react';
 import { useSyncExternalStore } from 'react';
 import type { AgentEvent, AgentSettings, AgentTask, ExpertSummary } from '@alter-ego/shared';
-import { fetchAgentSettings, fetchAgentTasks, fetchRunner } from '../api/agent';
+import { fetchAgentSettings, fetchAgentTasks, fetchRunner, stopRunner } from '../api/agent';
 import type { RunnerStatus } from '../api/agent';
 import { fetchExperts } from '../api/experts';
 import { listApprovals } from '../api/authority';
@@ -10,6 +10,7 @@ import { coreState } from '../components/cortexState';
 import type { CoreSnapshot } from '../components/cortexState';
 import { useAgentEvents } from '../components/useAgentEvents';
 import { browserDeps, MessageReader } from '../voice/messageReader';
+import { desktop, lookOf } from './desktop';
 import { useUnreadTitle } from './unread';
 import { getVoiceMode, subscribeVoice } from './voiceActivity';
 
@@ -108,6 +109,16 @@ export function CoreProvider({ children }: { children: ReactNode }): JSX.Element
         now,
       }),
     [feed.events, runner, tasks, approvals, settings, experts, voiceMode, now],
+  );
+
+  const { mood, label } = snapshot;
+  const canStop = runner?.state === 'running';
+  useEffect(() => {
+    desktop?.report({ look: lookOf(mood), label, canStop, voice: voiceMode !== 'off' });
+  }, [mood, label, canStop, voiceMode]);
+  useEffect(
+    () => desktop?.on('stop', () => void stopRunner().then(refresh, () => refresh())),
+    [refresh],
   );
 
   const value = useMemo<CoreContextValue>(

@@ -35,6 +35,7 @@ adoption. Do not present proposals as working features
 
 | Decision                                                   | Status  | Notes                                                                                                                                                            |
 | ---------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop app (2026-12-17)                                   | Settled | The app is a service that always runs; an Electron window, the icon near the clock and the key to talk only attach to it ([16](16-operations.md)).               |
 | alter-ego is a digital clone, not a bot                    | Settled | One person's identity, memory, voice, and judgement. Each message is written for its recipient ([01](01-product.md)).                                            |
 | Skills are installable experts                             | Settled | Added by installing a file, never hardcoded. Replaces "domains are extensible code" ([27](27-expert-platform.md), [28](28-expert-specification.md)).             |
 | Full autonomy within owner-defined limits                  | Settled | No approval per message inside the limits; ask outside them. Replaces exact approval for every external effect ([06](06-security-authority.md)).                 |

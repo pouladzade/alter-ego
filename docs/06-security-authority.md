@@ -180,6 +180,9 @@ SameSite=Strict` cookie and the JSON response body respectively. The CSRF token 
   non-loopback `Origin` header. Combined with `SameSite=Strict` cookies this
   blocks cross-site request forgery and cross-origin requests from other
   processes on the machine.
+- **Desktop window.** The Electron window has the same rights as a browser tab: it signs in like one, shows only the
+  loopback address, keeps the sandbox on, and exposes four functions to the page, none of which reads files or starts a
+  program other than the app's own service ([16](16-operations.md)).
 - **Loopback binding.** The API refuses to bind to a non-loopback host
   (`127.0.0.1`, `::1`, `localhost`); a public/network bind is not part of this
   deployment mode. Only `health` and the auth `setup`/`signin`/`status`

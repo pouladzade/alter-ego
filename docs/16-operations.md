@@ -84,6 +84,32 @@ anything else, `~/.config/alter-ego/env.sh`. Chrome stays open when the app is u
 
 It does not work while the laptop sleeps or nobody is signed in. `tools/launch.sh` stays for other computers.
 
+## The window on the desktop
+
+`apps/desktop` is a small Electron program that shows the pages of the running app. Nothing works inside it: closing or
+quitting it never stops the clone. `deploy.sh` installs it with the app (`tools/desktop/install-window.sh`).
+
+- **Window:** "alter-ego" in the app menu. Closing hides it. It shows only `http://127.0.0.1:3000`; other links open in
+  the browser. It gives that page the microphone and no other permission. The page runs in the sandbox and reaches the
+  window only through four functions (`packages/shared/src/desktop.ts`).
+- **Icon near the clock:** starts at sign-in. It shows ready, working, needs you, problem, or not running, and its menu
+  opens the window, starts a talk, and stops the work. The page reports the state; signed out, it shows "Signed out".
+- **Key to talk:** Ctrl+Alt+Space, from every program. It opens a small window that listens. What was heard is sent after
+  3 seconds unless you choose Edit or Discard; the answer is shown and read aloud. A second press ends the sentence,
+  Escape closes. It is a GNOME shortcut, so change it in Settings, Keyboard, Custom Shortcuts.
+- **Updates:** the window changes to a new version by itself when nobody uses it and it does not listen or speak.
+
+**Once, on Ubuntu:** Ubuntu allows the sandbox only to programs it knows by name. Without this permission the window does
+not start; it is never started without the sandbox instead.
+
+```bash
+sudo install -m 644 ~/.local/lib/alter-ego/current/tools/desktop/apparmor-alter-ego-window /etc/apparmor.d/alter-ego-window
+sudo apparmor_parser -r /etc/apparmor.d/alter-ego-window
+```
+
+To remove it: delete `alter-ego.desktop` in `~/.local/share/applications` and `~/.config/autostart`, the shortcut in
+Settings, and the file above. For development: `ALTER_EGO_URL` (only this computer) and `ALTER_EGO_WINDOW_DIR`.
+
 ## Operations CLI
 
 `pnpm ops <command>` (builds `@alter-ego/storage` then runs

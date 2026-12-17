@@ -1,0 +1,9 @@
+# Ubuntu lets only named programs build the sandbox that Electron puts around web pages.
+# This names the window of alter-ego and allows nothing else that it could not do before.
+# It is the same as Ubuntu's own profiles for Chrome and VS Code.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile alter-ego-window @{HOME}/.local/lib/alter-ego/releases/**/electron/dist/electron flags=(unconfined) {
+  userns,
+}

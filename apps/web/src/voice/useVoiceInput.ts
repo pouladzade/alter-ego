@@ -93,7 +93,16 @@ export function useVoiceInput(
     setListening(false);
   }, []);
 
-  useEffect(() => release, [release]);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      // Closed while it recorded: nobody will read the text.
+      gone.current = true;
+      discard.current = true;
+      release();
+    };
+  }, [release]);
 
   /** Stops the recording by itself after the speaker goes quiet, or when nobody speaks. */
   const watchLevel = useCallback((media: MediaStream, finish: () => void) => {
@@ -135,6 +144,10 @@ export function useVoiceInput(
     const mimeType = pickMimeType();
     try {
       const media = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (gone.current) {
+        media.getTracks().forEach((track) => track.stop());
+        return;
+      }
       stream.current = media;
       const chunks: Blob[] = [];
       const rec = new MediaRecorder(media, mimeType ? { mimeType } : undefined);

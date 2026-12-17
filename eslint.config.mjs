@@ -8,6 +8,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/coverage/**',
       'tools/**',
+      'apps/desktop/pages/**',
       '.husky/**',
       '**/*.config.mjs',
       '**/*.config.ts',

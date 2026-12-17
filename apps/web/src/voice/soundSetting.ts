@@ -19,6 +19,11 @@ export function soundOn(): boolean {
   return canSpeak() && localStorage.getItem(STORAGE_KEY) === 'on';
 }
 
+/** Who talks to the clone expects to hear it, unless they turned the sound off before. */
+export function soundOnUnlessChosen(): void {
+  if (localStorage.getItem(STORAGE_KEY) === null) setSound(true);
+}
+
 /** Turning it off also ends what is being read right now. */
 export function setSound(on: boolean): void {
   localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off');

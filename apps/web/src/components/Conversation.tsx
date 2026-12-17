@@ -14,7 +14,14 @@ const REPLY_LIMIT_MS = 90_000;
 const PAGE = 60;
 
 /** The one place to talk to the clone: the whole conversation and a message box. */
-export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element {
+export function Conversation({
+  events,
+  presses,
+}: {
+  events: AgentEvent[];
+  /** Presses of the key to talk, in the small window on the desktop. */
+  presses?: number;
+}): JSX.Element {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -133,6 +140,7 @@ export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element 
         />
         <VoiceDock
           compact
+          {...(presses === undefined ? {} : { presses })}
           disabled={sending}
           spoken={spoken}
           onSend={sendSpoken}

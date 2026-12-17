@@ -111,6 +111,7 @@ Not planned: wake word, phone or remote access, voice cloning, storing recording
   for 3 seconds before sending, and is refused while the agent is working.
 - Log: a spoken message to the board agent is stored with `data.via = "voice"` and
   the audit reason starts with `[voice]`.
+- On the desktop, a key opens a small window that listens, from any program ([16](16-operations.md)).
 - Settings, Voice has two parts: Listening (what you say becomes text) and Speaking (replies are
   read aloud), each with its own switch between engines.
 - Deviations from this plan: Settings does not yet download the Whisper model or

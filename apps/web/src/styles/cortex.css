@@ -686,8 +686,66 @@
   outline: none;
 }
 
+/* What the microphone has to say stands above the message box, the buttons stay beside it. */
+.talk-form:has(.voice-dock) {
+  flex-wrap: wrap;
+}
+
 .talk-form .voice-dock {
+  display: contents;
+}
+
+.talk-form .voice-dock > :not(.row-actions) {
+  order: -1;
+  flex: 1 0 100%;
   margin: 0;
+}
+
+.talk-form .voice-dock > .row-actions {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+
+/* The small window that the key to talk opens. */
+.talk-window {
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--border);
+}
+
+.talk-window-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  app-region: drag;
+}
+
+.talk-window-head > strong {
+  flex: 1;
+}
+
+.talk-window-head button {
+  app-region: no-drag;
+}
+
+.talk-window .talk {
+  width: 100%;
+  min-height: 0;
+  padding-block: var(--space-2) 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.talk-window .talk-log {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.talk-window .talk-form {
+  position: static;
 }
 
 .talk-send {

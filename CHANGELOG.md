@@ -8,6 +8,9 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- A window of its own, without a browser, and an icon near the clock that shows whether the clone is ready, working,
+  needs you, or has a problem.
+- A key to talk from any program, Ctrl+Alt+Space: press, speak, and hear the answer.
 - The app always runs: it starts when you sign in, starts again after a crash, and needs no open window.
   Updates are built beside it and take over between two tasks.
 - With the sound on, reports are read aloud too when an expert has finished, on every page, not only answers.

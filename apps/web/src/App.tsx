@@ -26,6 +26,9 @@ import { problems } from './core/problems';
 import { useRoute } from './core/useRoute';
 import { ProviderView } from './components/ProviderView';
 import { SECTIONS } from './sections';
+import { TALK_HASH } from '@alter-ego/shared';
+import { desktop } from './core/desktop';
+import { TalkWindow } from './voice/TalkWindow';
 
 type HealthState =
   | { kind: 'loading' }
@@ -38,6 +41,9 @@ type AuthState =
 export function App() {
   const [health, setHealth] = useState<HealthState>({ kind: 'loading' });
   const [auth, setAuth] = useState<AuthState>({ kind: 'loading' });
+
+  // Nothing can be sent before the page has its token, so the app waits for it.
+  const [tokenAsked, setTokenAsked] = useState(false);
 
   const refreshHealth = useCallback(async () => {
     setHealth({ kind: 'loading' });
@@ -72,11 +78,21 @@ export function App() {
         .then(() => problems.flush())
         .catch(() => {
           // A later POST surfaces the missing-token failure explicitly.
-        });
+        })
+        .finally(() => setTokenAsked(true));
+    } else {
+      setTokenAsked(false);
     }
   }, [auth]);
 
-  if (auth.kind === 'loading') {
+  const signedOut = auth.kind === 'ready' && !auth.status.authenticated;
+  useEffect(() => {
+    if (signedOut) {
+      desktop?.report({ look: 'off', label: 'Signed out', canStop: false, voice: false });
+    }
+  }, [signedOut]);
+
+  if (auth.kind === 'loading' || (auth.kind === 'ready' && !signedOut && !tokenAsked)) {
     return (
       <div className="app">
         <main className="main">
@@ -101,6 +117,14 @@ export function App() {
 
   if (!auth.status.authenticated) {
     return <AuthView status={auth.status} onAuthenticated={() => void refreshAuth()} />;
+  }
+
+  if (window.location.hash === TALK_HASH) {
+    return (
+      <CoreProvider>
+        <TalkWindow />
+      </CoreProvider>
+    );
   }
 
   return (

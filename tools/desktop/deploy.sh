@@ -28,6 +28,7 @@ build() {
     cd "$new"
     export CI=1 HUSKY=0
     pnpm install --frozen-lockfile --prefer-offline
+    node apps/desktop/node_modules/electron/install.js
     pnpm build
     pnpm smoke
   ) > "$APP/build.log" 2>&1 || fail "version $id does not work and is not used; see $APP/build.log"
@@ -65,13 +66,13 @@ switch_to() {
 }
 
 forget_old() {
-  local keep_a keep_b running folder
-  keep_a="$(readlink "$APP/current")"
-  keep_b="$(readlink "$APP/previous" || true)"
-  # It may still be busy with a task in a version older than both.
-  running="$(readlink "/proc/$(systemctl --user show -P MainPID "$UNIT")/exe" || true)"
+  local folder used
+  # The app and its window may still run from a version that is older than both.
+  used="$(readlink /proc/[0-9]*/exe 2> /dev/null || true)"
   for folder in "$APP"/releases/*; do
-    [[ "$folder" == "$keep_a" || "$folder" == "$keep_b" || "$running" == "$folder"/* ]] || rm -rf "$folder"
+    [[ "$folder" == "$(readlink "$APP/current")" ]] && continue
+    [[ "$folder" == "$(readlink "$APP/previous" || true)" ]] && continue
+    [[ "$used" == *"$folder/"* ]] || rm -rf "$folder"
   done
 }
 
@@ -86,4 +87,5 @@ fi
 id="$(git -C "$ROOT" rev-parse --short=12 HEAD)"
 [[ -d "$APP/releases/$id" ]] || build "$id"
 switch_to "$APP/releases/$id"
+"$APP/current/tools/desktop/install-window.sh" "$APP"
 forget_old
