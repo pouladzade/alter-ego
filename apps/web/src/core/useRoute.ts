@@ -11,8 +11,13 @@ function snapshot(): string {
   return window.location.hash;
 }
 
+/** The current `location.hash`, kept up to date. */
+export function useHash(): string {
+  return useSyncExternalStore(subscribe, snapshot);
+}
+
 /** The open screen, read from `location.hash`; reload and Back work. */
 export function useRoute(): Route {
-  const hash = useSyncExternalStore(subscribe, snapshot);
+  const hash = useHash();
   return useMemo(() => parseHash(hash), [hash]);
 }

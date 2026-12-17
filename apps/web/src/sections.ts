@@ -48,8 +48,8 @@ export const SECTIONS: readonly Section[] = [
   },
   {
     id: 'approvals',
-    label: 'Approvals',
-    description: 'Review exact payloads before any external effect is dispatched.',
+    label: 'Needs you',
+    description: 'What waits for your OK, and results only you can check.',
   },
   {
     id: 'grants',

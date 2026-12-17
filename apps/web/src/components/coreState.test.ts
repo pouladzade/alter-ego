@@ -191,6 +191,32 @@ describe('coreState', () => {
     expect(coreState(input({ pendingApprovals: 1 })).detail).toBe('Waiting for you: 1 approval.');
   });
 
+  it('counts tasks a rule holds until the owner says OK', () => {
+    const asking = task({
+      id: 'a',
+      status: 'queued',
+      finishedAt: null,
+      held: { kind: 'ask', sentence: 'Asks first.' },
+    });
+    const limit = task({
+      id: 'b',
+      status: 'queued',
+      finishedAt: null,
+      held: { kind: 'limit', sentence: 'Used up.' },
+    });
+    const allowed = task({
+      id: 'c',
+      status: 'queued',
+      finishedAt: null,
+      held: { kind: 'ask', sentence: 'Asks first.' },
+      approvedAt: new Date(NOW).toISOString(),
+    });
+    const snapshot = coreState(input({ tasks: [asking, limit, allowed], pendingApprovals: 1 }));
+    expect(snapshot.waiting).toBe(2);
+    expect(snapshot.mood).toBe('needs');
+    expect(snapshot.detail).toBe('Waiting for you: 1 approval and 1 task to allow.');
+  });
+
   it('shows no count when neither approvals nor tasks are known', () => {
     const snapshot = coreState(input({ pendingApprovals: null, tasks: null }));
     expect(snapshot.waiting).toBeNull();

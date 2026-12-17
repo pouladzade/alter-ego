@@ -1,5 +1,6 @@
 import type { AgentEvent, AgentTask } from '@alter-ego/shared';
 import type { RunnerStatus } from '../api/agent';
+import { askingTasks } from './taskAttention';
 import { AREAS, areaForScreen, type AreaId } from '../core/navigation';
 
 /** The eight orbit destinations, in the angular order the board renders them. */
@@ -239,6 +240,11 @@ export function unclearTasks(tasks: readonly AgentTask[] | null): number {
   return tasks === null ? 0 : tasks.filter((task) => task.effectState === 'unknown').length;
 }
 
+/** Tasks a rule holds until the owner says OK. */
+export function askingCount(tasks: readonly AgentTask[] | null): number {
+  return askingTasks(tasks).length;
+}
+
 /** The newest finished task, if it failed recently. */
 function recentFailure(tasks: readonly AgentTask[], now: number): AgentTask | null {
   let newest: AgentTask | null = null;
@@ -255,10 +261,11 @@ function recentFailure(tasks: readonly AgentTask[], now: number): AgentTask | nu
   return now - newestAt <= FAILURE_WINDOW_MS ? newest : null;
 }
 
-function waitingDetail(approvals: number, unclear: number): string {
+function waitingDetail(approvals: number, unclear: number, asking: number): string {
   const parts: string[] = [];
   if (approvals > 0) parts.push(plural(approvals, 'approval', 'approvals'));
   if (unclear > 0) parts.push(plural(unclear, 'unclear result', 'unclear results'));
+  if (asking > 0) parts.push(plural(asking, 'task to allow', 'tasks to allow'));
   return `Waiting for you: ${parts.join(' and ')}.`;
 }
 
@@ -275,7 +282,10 @@ export function coreState(input: CoreInput): CoreSnapshot {
       : null;
   const approvals = input.pendingApprovals;
   const unclear = unclearTasks(input.tasks);
-  const waiting = approvals === null && input.tasks === null ? null : (approvals ?? 0) + unclear;
+  const waiting =
+    approvals === null && input.tasks === null
+      ? null
+      : (approvals ?? 0) + unclear + askingCount(input.tasks);
   const scoped =
     input.runner?.taskId == null
       ? input.events
@@ -327,6 +337,7 @@ export function coreState(input: CoreInput): CoreSnapshot {
     if (failed !== null) return make('problem', failed.error ?? 'A task failed.');
   }
   if (input.stoppedReason !== null) return make('problem', `Stopped: ${input.stoppedReason}`);
-  if (waiting !== null && waiting > 0) return make('needs', waitingDetail(approvals ?? 0, unclear));
+  if (waiting !== null && waiting > 0)
+    return make('needs', waitingDetail(approvals ?? 0, unclear, askingCount(input.tasks)));
   return make('ready', 'Connected, nothing to do.');
 }

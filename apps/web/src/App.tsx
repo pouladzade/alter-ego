@@ -131,6 +131,8 @@ function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
   const { snapshot } = useCore();
   const [queueKind, setQueueKind] = useState<QueueKind | null>(null);
   const active = route.screen;
+  // Another screen starts at its top, not where the last one was scrolled to.
+  useEffect(() => window.scrollTo(0, 0), [active]);
   const activeSection = SECTIONS.find((section) => section.id === active);
 
   return (

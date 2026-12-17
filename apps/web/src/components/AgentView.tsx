@@ -14,6 +14,7 @@ import { capacityStatus } from './capacity';
 import { CortexField } from './CortexField';
 import { useCore } from '../core/CoreContext';
 import type { AreaId } from '../core/navigation';
+import { TaskAttention } from './TaskAttention';
 import { TaskDetail } from './TaskDetail';
 import { Icon, type IconName } from './Icon';
 import { KIND_LABEL, taskSubtitle, taskTitle } from './taskDetail';
@@ -401,7 +402,12 @@ function TaskGroup({
       {tasks.length === 0 ? (
         <p className="muted">{empty}</p>
       ) : (
-        tasks.map((t) => <Strip key={t.id} task={t} now={now} onOpen={onOpen} />)
+        tasks.map((t) => (
+          <div key={t.id} className="task-item">
+            <Strip task={t} now={now} onOpen={onOpen} />
+            <TaskAttention task={t} />
+          </div>
+        ))
       )}
     </div>
   );

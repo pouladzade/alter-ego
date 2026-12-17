@@ -13,6 +13,11 @@ export function cancelAgentTask(id: string): Promise<AgentTask> {
   return postJson<AgentTask>(`/api/agent/tasks/${id}/cancel`, {});
 }
 
+/** The owner allows one task that a rule holds until they say OK. */
+export function approveAgentTask(id: string): Promise<AgentTask> {
+  return postJson<AgentTask>(`/api/agent/tasks/${id}/approve`, {});
+}
+
 /** The owner checked an unclear result and says whether it was sent. */
 export function settleAgentTask(id: string, sent: boolean): Promise<AgentTask> {
   return postJson<AgentTask>(`/api/agent/tasks/${id}/settle`, { sent });
