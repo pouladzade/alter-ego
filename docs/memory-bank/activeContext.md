@@ -46,7 +46,9 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 - **Chat and sound (2026-12-17, branch `feat/chat-and-sound`, local):** `RichText` (react-markdown, no HTML, no
   pictures), one sound setting in `voice/soundSetting.ts`, new Home layout while there is a talk, shorter
   answers by prompt. First real network run by the owner: 3 of 10 sent; the early stop came from the
-  30-second maximum of the wait tool and is fixed in the words of the gate and the core rules.
+  30-second maximum of the wait tool and is fixed in the words of the gate and the core rules. Home shows the whole
+  conversation; steps and messages are counted apart; after a restart the last 30 messages go into the first turn
+  (`earlier-talk.ts`).
 - **Not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,
   `.vault`, `.expert`), [27](../27-expert-platform.md) (experts, effects, limits), [28](../28-expert-specification.md) (the expert contract), and a new
   seven-phase roadmap ([12](../12-roadmap-validation.md)). All affected documents were updated

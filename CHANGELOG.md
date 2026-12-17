@@ -57,6 +57,8 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- Home keeps the whole conversation instead of only the last question. Long tasks no longer push messages
+  away, long answers are no longer cut, and the clone remembers the conversation after a restart.
 - Answers of the clone show real tables, lists and links instead of their signs, and the message box no
   longer covers them. The clone also answers in fewer words.
 - Reading aloud leaves out formatting signs, addresses and tables. Every sound switch changes the same

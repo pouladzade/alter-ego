@@ -42,8 +42,10 @@ Rules for new screens:
 **Sign in** — the core, one field, one button, and Stop, which works without signing in.
 
 **Home** — the state of the clone in words, a pathway that lights only while that expert really
-uses a tool, the last exchange of the conversation, and the message box with the microphone.
+uses a tool, the conversation, and the message box with the microphone.
 With something to read, the core gets smaller and the answer gets the room; the message box never covers it.
+The whole conversation stays, with a line between two days; it opens at the newest answer, and a long task
+never pushes it away. After a restart the clone reads the last messages again, so it remembers them too.
 Answers show tables, lists and links. HTML stays text and pictures are never loaded, because a text can
 come from a website. The clone answers in a few lines and goes into detail only when asked.
 
