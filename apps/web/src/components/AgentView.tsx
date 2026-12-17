@@ -3,29 +3,23 @@ import type { FormEvent } from 'react';
 import type { AgentSettings, AgentTask, CreateAgentTaskInput } from '@alter-ego/shared';
 import {
   createAgentTask,
-  fetchAgentSettings,
-  fetchAgentTasks,
-  fetchRunner,
   importAgentProfile,
   startRunner,
   stopRunner,
   updateAgentSettings,
 } from '../api/agent';
 import type { RunnerStatus } from '../api/agent';
-import type { SectionId } from '../sections';
 import { AgentLive } from './AgentLive';
 import { capacityStatus } from './capacity';
 import { CortexField } from './CortexField';
-import { cortexState } from './cortexState';
+import { useCore } from '../core/CoreContext';
+import type { AreaId } from '../core/navigation';
 import { TaskDetail } from './TaskDetail';
 import { Icon, type IconName } from './Icon';
-import { useAgentEvents } from './useAgentEvents';
 import { KIND_LABEL, taskSubtitle, taskTitle } from './taskDetail';
 import './agent.css';
 
 type QueueKind = 'gmail_send' | 'linkedin_search';
-
-const POLL_MS = 3000;
 
 /** When a task's outgoing action counts against the limits; unclear and failed ones count too. */
 function countedAt(task: AgentTask): number | null {
@@ -59,52 +53,42 @@ function parseAnswers(text: string): Record<string, string> {
 }
 
 export interface AgentViewProps {
-  current: string;
-  onNavigate: (section: SectionId) => void;
+  /** The area of the open page, for the orbit. */
+  area: AreaId;
   initialKind?: QueueKind | null;
   onQueueConsumed?: () => void;
 }
 
-export function AgentView({ current, onNavigate, initialKind, onQueueConsumed }: AgentViewProps) {
-  const [tasks, setTasks] = useState<AgentTask[] | null>(null);
-  const [settings, setSettings] = useState<AgentSettings | null>(null);
-  const [runner, setRunner] = useState<RunnerStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export function AgentView({ area, initialKind, onQueueConsumed }: AgentViewProps) {
+  const [actionError, setActionError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const { events, streaming, error: feedError } = useAgentEvents();
-
-  const refresh = useCallback(async () => {
-    try {
-      const [t, s, r] = await Promise.all([fetchAgentTasks(), fetchAgentSettings(), fetchRunner()]);
-      setTasks(t);
-      setSettings(s);
-      setRunner(r);
-      setError(null);
-    } catch (err) {
-      setRunner(null);
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  }, []);
+  const {
+    events,
+    streaming,
+    feedError,
+    snapshot,
+    tasks,
+    settings,
+    runner,
+    error: readError,
+    refresh,
+  } = useCore();
+  const error = actionError ?? readError;
 
   useEffect(() => {
-    void refresh();
-    const poll = setInterval(() => void refresh(), POLL_MS);
     const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => {
-      clearInterval(poll);
-      clearInterval(tick);
-    };
-  }, [refresh]);
+    return () => clearInterval(tick);
+  }, []);
 
   const act = useCallback(
     async (work: () => Promise<unknown>) => {
       try {
         await work();
-        setError(null);
+        setActionError(null);
         await refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setActionError(err instanceof Error ? err.message : String(err));
       }
     },
     [refresh],
@@ -127,12 +111,25 @@ export function AgentView({ current, onNavigate, initialKind, onQueueConsumed }:
       .sort((a, b) => b - a);
   }, [tasks]);
 
-  const snapshot = useMemo(() => cortexState(events, runner), [events, runner]);
-
   if (!settings || !tasks) {
+    if (error === null) {
+      return (
+        <div className="ag">
+          <p className="ag-muted">Loading the board…</p>
+        </div>
+      );
+    }
     return (
-      <div className="ag">
-        <p className="ag-muted">{error ?? 'Loading the board…'}</p>
+      <div className="ag cortex-board board">
+        <h1 className="sr-only" id="board-title">
+          Agent board
+        </h1>
+        <p className="ag-banner ag-banner-error" role="alert">
+          {error}
+        </p>
+        <div className="ag-board">
+          <CortexField snapshot={snapshot} current={area} />
+        </div>
       </div>
     );
   }
@@ -158,11 +155,7 @@ export function AgentView({ current, onNavigate, initialKind, onQueueConsumed }:
       )}
 
       <div className="ag-board">
-        <CortexField
-          snapshot={snapshot}
-          current={current}
-          onNavigate={(domain) => onNavigate(domain)}
-        />
+        <CortexField snapshot={snapshot} current={area} />
 
         <Bay
           running={view.running}

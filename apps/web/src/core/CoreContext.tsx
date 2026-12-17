@@ -1,0 +1,118 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { JSX, ReactNode } from 'react';
+import { useSyncExternalStore } from 'react';
+import type { AgentEvent, AgentSettings, AgentTask } from '@alter-ego/shared';
+import { fetchAgentSettings, fetchAgentTasks, fetchRunner } from '../api/agent';
+import type { RunnerStatus } from '../api/agent';
+import { listApprovals } from '../api/authority';
+import { coreState } from '../components/cortexState';
+import type { CoreSnapshot } from '../components/cortexState';
+import { useAgentEvents } from '../components/useAgentEvents';
+import { getVoiceMode, subscribeVoice } from './voiceActivity';
+
+const POLL_MS = 3000;
+const CLOCK_MS = 5000;
+
+export interface CoreContextValue {
+  snapshot: CoreSnapshot;
+  events: AgentEvent[];
+  streaming: boolean;
+  feedError: string | null;
+  runner: RunnerStatus | null;
+  /** Null until the first successful read. */
+  tasks: AgentTask[] | null;
+  settings: AgentSettings | null;
+  /** Why the last read failed; null when it worked. */
+  error: string | null;
+  /** Reads runner, tasks, settings and approvals again now. */
+  refresh: () => Promise<void>;
+}
+
+const CoreContext = createContext<CoreContextValue | null>(null);
+
+/**
+ * Reads what the core needs once, for the whole app: the event feed, the
+ * runner, the tasks, the settings and the pending approvals. Every page and
+ * the header share the one resulting state.
+ */
+export function CoreProvider({ children }: { children: ReactNode }): JSX.Element {
+  const feed = useAgentEvents();
+  const [runner, setRunner] = useState<RunnerStatus | null>(null);
+  const [tasks, setTasks] = useState<AgentTask[] | null>(null);
+  const [settings, setSettings] = useState<AgentSettings | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [approvals, setApprovals] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const voiceMode = useSyncExternalStore(subscribeVoice, getVoiceMode);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [nextTasks, nextSettings, nextRunner] = await Promise.all([
+        fetchAgentTasks(),
+        fetchAgentSettings(),
+        fetchRunner(),
+      ]);
+      setTasks(nextTasks);
+      setSettings(nextSettings);
+      setRunner(nextRunner);
+      setError(null);
+    } catch (err) {
+      setRunner(null);
+      setError(err instanceof Error ? err.message : String(err));
+    }
+    try {
+      const list = await listApprovals();
+      setApprovals(list.filter((a) => a.decision === 'pending' && a.revokedAt === null).length);
+    } catch {
+      setApprovals(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const poll = setInterval(() => void refresh(), POLL_MS);
+    const clock = setInterval(() => setNow(Date.now()), CLOCK_MS);
+    return () => {
+      clearInterval(poll);
+      clearInterval(clock);
+    };
+  }, [refresh]);
+
+  const snapshot = useMemo(
+    () =>
+      coreState({
+        events: feed.events,
+        runner,
+        tasks,
+        pendingApprovals: approvals,
+        stoppedReason: settings?.paused === true ? settings.pausedReason : null,
+        voice: voiceMode === 'off' ? null : voiceMode,
+        now,
+      }),
+    [feed.events, runner, tasks, approvals, settings, voiceMode, now],
+  );
+
+  const value = useMemo<CoreContextValue>(
+    () => ({
+      snapshot,
+      events: feed.events,
+      streaming: feed.streaming,
+      feedError: feed.error,
+      runner,
+      tasks,
+      settings,
+      error,
+      refresh,
+    }),
+    [snapshot, feed.events, feed.streaming, feed.error, runner, tasks, settings, error, refresh],
+  );
+
+  return <CoreContext.Provider value={value}>{children}</CoreContext.Provider>;
+}
+
+/** The shared core state; only valid inside the provider. */
+export function useCore(): CoreContextValue {
+  const value = useContext(CoreContext);
+  if (value === null) throw new Error('useCore needs a CoreProvider');
+  return value;
+}

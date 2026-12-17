@@ -13,9 +13,14 @@ import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
 import { MailJobsView } from './components/MailJobsView';
 import { CommandRail } from './components/CommandRail';
+import { ExpertsView } from './experts/ExpertsView';
+import { AreaNav } from './core/AreaNav';
+import { CoreProvider, useCore } from './core/CoreContext';
+import { navigateTo } from './core/navigation';
+import { useRoute } from './core/useRoute';
 import { ProviderView } from './components/ProviderView';
 import { CortexMark, Wordmark } from './components/Brand';
-import { SECTIONS, type SectionId } from './sections';
+import { SECTIONS } from './sections';
 
 type QueueKind = 'gmail_send' | 'linkedin_search';
 
@@ -28,10 +33,8 @@ type AuthState =
   { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; status: AuthStatus };
 
 export function App() {
-  const [active, setActive] = useState<SectionId>('agent');
   const [health, setHealth] = useState<HealthState>({ kind: 'loading' });
   const [auth, setAuth] = useState<AuthState>({ kind: 'loading' });
-  const [queueKind, setQueueKind] = useState<QueueKind | null>(null);
 
   const refreshHealth = useCallback(async () => {
     setHealth({ kind: 'loading' });
@@ -105,25 +108,47 @@ export function App() {
     );
   }
 
+  return (
+    <CoreProvider>
+      <Shell
+        health={health}
+        onRefreshHealth={() => void refreshHealth()}
+        onSignOut={() => void performSignOut(() => void refreshAuth())}
+      />
+    </CoreProvider>
+  );
+}
+
+interface ShellProps {
+  health: HealthState;
+  onRefreshHealth: () => void;
+  onSignOut: () => void;
+}
+
+/** The signed-in app: the rail, the five areas and the open screen. */
+function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
+  const route = useRoute();
+  const { snapshot } = useCore();
+  const [queueKind, setQueueKind] = useState<QueueKind | null>(null);
+  const active = route.screen;
   const activeSection = SECTIONS.find((section) => section.id === active);
 
   return (
     <div className="app">
-      <CommandRail
-        active={active}
-        sections={SECTIONS}
-        onNavigate={(section) => setActive(section)}
-        onSignOut={() => void performSignOut(() => void refreshAuth())}
-      />
+      <CommandRail onSignOut={onSignOut} />
+      <AreaNav route={route} waiting={snapshot.waiting} />
 
       {active === 'agent' ? (
         <main className="main main-bleed">
           <AgentView
-            current={active}
-            onNavigate={(section) => setActive(section)}
+            area={route.area}
             initialKind={queueKind}
             onQueueConsumed={() => setQueueKind(null)}
           />
+        </main>
+      ) : active === 'experts' ? (
+        <main className="main">
+          <ExpertsView />
         </main>
       ) : (
         <main className="main">
@@ -146,14 +171,12 @@ export function App() {
             <MailJobsView
               onQueue={(kind) => {
                 setQueueKind(kind);
-                setActive('agent');
+                navigateTo('agent');
               }}
             />
           )}
 
-          {active !== 'mail-jobs' && (
-            <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
-          )}
+          {active !== 'mail-jobs' && <HealthPanel health={health} onRefresh={onRefreshHealth} />}
         </main>
       )}
     </div>

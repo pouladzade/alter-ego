@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchVoiceStatus, transcribeAudio } from '../api/voice';
+import { reportLevel, setListening } from '../core/voiceActivity';
 
 export type VoicePhase = 'idle' | 'recording' | 'transcribing';
 
@@ -89,6 +90,7 @@ export function useVoiceInput(
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     recorder.current = null;
+    setListening(false);
   }, []);
 
   useEffect(() => release, [release]);
@@ -110,7 +112,9 @@ export function useVoiceInput(
       let sum = 0;
       for (const v of samples) sum += v * v;
       const now = Date.now();
-      if (Math.sqrt(sum / samples.length) > SPEECH_LEVEL) {
+      const loudness = Math.sqrt(sum / samples.length);
+      reportLevel(Math.min(1, loudness * 5));
+      if (loudness > SPEECH_LEVEL) {
         heardSpeech.current = true;
         lastVoice = now;
       }
@@ -166,6 +170,7 @@ export function useVoiceInput(
         if (rec.state === 'recording') rec.stop();
       });
       setPhase('recording');
+      setListening(true);
     } catch (err) {
       release();
       setPhase('idle');

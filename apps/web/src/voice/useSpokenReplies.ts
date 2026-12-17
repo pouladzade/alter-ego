@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { reportLevel, setSpeaking } from '../core/voiceActivity';
 import { guessLanguage } from './speechLanguage';
 
 const STORAGE_KEY = 'alter-ego.speak-replies';
@@ -61,6 +62,7 @@ export function useSpokenReplies(): SpokenReplies {
 
   const cancel = useCallback(() => {
     if (supported()) window.speechSynthesis.cancel();
+    setSpeaking(false);
   }, []);
 
   const setEnabled = useCallback(
@@ -94,11 +96,15 @@ export function useSpokenReplies(): SpokenReplies {
       utterance.lang = voice.lang;
       utterance.voice = voice;
       // Some engines never report the end; do not hang hands-free forever.
-      const guard = setTimeout(resolve, 10_000 + text.length * 120);
+      const guard = setTimeout(() => finish(), 10_000 + text.length * 120);
       const finish = () => {
         clearTimeout(guard);
+        setSpeaking(false);
         resolve();
       };
+      utterance.onstart = () => setSpeaking(true);
+      // Engines that report word timing give the core a real pulse per word.
+      utterance.onboundary = () => reportLevel(0.7);
       utterance.onend = finish;
       utterance.onerror = (event) => {
         if (event.error !== 'canceled' && event.error !== 'interrupted') {

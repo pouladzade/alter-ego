@@ -16,10 +16,8 @@
         var stored = localStorage.getItem(themeKey);
         var theme =
           stored === 'system' || stored === 'light' || stored === 'dark' ? stored : 'system';
-        var resolved =
-          theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches
-            ? 'dark'
-            : 'light';
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme;
         var contrast = localStorage.getItem(contrastKey);
         html.dataset.theme = resolved;
         if (contrast === 'high') {

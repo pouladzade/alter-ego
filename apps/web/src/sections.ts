@@ -1,16 +1,6 @@
-import type { IconName } from './components/Icon';
+import type { ScreenId } from './core/navigation';
 
-export type SectionId =
-  | 'agent'
-  | 'chat'
-  | 'memory'
-  | 'documents'
-  | 'cases'
-  | 'mail-jobs'
-  | 'approvals'
-  | 'grants'
-  | 'activity'
-  | 'settings';
+export type SectionId = ScreenId;
 
 export interface Section {
   id: SectionId;
@@ -18,20 +8,7 @@ export interface Section {
   description: string;
 }
 
-/** Sections without a matching Cortex sprite id render text only. */
-export const SECTION_ICONS: Record<SectionId, IconName | undefined> = {
-  agent: undefined,
-  chat: 'chat',
-  memory: 'memory',
-  documents: 'document',
-  cases: 'case',
-  'mail-jobs': 'job',
-  approvals: 'approval',
-  grants: 'grant',
-  activity: 'activity',
-  settings: 'settings',
-};
-
+/** The heading and one-line description of every screen. The experts area writes its own. */
 export const SECTIONS: readonly Section[] = [
   {
     id: 'agent',
@@ -43,6 +20,11 @@ export const SECTIONS: readonly Section[] = [
     label: 'Chat',
     description:
       'One conversation entry point for questions, directions, and structured clarifications.',
+  },
+  {
+    id: 'experts',
+    label: 'Experts',
+    description: 'The installed experts and what each one may do.',
   },
   {
     id: 'memory',
