@@ -22,6 +22,10 @@ export class VaultStore {
     if (name.includes('\0')) {
       throw new Error('file name must not contain null bytes');
     }
+    // Control characters are reserved: retired (deleted) records use them in their stored name.
+    if ([...name].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) {
+      throw new Error('file name must not contain control characters');
+    }
     const normalized = path.posix.normalize(name);
     if (normalized.startsWith('/') || normalized.startsWith('..') || normalized === '..') {
       throw new Error('file name must be a relative path without traversal');

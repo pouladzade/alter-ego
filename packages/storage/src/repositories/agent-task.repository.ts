@@ -5,7 +5,6 @@ import type {
   AgentTaskStatus,
   UpdateAgentSettingsInput,
 } from '@alter-ego/shared';
-import { SUBMISSION_KINDS } from '@alter-ego/shared';
 import type { DatabaseConnection } from '../database';
 import { newId } from '../id';
 
@@ -19,6 +18,7 @@ interface TaskRow {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  approved_at: string | null;
 }
 
 interface SettingsRow {
@@ -43,6 +43,7 @@ function toTask(row: TaskRow): AgentTask {
     createdAt: row.created_at,
     startedAt: row.started_at,
     finishedAt: row.finished_at,
+    ...(row.approved_at === null ? {} : { approvedAt: row.approved_at }),
   };
 }
 
@@ -58,8 +59,6 @@ function toSettings(row: SettingsRow): AgentSettings {
     updatedAt: row.updated_at,
   };
 }
-
-const SUBMISSION_SQL = SUBMISSION_KINDS.map((k) => `'${k}'`).join(',');
 
 /** Task queue and autopilot settings for the browser agent. */
 export class AgentTaskRepository {
@@ -106,6 +105,13 @@ export class AgentTaskRepository {
     return rows.map(toTask);
   }
 
+  running(): AgentTask[] {
+    const rows = this.db
+      .prepare(`SELECT * FROM agent_task WHERE status = 'running'`)
+      .all() as TaskRow[];
+    return rows.map(toTask);
+  }
+
   hasRunning(): boolean {
     return (
       this.db.prepare(`SELECT 1 FROM agent_task WHERE status = 'running' LIMIT 1`).get() !==
@@ -120,6 +126,16 @@ export class AgentTaskRepository {
         `UPDATE agent_task SET status = 'running', started_at = ? WHERE id = ? AND status = 'queued'`,
       )
       .run(new Date().toISOString(), id);
+    return info.changes === 1;
+  }
+
+  /** Puts a running task back in the queue, at its old place; false if it was not running. */
+  requeue(id: string): boolean {
+    const info = this.db
+      .prepare(
+        `UPDATE agent_task SET status = 'queued', started_at = NULL WHERE id = ? AND status = 'running'`,
+      )
+      .run(id);
     return info.changes === 1;
   }
 
@@ -145,6 +161,22 @@ export class AgentTaskRepository {
     return info.changes === 1;
   }
 
+  /** Tasks that ended and that the owner has not heard about, oldest first. */
+  untold(): AgentTask[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM agent_task WHERE told = 0 AND status IN ('succeeded', 'failed')
+         ORDER BY finished_at, id`,
+      )
+      .all() as TaskRow[];
+    return rows.map(toTask);
+  }
+
+  markTold(ids: readonly string[]): void {
+    const tell = this.db.prepare('UPDATE agent_task SET told = 1 WHERE id = ?');
+    this.db.transaction(() => ids.forEach((id) => tell.run(id)))();
+  }
+
   /** Cancels a task that has not started; false if already running or done. */
   cancel(id: string): boolean {
     const info = this.db
@@ -155,20 +187,21 @@ export class AgentTaskRepository {
     return info.changes === 1;
   }
 
-  /**
-   * Returns running/succeeded submission tasks since `sinceIso`, newest first,
-   * as their effective timestamp (finish time, or start time while running).
-   */
-  submissionTimesSince(sinceIso: string): string[] {
+  /** The owner's OK for this one task; false if it is not waiting any more. */
+  approve(id: string, at: string): boolean {
+    return (
+      this.db
+        .prepare(`UPDATE agent_task SET approved_at = ? WHERE id = ? AND status = 'queued'`)
+        .run(at, id).changes === 1
+    );
+  }
+
+  /** Tasks of one kind that are waiting or running. */
+  open(kind: AgentTaskKind): AgentTask[] {
     const rows = this.db
-      .prepare(
-        `SELECT COALESCE(finished_at, started_at) AS at FROM agent_task
-         WHERE kind IN (${SUBMISSION_SQL}) AND status IN ('running','succeeded')
-           AND COALESCE(finished_at, started_at) >= ?
-         ORDER BY at DESC`,
-      )
-      .all(sinceIso) as { at: string }[];
-    return rows.map((r) => r.at);
+      .prepare(`SELECT * FROM agent_task WHERE kind = ? AND status IN ('queued','running')`)
+      .all(kind) as TaskRow[];
+    return rows.map(toTask);
   }
 
   getSettings(): AgentSettings {

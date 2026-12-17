@@ -1,6 +1,6 @@
 # Tech context — alter-ego
 
-Last updated **2026-12-13**. Canonical: [`../13-decisions.md`](../13-decisions.md),
+Last updated **2026-12-17**. Canonical: [`../13-decisions.md`](../13-decisions.md),
 [`../10-engineering.md`](../10-engineering.md). Distinguish settled decisions
 from proposals; do not present proposals as working features.
 
@@ -9,30 +9,49 @@ from proposals; do not present proposals as working features.
 - TypeScript everywhere; Node.js LTS + NestJS + React/Vite ([`../02-architecture.md`](../02-architecture.md)).
 - Modular monolith, one owner/local installation, polished installer, one launch command.
 - SQLite as canonical database (FKs on, WAL, single writer).
-- Private vault outside source control; FTS + embedded vector search as rebuildable projections.
+- Private document store outside source control; FTS + embedded vector search as rebuildable projections.
 - Typed temporal knowledge graph in relational tables.
 - One authoritative owner identity through scoped views.
 - Claims with provenance and explicit status; controlled learning with dependent invalidation.
-- Four checks: read / process / disclose / act.
-- Durable workflows with leases, checkpoints, idempotency.
+- Four checks: read / process / disclose / act; limits checked at the moment of the effect.
+- Durable workflows with checkpoints and idempotency.
 - Existing AI subscriptions required; no silent paid API fallback.
 
 See [`../13-decisions.md`](../13-decisions.md) for the full settled table.
 
+## Checked for the file system and expert design (2026-12-17, synthetic data)
+
+- `better-sqlite3` opens a serialized database from memory, including FTS5: usable for
+  sealed search indexes.
+- `zod` in the installed version builds a validator from JSON Schema: usable for expert forms.
+- AES-256-GCM in 64 KiB chunks: 256 MiB in 0.14 s. scrypt with N = 2^17: 0.25 s.
+- Argon2 is in newer Node.js versions but not in the supported 22 baseline.
+- `age-encryption` 0.3.1 (TypeScript): 2 GiB encrypted and decrypted in 16 s with about 210 MB
+  of memory; a changed byte is refused.
+- `bubblewrap` starts without administrator rights on the development laptop, hides other
+  folders, and blocks the network.
+- `@playwright/mcp` 0.0.87 on a local page with a throwaway browser: snapshots are often saved to a
+  file; a click names its element in the model's own words; free selectors are accepted
+  ([`../28-expert-specification.md`](../28-expert-specification.md), section 7).
+- Not checked: whether the browser path can enforce a site allowlist.
+
 ## Proposals to verify (Proposed)
 
-| Proposal                                       | Decided by                                                 |
-| ---------------------------------------------- | ---------------------------------------------------------- |
-| pnpm workspace layout                          | Foundations spike on supported Node LTS                    |
-| Prisma as ORM (prior candidate only)           | Compatibility spike (FTS5, vector ext, migrations)         |
-| `sqlite-vec` for vector search                 | Portability / rebuild-cost measurement                     |
-| Local embedder                                 | Quality/cost measurement; alternative needs owner approval |
-| Playwright for browser automation              | Feasibility per target site incl. handover                 |
-| Vault/DB at-rest encryption                    | Owner review of UX and honest limits                       |
-| Vitest + Playwright test split                 | Adoption during foundations                                |
-| `verbatimModuleSyntax` and flat ESLint details | Foundations review                                         |
+| Proposal                                       | Decided by                                                                             |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------- |
+| pnpm workspace layout                          | Foundations spike on supported Node LTS                                                |
+| Prisma as ORM (prior candidate only)           | Compatibility spike (FTS5, vector ext, migrations)                                     |
+| `sqlite-vec` for vector search                 | Portability / rebuild-cost measurement; not used by search yet                         |
+| Local embedder                                 | Done: `multilingual-e5-small` ([`../24-embeddings-plan.md`](../24-embeddings-plan.md)) |
+| Playwright for browser automation              | Feasibility per target site incl. handover                                             |
+| Vault/DB at-rest encryption                    | Owner review of UX and honest limits                                                   |
+| Vitest + Playwright test split                 | Adoption during foundations                                                            |
+| `verbatimModuleSyntax` and flat ESLint details | Foundations review                                                                     |
 
-## Open gates (evidence required before dependent work)
+## Open gates of the first version
+
+Historical. Current state: [`progress.md`](progress.md); new gates:
+[`../12-roadmap-validation.md`](../12-roadmap-validation.md).
 
 See [`../12-roadmap-validation.md`](../12-roadmap-validation.md):
 
@@ -46,15 +65,3 @@ See [`../12-roadmap-validation.md`](../12-roadmap-validation.md):
 5. **Browser feasibility per site** — read/submit flows and CAPTCHA handover verified.
 6. **Backup/restore** — automated restore exercise passes.
 7. **Privacy review of context assembly** — coordinator/workers receive only granted data.
-
-## Current tooling state
-
-- Foundations worker is selecting/installing workspace tooling (pnpm workspace,
-  strict TS, ESLint/Prettier, CI, migration harness, test setup). Untracked
-  scaffold files exist on `chore/v1-foundations`; not yet committed. Do **not**
-  claim tests pass or V1 exists.
-- Provider spike: separate, active in `/tmp`. Supervisor confirmed Codex 0.163.0
-  authenticated via ChatGPT, but safe no-tools transport/isolation still
-  requires proof — no validated provider result yet.
-- Node/package versions are chosen and pinned during foundations; none are
-  fabricated here ([`../10-engineering.md`](../10-engineering.md)).

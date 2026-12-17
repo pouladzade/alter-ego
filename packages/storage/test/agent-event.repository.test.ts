@@ -112,6 +112,18 @@ describe('AgentEventRepository', () => {
     expect(event.text.startsWith('x'.repeat(1999))).toBe(true);
   });
 
+  it('keeps a long answer whole and finds the talk again, without the work in between', () => {
+    const at = '2026-12-15T10:00:00.000Z';
+    const long = 'y'.repeat(5000);
+    repo.append({ taskId: null, type: 'owner', text: 'Report, please', at });
+    repo.append({ taskId: null, type: 'tool', text: 'list_tasks', at });
+    repo.append({ taskId: null, type: 'owner', text: 'to the browser', data: { relay: true }, at });
+    repo.append({ taskId: null, type: 'assistant', text: long, at });
+    const now = repo.append({ taskId: null, type: 'owner', text: 'And now?', at });
+    expect(repo.talkBefore(now.id, 10).map((e) => e.text)).toEqual(['Report, please', long]);
+    expect(repo.talkBefore(now.id, 1).map((e) => e.text)).toEqual([long]);
+  });
+
   it('keeps short text untouched', () => {
     const event = repo.append({
       taskId: null,

@@ -44,6 +44,19 @@ export function ownerContextFor(
   return { principal: 'owner', purpose, grantee: { kind: 'owner', id: 'owner' } };
 }
 
+/**
+ * The owner's authority for an order they gave earlier and that is due now. A
+ * schedule can only be written with a context from `ownerContextFor`, so the
+ * owner did decide this, in a session, before. Only `SchedulesService` uses it.
+ */
+export function standingOrderContext(scheduleId: string): AuthorizationContext {
+  return {
+    principal: 'owner',
+    purpose: `schedule.run:${scheduleId}`,
+    grantee: { kind: 'owner', id: 'owner' },
+  };
+}
+
 /** Builds a worker context from an explicit grantee identity (used by services). */
 export function workerContext(grantee: Grantee, purpose: string): AuthorizationContext {
   return { principal: 'worker', purpose, grantee };

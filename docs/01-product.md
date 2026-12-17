@@ -2,15 +2,30 @@
 
 ## Purpose
 
-alter-ego is a persistent digital representative of its owner. It knows the owner
-through explicit statements, documents, preferences, and recorded events. It
-carries out bounded tasks, communicates through one coherent interface, and
-retains useful context across model sessions and life areas.
+alter-ego is its owner's digital clone: **one core that is the owner, experts that are
+installed like apps, and limits only the owner can loosen.** It knows the owner through
+explicit statements, documents, preferences, and recorded events. It writes in the
+owner's voice, acts alone inside the owner's limits, and keeps its memory across
+model sessions and life areas.
 
-The first useful capabilities are job search, job applications, and email
-assistance. Housing search follows. Tax preparation, immigration administration,
-legal assistance, health organisation, and financial administration are future
-domains with their own evidence and authority requirements.
+It is not a bot that sends one text to many people. Each message is written for one
+person or listing, from confirmed facts, as the owner would write it.
+
+Four abilities define it:
+
+| Ability      | Meaning                                                              |
+| ------------ | -------------------------------------------------------------------- |
+| Knows        | Facts about the owner with source, dates, and corrections            |
+| Remembers    | Conversations, messages, applications, and how each one ended        |
+| Sounds right | The owner's own way of writing, learned from texts they really wrote |
+| Acts         | Experts that work alone inside the owner's limits                    |
+
+Email and LinkedIn job applications work today and are the main prototype: they become the
+first two experts. After them comes an expert for the owner's Linux computer that
+also finds and fixes problems, then apartment search, shopping, social networks, and
+tax refunds. Each is an installed file, not new core code ([27](27-expert-platform.md)).
+Secrets such as credentials, cards, the passport, and deeds live in a sealed vault. Other
+documents, photos, and videos follow the owner's rules ([26](26-file-system.md)).
 
 Continuity belongs to the application: changing a model, provider, or worker
 session must not erase the owner's identity, goals, decisions, or history.
@@ -35,7 +50,12 @@ presented coherently. Internal worker transcripts are optional diagnostics.
 | Document intake     | Original files remain available; extracted fields are reviewable          |
 | Goal management     | Goals have scope, constraints, progress, and pause/stop controls          |
 | Scoped delegation   | Each worker receives only required data and powers                        |
-| Controlled action   | Standing grants or individual approvals authorize external effects        |
+| Controlled action   | Owner-set limits authorize effects; anything outside them asks first      |
+| Installable experts | A new skill is added with a file and needs no change to the core          |
+| Vault for secrets   | Credentials, cards, ID, and deeds open only for the owner or one task     |
+| Rules for files     | Documents, photos, and videos are used and shared by the owner's rules    |
+| Own file format     | The whole clone can be exported, moved, and read without the app          |
+| Owner's voice       | Messages follow the owner's writing and use only confirmed facts          |
 | Durable execution   | Restarting preserves questions and avoids blind repeat submissions        |
 | Communication       | Chat, questions, approvals, and activity ship in the first useful release |
 | Local operation     | Closing the UI does not stop the running local service                    |
@@ -51,10 +71,11 @@ Learning means recording and revising memory under explicit rules. Training or
 fine-tuning a personal model is not required. Judge the clone by accurate recall,
 appropriate actions, and the owner's ability to correct it.
 
-Autonomy is bounded by the owner. Broad ambitions do not grant permission to
-submit declarations, spend money, accept contracts, or disclose documents.
-Domain rules define delegable actions and required confirmations. No model may
-promote itself to broader authority.
+**Full autonomy within limits** (owner decision, 2026-12-17). Inside the limits the
+clone acts without asking. Outside them it stops and asks. Limits cover what may be
+done, how often, for how much money, on which sites, and with which documents. Broad
+ambitions do not loosen a limit, and no model may promote itself to broader authority
+([27](27-expert-platform.md)).
 
 ## Personal settings versus software policy
 
@@ -77,6 +98,8 @@ personal data belongs in the repository.
 - No duplicate submissions caused by retries or restart.
 - Accurate distinction between attempted and confirmed actions.
 - Fewer repeated questions after the owner supplies an answer.
+- The clone test: real questions and replies answered as the owner would answer them.
+- A new expert installed with no change to the core.
 - Demonstrated installation and backup restoration on supported targets.
 - Clear accounting of elapsed time, provider usage, and blocked work.
 

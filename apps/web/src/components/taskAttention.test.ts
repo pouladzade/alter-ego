@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import type { AgentTask } from '@alter-ego/shared';
+import { allowedNote, askingTasks, attentionOf, payloadLines } from './taskAttention';
+
+function task(overrides: Partial<AgentTask>): AgentTask {
+  return {
+    id: 't1',
+    kind: 'gmail_send',
+    status: 'queued',
+    payload: {},
+    result: null,
+    error: null,
+    createdAt: '2026-12-17T10:00:00.000Z',
+    startedAt: null,
+    finishedAt: null,
+    ...overrides,
+  };
+}
+
+describe('attentionOf', () => {
+  it('names what a task waits for', () => {
+    expect(attentionOf(task({}))).toBeNull();
+    expect(attentionOf(task({ held: { kind: 'ask', sentence: 'Asks.' } }))).toEqual({
+      kind: 'ask',
+      sentence: 'Asks.',
+    });
+    expect(attentionOf(task({ held: { kind: 'limit', sentence: 'Used up.' } }))?.kind).toBe(
+      'limit',
+    );
+    expect(attentionOf(task({ held: { kind: 'blocked', sentence: 'Never.' } }))?.kind).toBe(
+      'blocked',
+    );
+    expect(attentionOf(task({ status: 'failed', effectState: 'unknown' }))).toEqual({
+      kind: 'unclear',
+    });
+    expect(attentionOf(task({ status: 'succeeded', effectState: 'confirmed' }))).toBeNull();
+  });
+
+  it('shows "You allowed this" for a queued task after the OK', () => {
+    const allowed = task({
+      held: { kind: 'ask', sentence: 'Asks.' },
+      approvedAt: '2026-12-17T10:05:00.000Z',
+    });
+    expect(attentionOf(allowed)).toEqual({ kind: 'allowed' });
+    expect(askingTasks([allowed, task({ held: { kind: 'ask', sentence: 'Asks.' } })])).toHaveLength(
+      1,
+    );
+    expect(askingTasks(null)).toEqual([]);
+  });
+});
+
+describe('a block after the OK', () => {
+  it('is shown instead of "You allowed this"', () => {
+    const held = { kind: 'blocked' as const, sentence: 'Sends messages: blocked.' };
+    expect(attentionOf(task({ approvedAt: '2026-12-17T10:05:00.000Z', held }))).toEqual(held);
+  });
+});
+
+describe('payloadLines', () => {
+  it('shows an email in full as plain text', () => {
+    const lines = payloadLines(
+      task({
+        payload: { body: '<b>Hello</b>\nSecond line', to: 'ada@example.com', subject: 'Hi' },
+      }),
+    );
+    expect(lines.map((l) => l.label)).toEqual(['To', 'Subject', 'Message']);
+    expect(lines[2]?.value).toBe('<b>Hello</b>\nSecond line');
+  });
+
+  it('shows an application with its answers', () => {
+    const lines = payloadLines(
+      task({
+        kind: 'linkedin_apply',
+        payload: {
+          jobUrl: 'https://www.linkedin.com/jobs/view/1',
+          title: 'Engineer',
+          company: 'Example GmbH',
+          answers: { notice: '3 months' },
+        },
+      }),
+    );
+    expect(lines.map((l) => l.label)).toEqual(['Job link', 'Job title', 'Company', 'Answers']);
+    expect(lines[3]?.value).toBe('notice: 3 months');
+  });
+});
+
+describe('allowedNote', () => {
+  it('says when the agent is idle', () => {
+    expect(allowedNote(false)).toBe('Allowed. It goes out when you start the agent.');
+    expect(allowedNote(true)).toBe('Allowed.');
+  });
+});

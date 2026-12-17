@@ -1,6 +1,6 @@
 {
   "name": "alter-ego",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "A personal digital representative with shared identity, evidence-backed memory, and controlled authority.",
   "license": "MIT",
@@ -23,6 +23,7 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm format:check && pnpm docs:check",
     "prepare": "husky",
     "smoke": "node tools/smoke.mjs",
+    "clone-test": "node tools/clone-test/run.mjs",
     "versions:check": "node tools/version.mjs check"
   },
   "lint-staged": {

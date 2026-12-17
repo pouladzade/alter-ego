@@ -6,8 +6,108 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Added
+
+- A system log, Control, Log: everything the server, the pages, the window, the voice and the experts did and
+  noticed, with how long it took, in one timeline. Filter by level, part, period and words, follow it live, copy
+  what is shown. A crash of the window, also one before it opens, is in it with its last lines. The clone can read it
+  when you ask why something failed. It stays on your computer for 14 days.
+- A window of its own, without a browser, and an icon near the clock that shows whether the clone is ready, working,
+  needs you, or has a problem. The first time, it asks for the permission that Ubuntu wants for it.
+- A key to talk from any program, Ctrl+Alt+Space: press, speak, and hear the answer.
+- The app always runs: it starts when you sign in, starts again after a crash, and needs no open window.
+  Updates are built beside it and take over between two tasks.
+- With the sound on, reports are read aloud too when an expert has finished, on every page, not only answers.
+- A natural voice for replies, Chatterbox, on your own computer, in English and German. It starts after the
+  first sentence. Choose between it and the browser's voice in Settings; if it fails, the browser's voice goes on.
+- Settings, Voice now shows Listening and Speaking as two separate parts.
+- A second speech engine, Parakeet: faster and better at understanding what you say, on your own computer.
+  Choose between Parakeet and Whisper in Settings. If one fails, the other takes the sentence.
+- Applications on company websites: choose your CV once under Jobs, Settings, and the clone follows a job without
+  Easy Apply to the website of the company, fills in the form and uploads that CV. It makes no accounts, gives
+  away no other file, and never applies twice to the same job.
+- Model and account in Settings: see which login and model the clone uses, and choose a model for the
+  conversation, for all experts, or for one. The clone always uses your subscription; an API key that lies
+  around is never used.
+- The clone tells you when work is done: one message in the conversation with what worked and what did not, a
+  short note on the desktop, and a number in the browser tab.
+- The clone goes on by itself. Ask it to apply to five jobs, and it searches, chooses, applies and reports,
+  without you asking again.
+- Problems page: everything that went wrong in the server, the page and the work of the experts, with a text to
+  copy. A fault in one screen no longer empties the whole page.
+- Schedules: tell the clone what to do regularly, such as "every morning at 9, look for new jobs", or choose
+  "At set times" when you start a task. Control has a Schedule page with the next times. Afterwards the clone
+  says in the conversation how it went. Planned work does only its own task; what you left in the queue waits for
+  Start.
+- Sound on or off in the header of every page. Off stops the voice at once.
+- Network: an expert that finds relevant people on LinkedIn and connects you with them. It chooses the
+  people itself, inside your limits, and never asks the same person twice.
+- New roles: give the clone a new responsibility on the Experts page or in the conversation. Each
+  role has its own page, limits, and switch.
+- Rules in your own words, for one expert or for all of them.
+- See the real file of every expert in an editor, download it, copy it, and change your own. Mistakes are
+  shown while you type, and you can go back to the version before.
+- Install an `.expert` file or a folder. You see what it asks for first, and it starts switched off.
+- New experts run from their files alone. The conversation can start the tasks of every expert.
+- Experts: jobs and email now run from files in `experts/`. Each has a page drawn from its own
+  JSON with a start form, results, limits, settings, reports, permissions and activity, and can be
+  switched off.
+- Limits for each expert, on top of the one total. When a rule asks first, only that task waits; the
+  owner sees what would go out and allows it, or cancels it.
+- A living core that shows what the clone is doing, and five areas: Home, Experts, Knowledge,
+  Control, and Needs you.
+- `pnpm clone-test`: 20 questions that measure how well the clone knows its owner.
+- Limits are checked at the moment of sending, on the real page, not only when a task starts.
+  Reading tasks cannot send or change anything.
+- Every application and email is written down before it is sent. The same job or the identical
+  email is refused. An unclear result is never repeated; the task details ask "Was it sent?".
+- An automatic, checked backup before every database update.
+- Stop works without signing in and from a second tab. Closing the app stops the agent.
+
+### Changed
+
+- Home holds only the core and one conversation. Forms, results and limits are
+  on the page of their expert; the queue and the log are in Control; "About you" is in Knowledge.
+  The mixed "Mail & Jobs" screen is gone.
+- A new sign-in page. Forms show an error only after something was typed wrong or sent.
+- Stopping the app works while it is open in a browser.
+- Opening another page no longer shows an empty window in the newest Chrome.
+- The chat can make limits stricter but not looser, and cannot turn autopilot on.
+- Failed and unclear attempts count against the daily limit.
+- The browser tool is pinned to one exact version and installed with the app.
+- Agent sessions no longer load personal connectors or built-in tools, and delete their page
+  files when they end.
+
+### Documentation
+
+- New direction and design: installable experts, full autonomy within owner limits, a sealed
+  vault for secrets, rules for documents and photos, and the `.ego`, `.vault`, and `.expert` file formats, with a seven-phase
+  roadmap. Email and LinkedIn job applications are the main prototype. A specification every expert must follow, including pages, limits, and reports built from
+  JSON. All documents reviewed together and given one home per topic.
+  Each document says which of its parts are built.
+
 ### Fixed
 
+- The clone no longer stops in the middle of a list. It goes on by itself after a break, after a restart of the app,
+  the next morning when the count of the day is used up, and when your subscription opens again. Home shows when.
+- An agent that stops before its task is finished is told to go on, instead of the task being given up.
+- Memory: a fact that was replaced by a newer one no longer gives an error, and a fact you add counts at once. The
+  page shows facts in plain words, with Change and Forget.
+- Applications no longer stop on very long pages with "not in the latest snapshot". The check now always knows
+  the whole page.
+- Home keeps the whole conversation instead of only the last question. Long tasks no longer push messages
+  away, long answers are no longer cut, and the clone remembers the conversation after a restart.
+- Answers of the clone show real tables, lists and links instead of their signs, and the message box no
+  longer covers them. The clone also answers in fewer words.
+- Reading aloud leaves out formatting signs, addresses and tables. Every sound switch changes the same
+  setting.
+- A task with several actions no longer stops early because of the pause between two of them.
+- Questions with a question mark or extra words now find facts and documents. Before, every word had
+  to match.
+- Uploading a deleted document again brings it back instead of hiding it.
+- A stored dark theme no longer flashes light while the page loads.
 - Read replies aloud now also reads the reply to messages typed in Chat and on the
   agent board, not only spoken ones. It picks an installed English or German voice,
   waits for the browser's voice list, and shows why speech failed. New Test voice button.

@@ -4,6 +4,12 @@ export const SESSION_COOKIE = 'alter_ego_session';
 
 export const SESSION_TTL_MS = 60 * 60 * 1000; // 1 hour; re-authentication on expiry.
 
+/**
+ * In the window on the desktop the owner stays signed in until they sign out. Browsers keep no
+ * cookie longer than 400 days, so it starts anew each time the window loads the app.
+ */
+export const STAY_TTL_MS = 400 * 24 * 60 * 60 * 1000;
+
 /** Parses the `Cookie` request header into a plain record (no external deps). */
 export function parseCookies(header: string | undefined): Record<string, string> {
   const result: Record<string, string> = {};

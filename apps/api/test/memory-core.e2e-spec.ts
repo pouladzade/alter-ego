@@ -94,6 +94,27 @@ describe('knowledge endpoints (e2e)', () => {
     expect(currentClaims.map((c) => c.value)).toEqual(['three months']);
   });
 
+  it('refuses to decide about a fact that a newer one has replaced', async () => {
+    const id = await ownerId();
+    const post = (path: string, body: object) =>
+      auth.agent.post(path).set('X-CSRF-Token', auth.csrfToken).send(body);
+    const fact = { valueType: 'text', sourceKind: 'owner_stated' };
+    const old = (
+      await post('/api/knowledge/claims', {
+        ...fact,
+        subjectEntityId: id,
+        field: 'replaced',
+        value: 'before',
+      }).expect(201)
+    ).body as Claim;
+    await post(`/api/knowledge/claims/${old.id}/supersede`, { ...fact, value: 'after' }).expect(
+      201,
+    );
+    for (const decision of ['accepted', 'disputed', 'withdrawn']) {
+      await post(`/api/knowledge/claims/${old.id}/decide`, { decision }).expect(409);
+    }
+  });
+
   it('lets contradicting accepted claims coexist', async () => {
     const id = await ownerId();
     await auth.agent.post('/api/knowledge/claims').set('X-CSRF-Token', auth.csrfToken).send({

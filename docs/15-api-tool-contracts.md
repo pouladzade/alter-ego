@@ -108,10 +108,21 @@ payload hash), `dispatch(actionId)` (transactional CAS claim, then fresh grant
 **Operations**: `health(): HealthReport`, `backup(): BackupManifest`,
 `restore(manifest)` ([11](11-installation-operations.md)).
 
-**Domains**: `registerDomain(descriptor)` where the descriptor carries task
-definitions, case schema + version, transitions, tool requirements, context
-selectors, and UI descriptors; validated at load, never weakening global
-policy ([09](09-domains.md)).
+**Experts** (designed, [28](28-expert-specification.md)): `inspect(file): ExpertReview`,
+`install(review, limits)`, `practise(expertId): TestReport`, `enable`, `disable`, `remove`,
+`createTask(expertId, taskId, input)`, `page(expertId): PageDescription`,
+`report(expertId, reportId, period)`, `saveSettings(expertId, values)`. Input, result, and settings
+are validated against the expert's schemas. This replaces `registerDomain`.
+
+**Limit gate** (designed): `request(effect: EffectRequest): Decision`, `settle(permitId, outcome)`,
+`setLimit(rule)` (owner only). The types and the order of the checks are in
+[28](28-expert-specification.md), sections 5 and 6. Capabilities refuse to act without a permit.
+
+**Context** (designed): `build(task, purpose): Context`. Every item carries its source and
+trust level.
+
+**Files** (designed, [26](26-file-system.md)): `unlockVault()`, `lockVault()`, `store`, `open`,
+`export(kind, scope)`, `inspectImport(file)`, `import(review)`, `addRoot(path)`, `undo(id)`.
 
 ## Provider adapter contract
 

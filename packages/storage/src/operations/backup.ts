@@ -16,8 +16,7 @@ import type { DatabaseConnection } from '../database';
 import { openDatabase, openDatabaseReadonly } from '../database';
 import { newId } from '../id';
 import { assertNoActiveProcess } from '../lifecycle-lock';
-import { runMigrations } from '../migrate';
-import { allMigrations } from '../migrations';
+import { migrateWithBackup } from './update-backup';
 
 const MANIFEST_FILE_NAME = 'manifest.json';
 const DATABASE_FILE_NAME = 'database.sqlite';
@@ -336,7 +335,7 @@ async function buildBackup(options: CreateBackupOptions): Promise<BackupSummary>
   const pinId = newId();
 
   const liveDb = openDatabase(dbPath);
-  runMigrations(liveDb, allMigrations);
+  migrateWithBackup(liveDb, options.dataDir);
   liveDb
     .prepare('INSERT INTO backup_pin (id, started_at) VALUES (?, ?)')
     .run(pinId, new Date().toISOString());

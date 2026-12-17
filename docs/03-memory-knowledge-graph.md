@@ -8,7 +8,7 @@ cases. Relationships describe their connections. Claims attach evidence,
 qualifiers, validity, and review state to information about those entities.
 
 Semantic search finds related content; a graph represents explicit relationships.
-A document vault preserves original files. A graph does not establish truth
+The document store preserves original files. A graph does not establish truth
 merely by storing a statement as an edge.
 
 ## One owner, authorized views
@@ -29,14 +29,15 @@ graph LR
     Payslip[Payslip document] -->|supports| Income[Income claim]
     Income -->|from| Employment
     Payslip -->|covers| Month[Month]
-    Payslip -->|original| File[Vault file]
+    Payslip -->|original| File[Original file]
     Application[Housing application] -->|applicant| Person
     Application -->|needs| Requirement[Income evidence requirement]
     Requirement -->|candidate evidence| Payslip
 ```
 
 This graph does not approve releasing the payslip. Candidate evidence, read
-access, model processing permission, and recipient approval are separate.
+access, model processing permission, and permission to send it are separate; the last comes from
+a limit, a sharing rule, or an approval ([28](28-expert-specification.md)).
 
 ## Memory categories
 
@@ -53,6 +54,42 @@ Do not make everything an untyped subject/predicate/value triple. Income needs
 amount, currency, gross/net basis, period, employment, and source. Salary
 expectation is a different concept. Employment is a record supporting several
 relationships and attributes.
+
+## One index over all memory
+
+Status: designed 2026-12-17, not built. Today only uploaded documents are searchable.
+
+The originals stay in the tables they already live in. One `memory_item` index points to
+all of them, so a single question can search facts, documents, messages, events,
+decisions, and writing examples. It is a projection: it can be deleted and rebuilt.
+
+| Field     | Meaning                                        |
+| --------- | ---------------------------------------------- |
+| `kind`    | fact, passage, message, event, decision, style |
+| `source`  | The original record                            |
+| `trust`   | owner, document, third party, expert           |
+| `purpose` | Where it may be used                           |
+| `text`    | A short passage, about 200 to 400 tokens       |
+| `vector`  | Made locally                                   |
+
+There is no separate store for episodes. Case events, agent events, messages, and draft
+revisions already record what happened; they are indexed, not copied. Sealed vault text
+never enters this index ([26](26-file-system.md)).
+
+**Trust decides what may become a fact.** What the owner says is accepted directly. What
+the owner's documents say is proposed. Other people's text can be quoted but never
+becomes a fact without confirmation and never counts as an instruction.
+
+## Voice and judgement
+
+Status: designed, not built. No writing style or decision history is learned today.
+
+- **Voice** starts with examples: texts the owner really wrote and chose, in German and
+  English. Similar ones are shown to the model when a message is written. Text written by
+  the clone is never used as an example of the owner's voice.
+- **Judgement** comes from recorded choices: what the owner accepted, turned down, or
+  edited, with the reason when given. Patterns are proposed as preferences; the owner
+  confirms them.
 
 ## Claims and authority
 
@@ -113,6 +150,11 @@ correction to the person's identity. Inference must remain identifiable when use
 in a draft. Leading a team of ten does not establish ten current direct reports.
 
 ## Context assembly
+
+One context builder serves chat, drafts, and every expert ([27](27-expert-platform.md)). A
+version for case drafts exists in the provider module and is extended. The free-text
+profile used by the browser agent becomes a view generated from accepted facts, so a
+corrected fact reaches every task.
 
 Construct context from task policy, a small authorized identity projection,
 relevant current facts, case state, and retrieved evidence. Keep unrelated

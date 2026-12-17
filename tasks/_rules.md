@@ -13,7 +13,7 @@ You are implementing one task spec. The lead reviews every diff.
 5. TypeScript strict. No `any`, no non-null assertions (`!`), no
    `eslint-disable`. Validate external input with the zod schemas in
    `packages/shared`.
-6. Migrations are forward-only. Never edit migrations 001-010. Add a new one
+6. Migrations are forward-only. Never edit migrations that exist already. Add a new one
    and register it in `packages/storage/src/migrations/index.ts`.
 7. Update the hard-coded migration expectations in
    `packages/storage/test/memory-core.test.ts` when you add a migration (title

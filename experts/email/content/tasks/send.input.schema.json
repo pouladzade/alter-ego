@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "required": ["to", "subject", "body"],
+  "properties": {
+    "to": {
+      "type": "string",
+      "format": "email",
+      "title": "To"
+    },
+    "subject": {
+      "type": "string",
+      "title": "Subject",
+      "maxLength": 200
+    },
+    "body": {
+      "type": "string",
+      "view": "long_text",
+      "title": "Message",
+      "description": "Sent exactly as written."
+    }
+  }
+}

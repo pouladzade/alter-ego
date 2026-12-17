@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "properties": {
+    "brands": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Brands you like"
+    },
+    "used": {
+      "type": "boolean",
+      "title": "Used products are fine",
+      "default": false
+    }
+  }
+}

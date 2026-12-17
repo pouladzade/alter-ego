@@ -1,0 +1,34 @@
+{
+  "type": "object",
+  "properties": {
+    "found": {
+      "type": "integer",
+      "title": "Messages found"
+    },
+    "messages": {
+      "type": "array",
+      "title": "Messages",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "title": "From"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          }
+        }
+      }
+    }
+  }
+}

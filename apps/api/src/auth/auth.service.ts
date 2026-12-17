@@ -1,19 +1,18 @@
 import { Injectable, Inject } from '@nestjs/common';
-import type { AuthSession, AuthStatus } from '@alter-ego/shared';
+import type { AuthSession, AuthStatus, SetupInput, SignInInput } from '@alter-ego/shared';
 import { OwnerCredentialRepository, OwnerSessionRepository } from '@alter-ego/storage';
 import type { Response } from 'express';
 import { AppException } from '../errors';
 import { BootstrapSecretService } from './bootstrap-secret';
-import { hashPassphrase, randomToken, sha256Hex, verifyPassphrase } from './password';
+import { csrfTokenOf, hashPassphrase, randomToken, sha256Hex, verifyPassphrase } from './password';
 import {
   SESSION_TTL_MS,
+  STAY_TTL_MS,
   clearSessionCookie,
   parseCookies,
   serializeSessionCookie,
   SESSION_COOKIE,
 } from './session';
-
-const SESSION_MAX_AGE_SECONDS = Math.floor(SESSION_TTL_MS / 1000);
 
 /**
  * Local owner authentication. First launch requires setting a passphrase
@@ -57,7 +56,7 @@ export class AuthService {
   }
 
   /** Creates the owner credential and an initial authenticated session. */
-  setup(passphrase: string, res: Response): AuthSession {
+  setup({ passphrase, stay }: SetupInput, res: Response): AuthSession {
     if (passphrase.length < 8) {
       throw new AppException('VALIDATION', 'passphrase must be at least 8 characters', 400);
     }
@@ -70,10 +69,10 @@ export class AuthService {
     }
     // The one-time bootstrap secret is no longer needed once setup succeeds.
     this.bootstrapSecret.consume();
-    return this.establishSession(res);
+    return this.establishSession(res, stay);
   }
 
-  signIn(passphrase: string, res: Response): AuthSession {
+  signIn({ passphrase, stay }: SignInInput, res: Response): AuthSession {
     const credential = this.credentials.get();
     if (!credential) {
       throw new AppException('CONFLICT', 'owner setup has not been completed', 409);
@@ -81,7 +80,7 @@ export class AuthService {
     if (!verifyPassphrase(passphrase, credential.salt, credential.credentialHash)) {
       throw new AppException('AUTH_FAILURE', 'invalid passphrase', 401);
     }
-    return this.establishSession(res);
+    return this.establishSession(res, stay);
   }
 
   /** Revokes the session identified by the request's cookie and clears it. */
@@ -92,22 +91,36 @@ export class AuthService {
     res.setHeader('Set-Cookie', clearSessionCookie());
   }
 
-  /** Rotates the CSRF token bound to an existing session and returns the new token. */
-  csrfToken(sessionId: string): string {
-    const csrf = randomToken();
+  /** The CSRF token of an existing session, for a window that was opened or loaded again. */
+  csrfToken(sessionId: string, cookieHeader: string | undefined, res: Response): string {
+    const token = parseCookies(cookieHeader)[SESSION_COOKIE] ?? '';
+    this.renewIfStaying(token, res);
+    const csrf = csrfTokenOf(token);
+    // Sessions from before this rule still have a token of their own.
     this.sessions.updateCsrfTokenHash(sessionId, sha256Hex(csrf));
     return csrf;
   }
 
-  private establishSession(res: Response): AuthSession {
+  private renewIfStaying(token: string, res: Response): void {
+    const session = this.sessions.findByTokenHash(sha256Hex(token));
+    if (!session) return;
+    const given = Date.parse(session.expiresAt) - Date.parse(session.createdAt);
+    // The end is worked out a moment before the row is written.
+    if (given <= SESSION_TTL_MS * 2) return;
+    this.sessions.extend(session.id, new Date(Date.now() + STAY_TTL_MS).toISOString());
+    res.setHeader('Set-Cookie', serializeSessionCookie(token, STAY_TTL_MS / 1000));
+  }
+
+  private establishSession(res: Response, stay = false): AuthSession {
+    const lasts = stay ? STAY_TTL_MS : SESSION_TTL_MS;
     const token = randomToken();
-    const csrf = randomToken();
+    const csrf = csrfTokenOf(token);
     const tokenHash = sha256Hex(token);
     const csrfHash = sha256Hex(csrf);
-    const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+    const expiresAt = new Date(Date.now() + lasts).toISOString();
     this.sessions.create(tokenHash, csrfHash, expiresAt);
     this.sessions.deleteExpired(new Date().toISOString());
-    res.setHeader('Set-Cookie', serializeSessionCookie(token, SESSION_MAX_AGE_SECONDS));
+    res.setHeader('Set-Cookie', serializeSessionCookie(token, lasts / 1000));
     return { configured: true, authenticated: true, csrfToken: csrf };
   }
 }

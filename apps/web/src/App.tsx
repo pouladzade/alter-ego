@@ -3,7 +3,15 @@ import type { AuthStatus, HealthReport } from '@alter-ego/shared';
 import { fetchHealth } from './api/health';
 import { fetchAuthStatus, refreshCsrf } from './api/auth';
 import { AuthView, performSignOut } from './components/AuthView';
-import { AgentView } from './components/AgentView';
+import { HomeView } from './components/HomeView';
+import { ProblemBoundary } from './components/ProblemBoundary';
+import { ProblemsView } from './components/ProblemsView';
+import { LogView } from './components/LogView';
+import { LimitsView } from './components/LimitsView';
+import { RulesView } from './components/RulesView';
+import { ScheduleView } from './components/ScheduleView';
+import { ProfileView } from './components/ProfileView';
+import { TasksView } from './components/TasksView';
 import { MemoryView } from './components/MemoryView';
 import { DocumentsView } from './components/DocumentsView';
 import { GrantsView } from './components/GrantsView';
@@ -11,13 +19,18 @@ import { ApprovalsView } from './components/ApprovalsView';
 import { ActivityView } from './components/ActivityView';
 import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
-import { MailJobsView } from './components/MailJobsView';
 import { CommandRail } from './components/CommandRail';
+import { ExpertsView } from './experts/ExpertsView';
+import { ScreenBar } from './core/AreaNav';
+import { CoreProvider, useCore } from './core/CoreContext';
+import { problems } from './core/problems';
+import { pageLog } from './core/log';
+import { useRoute } from './core/useRoute';
 import { ProviderView } from './components/ProviderView';
-import { CortexMark, Wordmark } from './components/Brand';
-import { SECTIONS, type SectionId } from './sections';
-
-type QueueKind = 'gmail_send' | 'linkedin_search';
+import { SECTIONS } from './sections';
+import { TALK_HASH } from '@alter-ego/shared';
+import { desktop } from './core/desktop';
+import { TalkWindow } from './voice/TalkWindow';
 
 type HealthState =
   | { kind: 'loading' }
@@ -28,10 +41,11 @@ type AuthState =
   { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; status: AuthStatus };
 
 export function App() {
-  const [active, setActive] = useState<SectionId>('agent');
   const [health, setHealth] = useState<HealthState>({ kind: 'loading' });
   const [auth, setAuth] = useState<AuthState>({ kind: 'loading' });
-  const [queueKind, setQueueKind] = useState<QueueKind | null>(null);
+
+  // Nothing can be sent before the page has its token, so the app waits for it.
+  const [tokenAsked, setTokenAsked] = useState(false);
 
   const refreshHealth = useCallback(async () => {
     setHealth({ kind: 'loading' });
@@ -61,13 +75,26 @@ export function App() {
   // is confirmed so POSTs (drafts, approvals, dispatch, secret key) work.
   useEffect(() => {
     if (auth.kind === 'ready' && auth.status.authenticated) {
-      void refreshCsrf().catch(() => {
-        // A later POST surfaces the missing-token failure explicitly.
-      });
+      void refreshCsrf()
+        // What went wrong before the sign-in can be sent now.
+        .then(() => Promise.all([problems.flush(), pageLog.flush()]))
+        .catch(() => {
+          // A later POST surfaces the missing-token failure explicitly.
+        })
+        .finally(() => setTokenAsked(true));
+    } else {
+      setTokenAsked(false);
     }
   }, [auth]);
 
-  if (auth.kind === 'loading') {
+  const signedOut = auth.kind === 'ready' && !auth.status.authenticated;
+  useEffect(() => {
+    if (signedOut) {
+      desktop?.report({ look: 'off', label: 'Signed out', canStop: false, voice: false });
+    }
+  }, [signedOut]);
+
+  if (auth.kind === 'loading' || (auth.kind === 'ready' && !signedOut && !tokenAsked)) {
     return (
       <div className="app">
         <main className="main">
@@ -91,71 +118,88 @@ export function App() {
   }
 
   if (!auth.status.authenticated) {
+    return <AuthView status={auth.status} onAuthenticated={() => void refreshAuth()} />;
+  }
+
+  if (window.location.hash === TALK_HASH) {
     return (
-      <div className="app">
-        <header className="header">
-          <CortexMark className="brand-mark-icon" />
-          <Wordmark className="brand-mark" />
-          <span className="subtitle">personal digital representative</span>
-        </header>
-        <main className="main">
-          <AuthView status={auth.status} onAuthenticated={() => void refreshAuth()} />
-        </main>
-      </div>
+      <CoreProvider>
+        <TalkWindow />
+      </CoreProvider>
     );
   }
 
-  const activeSection = SECTIONS.find((section) => section.id === active);
+  return (
+    <CoreProvider>
+      <Shell
+        health={health}
+        onRefreshHealth={() => void refreshHealth()}
+        onSignOut={() => void performSignOut(() => void refreshAuth())}
+      />
+    </CoreProvider>
+  );
+}
+
+interface ShellProps {
+  health: HealthState;
+  onRefreshHealth: () => void;
+  onSignOut: () => void;
+}
+
+/** The signed-in app: the header, what is inside the open area, and the open screen. */
+function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
+  const route = useRoute();
+  const { experts } = useCore();
+  const active = route.screen;
+  // Another screen starts at its top, not where the last one was scrolled to.
+  // The braces matter: newer browsers return a promise, which React would call as a cleanup.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [active]);
+  const section = SECTIONS.find((item) => item.id === active);
 
   return (
     <div className="app">
-      <CommandRail
-        active={active}
-        sections={SECTIONS}
-        onNavigate={(section) => setActive(section)}
-        onSignOut={() => void performSignOut(() => void refreshAuth())}
-      />
-
-      {active === 'agent' ? (
-        <main className="main main-bleed">
-          <AgentView
-            current={active}
-            onNavigate={(section) => setActive(section)}
-            initialKind={queueKind}
-            onQueueConsumed={() => setQueueKind(null)}
-          />
-        </main>
-      ) : (
-        <main className="main">
-          {active !== 'mail-jobs' && (
+      <CommandRail route={route} onSignOut={onSignOut} />
+      <ScreenBar route={route} experts={experts ?? []} />
+      <ProblemBoundary key={active}>
+        {active === 'home' ? (
+          <main className="main main-bleed">
+            <HomeView />
+          </main>
+        ) : active === 'experts' ? (
+          <main className="main">
+            <ExpertsView />
+          </main>
+        ) : (
+          <main className="main">
             <header className="screen-head">
-              <h1 className="screen-title">{activeSection ? activeSection.label : 'Chat'}</h1>
-              <p className="screen-lede">{activeSection ? activeSection.description : ''}</p>
+              <h1 className="screen-title">{section?.label}</h1>
+              <p className="screen-lede">{section?.description}</p>
             </header>
-          )}
 
-          {active === 'chat' && <ChatView />}
-          {active === 'memory' && <MemoryView />}
-          {active === 'documents' && <DocumentsView />}
-          {active === 'cases' && <CasesView />}
-          {active === 'grants' && <GrantsView />}
-          {active === 'approvals' && <ApprovalsView />}
-          {active === 'activity' && <ActivityView />}
-          {active === 'settings' && <ProviderView />}
-          {active === 'mail-jobs' && (
-            <MailJobsView
-              onQueue={(kind) => {
-                setQueueKind(kind);
-                setActive('agent');
-              }}
-            />
-          )}
-
-          {active !== 'mail-jobs' && (
-            <HealthPanel health={health} onRefresh={() => void refreshHealth()} />
-          )}
-        </main>
-      )}
+            {active === 'memory' && <MemoryView />}
+            {active === 'profile' && <ProfileView />}
+            {active === 'documents' && <DocumentsView />}
+            {active === 'cases' && <CasesView />}
+            {active === 'chat' && <ChatView />}
+            {active === 'limits' && <LimitsView />}
+            {active === 'rules' && <RulesView />}
+            {active === 'schedule' && <ScheduleView />}
+            {active === 'tasks' && <TasksView />}
+            {active === 'activity' && <ActivityView />}
+            {active === 'problems' && <ProblemsView />}
+            {active === 'log' && <LogView />}
+            {active === 'grants' && <GrantsView />}
+            {active === 'approvals' && <ApprovalsView />}
+            {active === 'settings' && (
+              <ProviderView>
+                <HealthPanel health={health} onRefresh={onRefreshHealth} />
+              </ProviderView>
+            )}
+          </main>
+        )}
+      </ProblemBoundary>
     </div>
   );
 }

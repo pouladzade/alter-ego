@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "properties": {
+    "people": {
+      "type": "array",
+      "title": "Found",
+      "view": "cards",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Why"
+          },
+          "link": {
+            "type": "string",
+            "format": "uri",
+            "title": "Profile"
+          }
+        }
+      }
+    },
+    "note": {
+      "type": "string",
+      "title": "Note"
+    }
+  }
+}

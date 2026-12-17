@@ -91,6 +91,14 @@ describe('trimEvents', () => {
     expect(trimmed[trimmed.length - 1]?.id).toBe(600);
   });
 
+  it('keeps the conversation when a long task writes many steps', () => {
+    const talk = [makeEvent(1, 'owner', 'Connect me'), makeEvent(2, 'assistant', 'I will.')];
+    const work = Array.from({ length: 900 }, (_, i) => ({ ...makeEvent(i + 3), taskId: 't1' }));
+    const trimmed = trimEvents([...talk, ...work], MAX_EVENTS);
+    expect(trimmed.slice(0, 2)).toEqual(talk);
+    expect(trimmed).toHaveLength(MAX_EVENTS + 2);
+  });
+
   it('leaves a shorter window untouched', () => {
     const events = [makeEvent(1), makeEvent(2)];
     expect(trimEvents(events, MAX_EVENTS)).toEqual(events);

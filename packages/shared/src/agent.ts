@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { effectStateSchema } from './effect';
+import type { ExpertIcon } from './expert';
 
 /* -------------------------------------------------------------------------- */
 /* Browser-first agent tasks                                                  */
@@ -14,6 +16,8 @@ export const agentTaskKindSchema = z.enum([
   'linkedin_apply',
   'gmail_read',
   'gmail_send',
+  /** A task of any expert, carried out from its files. The payload names the expert and task. */
+  'expert_task',
 ]);
 export type AgentTaskKind = z.infer<typeof agentTaskKindSchema>;
 
@@ -63,6 +67,19 @@ export const gmailSendPayloadSchema = z.object({
   body: z.string().min(1).max(20_000),
 });
 
+/** What an `expert_task` holds. The input was checked against the form of the expert. */
+export const expertTaskPayloadSchema = z.object({
+  expert: z.string().min(1).max(60),
+  task: z.string().min(1).max(60),
+  input: z.record(z.string(), z.unknown()),
+});
+export type ExpertTaskPayload = z.infer<typeof expertTaskPayloadSchema>;
+export interface ExpertTaskInput {
+  kind: 'expert_task';
+  payload: ExpertTaskPayload;
+}
+
+/** The fixed kinds. Tasks of experts start on the route of their expert, which checks the form. */
 export const createAgentTaskInputSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('linkedin_search'), payload: linkedinSearchPayloadSchema }),
   z.object({ kind: z.literal('linkedin_apply'), payload: linkedinApplyPayloadSchema }),
@@ -81,8 +98,30 @@ export const agentTaskSchema = z.object({
   createdAt: z.string(),
   startedAt: z.string().nullable(),
   finishedAt: z.string().nullable(),
+  /** What the ledger says about the task's outgoing action; absent when there was none. */
+  effectState: effectStateSchema.optional(),
+  effectAt: z.string().optional(),
+  /** When the owner allowed this one task although a limit asks first. */
+  approvedAt: z.string().optional(),
+  /** Why a queued task does not start on its own; absent when nothing holds it. */
+  held: z
+    .object({
+      /** `ask`: a rule asks first. `limit`: a count is used up. `blocked`: never, an OK cannot help. */
+      kind: z.enum(['ask', 'limit', 'blocked']),
+      sentence: z.string(),
+    })
+    .optional(),
 });
-export type AgentTask = z.infer<typeof agentTaskSchema>;
+/** How an `expert_task` is shown; the server takes it from the expert's files. */
+export interface TaskAbout {
+  expert: string;
+  expertName: string;
+  icon: ExpertIcon;
+  /** Title of the expert's task, such as "Connect with people". */
+  title: string;
+  input: { label: string; value: unknown }[];
+}
+export type AgentTask = z.infer<typeof agentTaskSchema> & { about?: TaskAbout };
 
 export const agentSettingsSchema = z.object({
   paused: z.boolean(),
@@ -120,6 +159,8 @@ export const agentClaimBlockSchema = z.enum([
   'daily_cap',
   'pacing',
   'break',
+  'needs_owner',
+  'blocked',
 ]);
 export type AgentClaimBlock = z.infer<typeof agentClaimBlockSchema>;
 
@@ -128,7 +169,9 @@ export const agentClaimResultSchema = z.object({
   blocked: agentClaimBlockSchema.nullable(),
   retryAfterSeconds: z.number().int().nullable(),
 });
-export type AgentClaimResult = z.infer<typeof agentClaimResultSchema>;
+export type AgentClaimResult = Omit<z.infer<typeof agentClaimResultSchema>, 'task'> & {
+  task: AgentTask | null;
+};
 
 export const completeAgentTaskInputSchema = z.object({
   result: z.record(z.string(), z.unknown()).default({}),

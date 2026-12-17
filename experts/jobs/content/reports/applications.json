@@ -1,0 +1,35 @@
+{
+  "id": "applications",
+  "title": "Applications",
+  "period": "month",
+  "blocks": [
+    {
+      "type": "number",
+      "label": "Applications sent",
+      "source": "ledger",
+      "task": "apply"
+    },
+    {
+      "type": "limit",
+      "effect": "submit"
+    },
+    {
+      "type": "chart",
+      "kind": "bar",
+      "title": "Applications per week",
+      "source": "ledger",
+      "by": "week"
+    },
+    {
+      "type": "table",
+      "title": "Where you applied",
+      "source": "results",
+      "task": "apply",
+      "columns": ["title", "company", "assumed"]
+    },
+    {
+      "type": "text",
+      "text": "An application counts as sent when it is in LinkedIn's Applied list."
+    }
+  ]
+}

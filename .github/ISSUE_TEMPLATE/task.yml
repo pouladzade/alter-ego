@@ -1,0 +1,26 @@
+name: Task
+description: A bug, improvement or chore. See docs/25-backlog-practice.md.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is public. Do not include names, emails, account data, local paths or secrets.
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: The problem or the value, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: A check anyone can run or see.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Out of scope
+      description: What this will not do, if it could be misread.

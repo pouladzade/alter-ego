@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "properties": {
+    "product": {
+      "type": "string",
+      "title": "Product"
+    },
+    "price": {
+      "type": "integer",
+      "view": "money",
+      "title": "Price"
+    },
+    "link": {
+      "type": "string",
+      "format": "uri",
+      "title": "Link"
+    },
+    "reason": {
+      "type": "string",
+      "title": "Why"
+    }
+  }
+}

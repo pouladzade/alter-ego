@@ -13,6 +13,16 @@ export function cancelAgentTask(id: string): Promise<AgentTask> {
   return postJson<AgentTask>(`/api/agent/tasks/${id}/cancel`, {});
 }
 
+/** The owner allows one task that a rule holds until they say OK. */
+export function approveAgentTask(id: string): Promise<AgentTask> {
+  return postJson<AgentTask>(`/api/agent/tasks/${id}/approve`, {});
+}
+
+/** The owner checked an unclear result and says whether it was sent. */
+export function settleAgentTask(id: string, sent: boolean): Promise<AgentTask> {
+  return postJson<AgentTask>(`/api/agent/tasks/${id}/settle`, { sent });
+}
+
 export function fetchAgentSettings(): Promise<AgentSettings> {
   return getJson<AgentSettings>('/api/agent/settings');
 }
@@ -46,6 +56,10 @@ export function sendAgentChat(message: string, via?: 'typed' | 'voice'): Promise
 export interface RunnerStatus {
   state: 'idle' | 'running' | 'stopping';
   taskId: string | null;
+  /** It does only what a schedule planned; everything else in the queue keeps waiting. */
+  onlyPlanned?: true;
+  /** It rests between two tasks and goes on by itself at `until`. */
+  resting?: { why: 'pause' | 'break' | 'subscription'; until: string };
 }
 
 export function fetchRunner(): Promise<RunnerStatus> {

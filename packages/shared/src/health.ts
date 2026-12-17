@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const appVersion = '0.2.0';
+export const appVersion = '0.3.0';
 
 export const capabilityStatusSchema = z.object({
   available: z.boolean(),

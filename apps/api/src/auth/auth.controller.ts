@@ -33,13 +33,13 @@ export class AuthController {
   @AllowBootstrapSecret()
   @Post('setup')
   setup(@Body() body: unknown, @Res({ passthrough: true }) res: Response): AuthSession {
-    return this.auth.setup(parse(setupInputSchema, body).passphrase, res);
+    return this.auth.setup(parse(setupInputSchema, body), res);
   }
 
   @Public()
   @Post('signin')
   signIn(@Body() body: unknown, @Res({ passthrough: true }) res: Response): AuthSession {
-    return this.auth.signIn(parse(signInInputSchema, body).passphrase, res);
+    return this.auth.signIn(parse(signInInputSchema, body), res);
   }
 
   @Post('signout')
@@ -54,11 +54,11 @@ export class AuthController {
   }
 
   @Get('csrf')
-  csrf(@Req() req: AuthenticatedRequest): CsrfToken {
+  csrf(@Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response): CsrfToken {
     const sessionId = req.ownerSession?.sessionId;
     if (!sessionId) {
       throw new AppException('AUTH_FAILURE', 'unauthenticated request', 401);
     }
-    return { csrfToken: this.auth.csrfToken(sessionId) };
+    return { csrfToken: this.auth.csrfToken(sessionId, req.headers.cookie, res) };
   }
 }

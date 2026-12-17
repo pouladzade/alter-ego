@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 /**
  * Owner passphrase hashing with a per-installation random salt. We use the
@@ -25,4 +25,12 @@ export function sha256Hex(value: string): string {
 /** A cryptographically random URL-safe token. */
 export function randomToken(bytes = 32): string {
   return randomBytes(bytes).toString('base64url');
+}
+
+/**
+ * The CSRF token of a session. It follows from the session token, so every window of one
+ * sign-in gets the same one; the session token cannot be worked out from it.
+ */
+export function csrfTokenOf(sessionToken: string): string {
+  return createHmac('sha256', sessionToken).update('alter-ego csrf').digest('base64url');
 }

@@ -4,8 +4,7 @@
  * projects them at radius 136 into the 800x520 viewBox. Each vertex connects to its
  * three nearest neighbours (computed in 3-D, where rotation preserves distance),
  * edges are deduplicated, and edges and points are sorted by depth so the renderer
- * draws rear geometry before front. Three great-circle meridians and two latitude
- * bands are also projected. No DOM, randomness, time or mutable external state.
+ * draws rear geometry before front. No DOM, randomness, time or mutable external state.
  */
 
 const CX = 400;
@@ -36,15 +35,9 @@ export interface CortexEdge {
   z: number;
 }
 
-/** A projected great circle or latitude band, as a polyline. */
-export interface CortexCurve {
-  points: ProjectedPoint[];
-}
-
 export interface CortexGeometry {
   vertices: CortexVertex[];
   edges: CortexEdge[];
-  curves: CortexCurve[];
 }
 
 function project(x: number, y: number, z: number): ProjectedPoint {
@@ -72,17 +65,6 @@ function distanceSq(a: CortexVertex, b: CortexVertex): number {
   return dx * dx + dy * dy + dz * dz;
 }
 
-/** Projects a point onto the reference curves (73 samples per circle). */
-function curvePoint(
-  i: number,
-  fx: (a: number) => number,
-  fy: (a: number) => number,
-  fz: (a: number) => number,
-): ProjectedPoint {
-  const a = (i * 2 * Math.PI) / 72;
-  return project(fx(a), fy(a), fz(a));
-}
-
 export function generateCortexGeometry(): CortexGeometry {
   const vertices: CortexVertex[] = [];
   for (let i = 0; i < N; i++) {
@@ -106,40 +88,8 @@ export function generateCortexGeometry(): CortexGeometry {
     }
   }
 
-  const curves: CortexCurve[] = [];
-  for (const theta of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
-    const points: ProjectedPoint[] = [];
-    for (let i = 0; i < 73; i++) {
-      points.push(
-        curvePoint(
-          i,
-          (a) => Math.cos(a) * Math.cos(theta),
-          (a) => Math.sin(a),
-          (a) => Math.cos(a) * Math.sin(theta),
-        ),
-      );
-    }
-    curves.push({ points });
-  }
-  for (const sampleY of [-0.42, 0.42]) {
-    const radius = Math.sqrt(1 - sampleY * sampleY);
-    const points: ProjectedPoint[] = [];
-    for (let i = 0; i < 73; i++) {
-      points.push(
-        curvePoint(
-          i,
-          (a) => radius * Math.cos(a),
-          () => sampleY,
-          (a) => radius * Math.sin(a),
-        ),
-      );
-    }
-    curves.push({ points });
-  }
-
   return {
     vertices: [...vertices].sort((a, b) => a.z - b.z),
     edges: [...edges].sort((a, b) => a.z - b.z),
-    curves,
   };
 }

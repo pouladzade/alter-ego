@@ -222,6 +222,8 @@ input[type='url'],
 input[type='email'],
 input[type='password'],
 input[type='number'],
+input[type='date'],
+input[type='time'],
 textarea,
 select {
   border: var(--border-width) solid var(--border);
@@ -408,6 +410,52 @@ input[type='radio'] {
   margin-top: var(--space-2);
 }
 
+section.facts {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.facts > h2,
+.facts > p {
+  margin: 0;
+}
+
+.facts > summary + .list {
+  margin-top: var(--space-3);
+}
+
+/* A fact: its text on the left, what the owner can do with it on the right. */
+.fact {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  align-items: center;
+}
+
+.fact-text {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.fact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.fact .inline-form input {
+  flex: 1 1 12rem;
+  width: auto;
+}
+
+.fact-before {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+}
+
 /* ---------------------------------- forms --------------------------------- */
 
 .form {
@@ -426,6 +474,59 @@ input[type='radio'] {
   gap: var(--space-2);
   flex-wrap: wrap;
   align-items: center;
+}
+
+.model-choices {
+  align-items: start;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+  margin-block: var(--space-3);
+}
+
+/* The two directions of voice, Listening and Speaking, below the title of their panel. */
+.voice-part {
+  margin-block: var(--space-5) var(--space-2);
+  font-size: var(--text-base);
+}
+
+.voice-samples {
+  align-items: center;
+}
+
+.speech-engines {
+  border: 0;
+  margin-block: var(--space-3);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+}
+
+.speech-engines legend {
+  margin-block-end: var(--space-2);
+}
+
+.speech-engine {
+  display: flex;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.speech-engine:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.speech-engine:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.speech-engine span {
+  display: grid;
 }
 
 /* -------------------------------- responsive ------------------------------ */
@@ -569,5 +670,172 @@ input[type='radio'] {
 
   .chat-form input {
     flex: auto;
+  }
+}
+
+/* ------------------------- a task that waits for the owner ---------------- */
+
+.task-attention {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--warning);
+  border-radius: var(--radius-md);
+  background: var(--warning-tint);
+  min-width: 0;
+}
+
+/* Nothing to decide any more, so no warning frame. */
+.task-attention[data-attention='allowed'],
+.task-attention[data-attention='done'] {
+  padding: 0 var(--space-3);
+  border-color: transparent;
+  background: none;
+  color: var(--text-muted);
+}
+
+.task-attention p {
+  margin: 0;
+}
+
+.ta-allowed {
+  font-weight: var(--weight-medium);
+}
+
+.ta-payload {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+
+.ta-payload > div {
+  display: grid;
+  grid-template-columns: minmax(80px, 120px) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.ta-payload dt {
+  color: var(--text-muted);
+}
+
+.ta-payload dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 959px) {
+  .ta-payload > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* ---------------------------------- log ----------------------------------- */
+/* Control, Log: one dense line per entry, details on a click. */
+
+.log-search {
+  min-width: 12rem;
+  flex: 1;
+}
+
+.log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+
+.log-row + .log-row {
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+.log-line {
+  display: grid;
+  grid-template-columns: 6.5rem 5.5rem 10rem minmax(0, 1fr) 4.5rem;
+  gap: var(--space-2);
+  align-items: baseline;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.log-line:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.log-line:hover:not(:disabled),
+.log-line:focus-visible {
+  background: var(--surface-raised);
+}
+
+.log-line .chip {
+  justify-self: start;
+}
+
+.log-time,
+.log-ms {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.log-ms {
+  text-align: right;
+}
+
+.log-where {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-message {
+  overflow-wrap: anywhere;
+}
+
+.log-debug .log-message {
+  color: var(--text-muted);
+}
+
+.log-error .log-message {
+  color: var(--state-failed);
+}
+
+.log-older {
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 720px) {
+  .log-line {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+
+  .log-where,
+  .log-ms {
+    display: none;
+  }
+
+  .log-search {
+    flex-basis: 100%;
   }
 }

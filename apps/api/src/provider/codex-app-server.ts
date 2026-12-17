@@ -1,3 +1,4 @@
+import { appVersion } from '@alter-ego/shared';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 
@@ -313,7 +314,7 @@ export class CodexAppServerClient {
     const response = await this.request(
       'initialize',
       {
-        clientInfo: { name: 'alter-ego-provider', version: '0.2.0' },
+        clientInfo: { name: 'alter-ego-provider', version: appVersion },
         capabilities: { experimentalApi: true },
       },
       timeoutMs,

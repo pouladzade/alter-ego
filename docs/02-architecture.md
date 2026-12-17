@@ -11,7 +11,39 @@ backend language. Managed runtimes are acceptable, and expected critical paths
 involve models, websites, and document processing. Native libraries may still
 power storage or inference under the TypeScript interfaces.
 
+## Target: one core, installed experts
+
+Owner direction of 2026-12-17. The core is the clone; experts are data; capabilities are
+reviewed code. Details: [27](27-expert-platform.md) for the platform,
+[28](28-expert-specification.md) for its contract,
+[26](26-file-system.md) for files, the vault, and formats.
+
+```mermaid
+flowchart LR
+    In[Chat, voice, documents, email, web] --> Learn[Learning: source and trust level]
+    Learn --> Mem[(Memory in SQLite)]
+    Vaults[(Vault, documents and owner folders)] --> Mem
+    Mem --> Ctx[Context builder]
+    Exp[Installed experts] --> Agent[One clone agent]
+    Ctx --> Agent
+    Agent --> Gate[Limit gate]
+    Gate -->|inside limits| Hands[Browser, shell, files, APIs]
+    Gate -->|outside limits| Owner[Ask the owner]
+    Hands --> Mem
+```
+
+| Part         | Today                                                     | Target                                                |
+| ------------ | --------------------------------------------------------- | ----------------------------------------------------- |
+| Skills       | Files for new experts; jobs and email still have own code | Experts installed from files                          |
+| Conversation | Two agents: the Chat screen and the board                 | One agent that survives a restart                     |
+| Context      | Built for case drafts only                                | One builder for every chat and task                   |
+| Limits       | Checked when a task starts                                | Checked at the moment of each effect                  |
+| Files        | One store, readable on disk, PDF and text                 | Sealed vault, encrypted documents, catalogued folders |
+| Search       | Documents, one vector per page                            | All memory, short passages                            |
+
 ## System view
+
+The first version and still the base. The target above replaces the parts listed in its table.
 
 ```mermaid
 flowchart TD
@@ -28,7 +60,7 @@ flowchart TD
     Policy --> Memory
     Policy --> Browser[Managed browser worker]
     Memory --> DB[(SQLite)]
-    Memory --> Vault[Private document vault]
+    Memory --> Vault[Document store]
     Workflow --> DB
     Policy --> DB
     Browser --> Sites[External websites]
@@ -36,20 +68,23 @@ flowchart TD
 
 ## Modules and ownership
 
-| Module                 | Owns                                                                  |
-| ---------------------- | --------------------------------------------------------------------- |
-| Identity and knowledge | Entities, claims, relationships, preferences, corrections             |
-| Documents              | Vault metadata, versions, extraction and ingestion jobs               |
-| Retrieval              | Authorized exact lookup, text search, vectors, evidence selection     |
-| Goals and cases        | User objectives, domain-specific case state and links                 |
-| Conversations          | Messages, user questions, task routing, visible summaries             |
-| Authority              | Grants, approvals, policy evaluation, revocation, disclosure audit    |
-| Workflows              | Runs, steps, leases, checkpoints, schedules, retry decisions          |
-| Actions and outbox     | Prepared payloads, dispatch state, confirmation, reconciliation       |
-| Agent runtime          | Provider adapters, session lifecycle, tool registration, cancellation |
-| Accounts and browser   | Browser sessions, account scope, locks, manual handover               |
-| Domains                | Task definitions, validation, lifecycle rules, UI configuration       |
-| Operations             | Installation state, health, backup, updates, diagnostics              |
+| Module                 | Owns                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| Identity and knowledge | Entities, claims, relationships, preferences, corrections                       |
+| Documents              | Vault, document records and sets, extraction and ingestion jobs                 |
+| Files                  | Object store, keys, catalogued folders, undo journal, import, export            |
+| Retrieval              | Authorized exact lookup, text search, vectors, evidence selection               |
+| Goals and cases        | User objectives, domain-specific case state and links                           |
+| Conversations          | Messages, user questions, task routing, visible summaries                       |
+| Authority              | Limits, limit gate, effect ledger, grants, approvals, disclosure log            |
+| Experts                | Installed experts, their review, versions, tests, settings, and generated pages |
+| Context                | What a given task may know about the owner                                      |
+| Workflows              | Runs, steps, leases, checkpoints, schedules, retry decisions                    |
+| Actions and outbox     | Prepared payloads, dispatch state, confirmation, reconciliation                 |
+| Agent runtime          | Provider adapters, session lifecycle, tool registration, cancellation           |
+| Accounts and browser   | Browser sessions, account scope, locks, manual handover                         |
+| Domains                | Goals, cases, and drafts; skills themselves move to Experts                     |
+| Operations             | Installation state, health, backup, updates, diagnostics                        |
 
 Use a modular monolith first: one codebase with explicit internal interfaces and
 one application-owned SQLite database. Modules call typed services. MCP is an
@@ -109,11 +144,10 @@ does not replace application authorization.
 
 ## Extension boundaries
 
-A domain contributes task definitions, typed case fields, transitions, tool
-requirements, context selectors, and UI descriptors. Shared identity is not
-copied into a new domain. Ordinary domains reuse core services; genuinely new
-capabilities may require reviewed core changes.
+An expert contributes instructions, task schemas, knowledge, document types, and tests
+as data ([28](28-expert-specification.md)). Its screens are generated from those files. Shared identity is never copied into an expert.
+Adding one changes no core code, no database rule, and no screen.
 
-Executable extensions are reviewed application code. Owner-created task
-configurations are validated data and cannot weaken global policy. Models cannot
-install arbitrary domain code or edit their own authorization rules.
+Capabilities (browser, shell, files, APIs) are reviewed application code. A genuinely
+new ability still needs a core release. Experts cannot weaken limits, and no model can
+install an expert or edit its own authorization rules.

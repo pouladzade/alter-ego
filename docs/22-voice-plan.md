@@ -2,7 +2,7 @@
 
 Status: implemented 2026-12-16 (see "As built" below). Voice is a third way into the central agent
 ([20](20-browser-agent.md)), next to typing and the manual screens. It adds no new
-powers: a spoken request goes through the same chat agent, the same tools, the same
+powers and no new way around the limits ([28](28-expert-specification.md)): a spoken request goes through the same chat agent, the same tools, the same
 limits and the same audit log as a typed one.
 
 ## Principles
@@ -26,7 +26,7 @@ limits and the same audit log as a typed one.
 | to text | Local Whisper (`whisper.cpp` or faster-whisper) | **Recommended.** Runs offline, handles English and German, one downloaded model file, CPU is enough for short utterances. |
 | to text | Cloud speech API                                | Rejected: needs a separate key and billing, against the settled subscription-only decision, and sends audio out.          |
 | Speech  | Browser `speechSynthesis` voices                | **Recommended first.** Free, local, no dependency; quality varies by system voice.                                        |
-| out     | Local neural voice (Piper)                      | Later, optional, if system voices are not good enough.                                                                    |
+| out     | Local neural voice                              | Built 2026-12-17 with Chatterbox; the owner chose it by ear over Qwen3-TTS. The browser's voice is the stand-in.          |
 
 ## Phases
 
@@ -88,7 +88,8 @@ Not planned: wake word, phone or remote access, voice cloning, storing recording
 
 1. Language: English and German, detected automatically (changed 2026-12-16 from
    English only, at the owner's request). `ALTER_EGO_WHISPER_LANGUAGE` can pin one.
-2. Model: Whisper small (about 0.5 GB).
+2. Model: Parakeet v3 (about 0.7 GB) first, Whisper small stays as the second engine. Chosen by the owner on
+   2026-12-17, with a switch in Settings ([16](16-operations.md)); before that only Whisper small.
 3. The owner reviews the transcript in the chat box and sends it; auto-send is an
    off-by-default setting.
 4. No browser speech recognition fallback: audio never goes to a third party.
@@ -96,27 +97,31 @@ Not planned: wake word, phone or remote access, voice cloning, storing recording
 ## As built
 
 - Backend: `POST /api/voice/transcribe` and `GET /api/voice/status`
-  ([16](16-operations.md)); the engine is `whisper.cpp` with the Whisper small
-  multilingual model, installed outside the repository.
+  ([16](16-operations.md)); two exchangeable engines, Parakeet v3 and Whisper small, both run by
+  `whisper.cpp`, installed outside the repository.
 - Web (`apps/web/src/voice/`): one `VoiceDock` used by the board's "Message the
   agent" box (the central agent) and by the Chat screen. Microphone button
   (push to talk, stops by itself 1.5 s after the speaker goes quiet, or after 8 s
   with no speech; a recording with no speech is never transcribed); an "I heard"
   card with Send, Edit and Discard, so nothing spoken is sent unseen; the fixed
   commands stop, pause autopilot and mute (whole utterance only, English and
-  German) run directly and skip the model; optional "Read replies aloud" through
-  the browser's built-in voices (off by default; the language is guessed per
-  reply); hands-free mode, which listens again after each reply, shows the card
+  German) run directly and skip the model; optional "Read replies aloud" with a
+  local voice, Chatterbox, or the browser's own voice (off by default; the language is
+  guessed per reply; [16](16-operations.md)); hands-free mode, which listens again after each reply, shows the card
   for 3 seconds before sending, and is refused while the agent is working.
 - Log: a spoken message to the board agent is stored with `data.via = "voice"` and
   the audit reason starts with `[voice]`.
-- Settings has a "Voice input" panel showing whether the engine is set up.
+- On the desktop, a key opens a small window that listens, from any program ([16](16-operations.md)).
+- Settings, Voice has two parts: Listening (what you say becomes text) and Speaking (replies are
+  read aloud), each with its own switch between engines.
 - Deviations from this plan: Settings does not yet download the Whisper model or
   test the microphone (the model is installed by hand, see
   [16](16-operations.md)); the confirmation rule for write tools is not enforced
   separately for voice, because the card plus the 3-second hands-free pause is the
-  review step, and every write tool call is audited; spoken replies read the
-  agent's first answer to a message, not later progress updates.
+  review step, and every write tool call is audited; everything the clone
+  says to the owner is read, on every page: answers and also the report when an expert has finished
+  (`voice/messageReader.ts`). One message follows the other, not while the microphone records, not twice with two
+  windows of one browser, and not when it is older than five minutes.
 
 ## Task breakdown (for worker tasks)
 

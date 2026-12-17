@@ -8,7 +8,13 @@ import request from 'supertest';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AuthSession, VoiceStatus, VoiceTranscribeResult } from '@alter-ego/shared';
+import type {
+  AuthSession,
+  SpeakingSettings,
+  SpeechSettings,
+  VoiceStatus,
+  VoiceTranscribeResult,
+} from '@alter-ego/shared';
 import { AppModule } from '../src/app.module';
 import { setupOwner, TEST_PASSPHRASE } from './auth.helpers';
 import { TRANSCRIBER, VOICE_TEMP_DIR } from '../src/voice/voice.service';
@@ -169,6 +175,16 @@ describe('voice transcription API', () => {
     expect(res.status).toBe(403);
   });
 
+  it('keeps working in the first window after a second one was opened', async () => {
+    const second = await owner.agent.get('/api/auth/csrf').expect(200);
+    expect((second.body as { csrfToken: string }).csrfToken).toBe(owner.csrfToken);
+    const other = await request(server)
+      .post('/api/auth/signin')
+      .set('Origin', origin)
+      .send({ passphrase: TEST_PASSPHRASE });
+    expect((other.body as AuthSession).csrfToken).not.toBe(owner.csrfToken);
+  });
+
   it('transcribes audio and leaves no temp file behind', async () => {
     const res = await owner.agent
       .post('/api/voice/transcribe')
@@ -197,6 +213,43 @@ describe('voice transcription API', () => {
     } finally {
       transcriber.result = 'hello from the local whisper';
     }
+  });
+
+  it('shows the engines and refuses one that is not set up', async () => {
+    await request(server).get('/api/voice/settings').expect(401);
+    const res = await owner.agent.get('/api/voice/settings').expect(200);
+    const settings = res.body as SpeechSettings;
+    expect(settings.engines.map((e) => e.id)).toEqual(['parakeet', 'whisper']);
+    const put = (body: unknown) =>
+      owner.agent
+        .put('/api/voice/settings')
+        .set('X-CSRF-Token', owner.csrfToken)
+        .set('Origin', origin)
+        .send(body as object);
+    await put({ engine: 'nobody', language: 'auto' }).expect(400);
+    await put({ engine: null, language: 'klingon' }).expect(400);
+    const changed = await put({ engine: null, language: 'de' }).expect(200);
+    expect((changed.body as SpeechSettings).chosen).toEqual({ engine: null, language: 'de' });
+  });
+
+  it('shows the voices, refuses one that is not set up, and leaves speaking to the browser', async () => {
+    await request(server).get('/api/voice/speaking').expect(401);
+    await request(server).post('/api/voice/speak').send({ text: 'Hi', language: 'en' }).expect(401);
+    const res = await owner.agent.get('/api/voice/speaking').expect(200);
+    const settings = res.body as SpeakingSettings;
+    expect(settings.speakers.map((s) => s.id)).toEqual(['chatterbox', 'browser']);
+    expect(settings.active).toBe('browser');
+    const send = (method: 'put' | 'post', path: string, body: object) =>
+      owner.agent[method](path)
+        .set('X-CSRF-Token', owner.csrfToken)
+        .set('Origin', origin)
+        .send(body);
+    await send('put', '/api/voice/speaking', { speaker: 'chatterbox' }).expect(400);
+    await send('put', '/api/voice/speaking', { speaker: 'browser' }).expect(200);
+    await send('post', '/api/voice/speaking/prepare', {}).expect(202);
+    await send('post', '/api/voice/speak', { text: 'Hi', language: 'en' }).expect(204);
+    await send('post', '/api/voice/speak', { text: ' ', language: 'en' }).expect(400);
+    await send('post', '/api/voice/speak', { text: 'a'.repeat(601), language: 'en' }).expect(400);
   });
 
   it('rejects an oversized upload before reading the body', async () => {

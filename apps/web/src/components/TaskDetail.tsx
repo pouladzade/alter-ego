@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AgentEvent, AgentTask } from '@alter-ego/shared';
+import { TaskAttention } from './TaskAttention';
 import { cancelAgentTask, createAgentTask, fetchAgentEvents } from '../api/agent';
+import { startExpertTask } from '../api/experts';
 import { EventRow } from './EventRow';
+import { payloadLines } from './taskAttention';
 import {
   assumedAnswers,
   eventCost,
   formatDuration,
-  KIND_LABEL,
   resultCards,
   resultRows,
   resultSummary,
+  taskKindName,
   taskRerunInput,
   taskTitle,
 } from './taskDetail';
@@ -121,6 +124,22 @@ function ResultCard({ item }: { item: Record<string, unknown> }) {
 function Asked({ task }: { task: AgentTask }) {
   const p = task.payload;
   switch (task.kind) {
+    case 'expert_task': {
+      const lines = task.about ? payloadLines(task) : [];
+      return lines.length === 0 ? null : (
+        <section className="ag-sec">
+          <h3 className="ag-sec-h">What was asked</h3>
+          <dl className="ag-kv">
+            {lines.map((line) => (
+              <div className="ag-kv-row" key={line.label}>
+                <dt>{line.label}</dt>
+                <dd>{line.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      );
+    }
     case 'linkedin_apply': {
       const url = displayText(p['jobUrl']);
       const title = displayText(p['title']);
@@ -373,7 +392,12 @@ export function TaskDetail({ task, onClose, onChanged }: TaskDetailProps) {
     setBusy(true);
     setActionError(null);
     try {
-      await createAgentTask(input);
+      if (input.kind === 'expert_task') {
+        const { expert, task: name, input: form } = input.payload;
+        await startExpertTask(expert, name, form);
+      } else {
+        await createAgentTask(input);
+      }
       onChanged();
       close();
     } catch (err) {
@@ -396,8 +420,8 @@ export function TaskDetail({ task, onClose, onChanged }: TaskDetailProps) {
     }
   };
 
-  const label = KIND_LABEL[task.kind];
-  const title = taskTitle(task) || label.name;
+  const kindName = taskKindName(task);
+  const title = taskTitle(task) || kindName;
   const duration = formatDuration(task.startedAt, task.finishedAt);
   const timingRows = [
     { label: 'Created', value: localTime(task.createdAt) },
@@ -413,15 +437,18 @@ export function TaskDetail({ task, onClose, onChanged }: TaskDetailProps) {
   const errorEvents = events.filter((event) => event.type === 'error');
   const hasResult = task.result !== null && Object.keys(task.result).length > 0;
   const raw = task.result === null ? '' : rawJson(task.result);
+  const unclear = task.effectState === 'unknown';
   const canRerun =
-    (task.status === 'failed' || task.status === 'cancelled') && taskRerunInput(task) !== null;
+    !unclear &&
+    (task.status === 'failed' || task.status === 'cancelled') &&
+    taskRerunInput(task) !== null;
 
   return (
     <div className="ag-drawer-veil">
       <div className="ag-drawer" role="dialog" aria-modal="true" aria-labelledby="ag-drawer-title">
         <header className="ag-drawer-head">
           <div className="ag-drawer-head-main">
-            <p className="ag-drawer-kind">{label.name}</p>
+            <p className="ag-drawer-kind">{kindName}</p>
             <h2 id="ag-drawer-title" className="ag-drawer-title">
               {title}
             </h2>
@@ -462,6 +489,8 @@ export function TaskDetail({ task, onClose, onChanged }: TaskDetailProps) {
               )}
             </dl>
           </section>
+
+          <TaskAttention task={task} onChanged={onChanged} />
 
           <Asked task={task} />
 

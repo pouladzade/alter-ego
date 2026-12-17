@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "required": ["job_url"],
+  "properties": {
+    "job_url": {
+      "type": "string",
+      "format": "uri",
+      "title": "Link to the job",
+      "description": "The page of the job on LinkedIn."
+    },
+    "title": {
+      "type": "string",
+      "title": "Job title",
+      "maxLength": 120
+    },
+    "company": {
+      "type": "string",
+      "title": "Company",
+      "maxLength": 120
+    },
+    "answers": {
+      "type": "array",
+      "title": "Answers for this job",
+      "description": "Used before anything else when the form asks.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          }
+        }
+      }
+    }
+  }
+}

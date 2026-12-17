@@ -1,7 +1,7 @@
 # Security and authority
 
-Specification established 2026-12-12; reviewed 2026-12-13. Intended behavior,
-not an implemented product feature.
+Specification established 2026-12-12; reviewed 2026-12-17. Intended behavior, except where a
+section says it is implemented.
 
 ## Threat model and honest limits
 
@@ -23,9 +23,33 @@ Honest limits:
   by prompts. Every policy below has an implementation gate and a test
   ([12](12-roadmap-validation.md)).
 - Disclosed data leaves the system's control; external sites may retain or
-  mishandle it. Disclosure decisions are the owner's to approve.
+  mishandle it. What may go to whom is the owner's decision, by a limit, a sharing rule, or an
+  approval.
+
+## Full autonomy within limits
+
+Owner decision, 2026-12-17. An effect can be authorised in two ways:
+
+| Mode      | Authorised by                     | Bound to                              |
+| --------- | --------------------------------- | ------------------------------------- |
+| **Alone** | A `limit_rule` the owner set      | Effect, count, money, site, recipient |
+| **Ask**   | An approval of this exact content | The snapshot hash, as described below |
+
+Both pass the same limit gate, in code, at the moment of the effect, and both are
+recorded in the effect ledger. The gate's twelve checks are in [28](28-expert-specification.md). This replaces "every external
+effect needs an exact approval". Only the owner can loosen a limit; no model has a tool
+for it.
+
+**Today's gap (2026-12-17).** Limits are checked when a task starts, by its kind. Inside a
+running session only the prompt restrains the browser agent, the chat agent can change the
+limits, failed submissions are not counted, and a message relayed to a running read task
+can ask it to send. Closing this is phase 1 of the roadmap
+([12](12-roadmap-validation.md)) and comes before unattended use.
 
 ## Four separate checks
+
+The limit gate is how `disclose` and `act` are decided for experts. `read` and `process` follow from
+what the expert declared in `needs` and what the vault and field classes allow.
 
 Authorization is four independent decisions, evaluated at the moment of use:
 
@@ -90,6 +114,10 @@ fingerprint of recipients, target, and content) ([04](04-data-model.md)).
 
 ## Isolation gates (implementation, not prompts)
 
+Targets, not the state today. Today one signed-in browser profile serves LinkedIn and Gmail, and
+there is no network allowlist. The shell capability adds a real sandbox
+([27](27-expert-platform.md)).
+
 | Gate                 | Requirement                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Process isolation    | Worker and helper processes get their own working directory, a restricted environment, and no default vault access. This scopes configuration and reduces accidental leakage; it is not filesystem isolation.                                                                                                                                                                                                                                                                  |
@@ -124,10 +152,16 @@ local or remote caller.
 - **Sessions.** On setup/sign-in the server issues a random session token and a
   session-bound CSRF token. Only their SHA-256 hashes are stored
   (`owner_session`); the raw tokens travel once in the `HttpOnly;
-SameSite=Strict` cookie and the JSON response body respectively. Every
+SameSite=Strict` cookie and the JSON response body respectively. The CSRF token follows
+  from the session token (HMAC), so a second window of the same sign-in gets the same one and
+  does not lock out the first. Every
   non-public request re-derives the hash and validates the session is present,
   non-revoked, and non-expired. A caller-supplied header or principal is never
   treated as proof of owner identity.
+- **How long.** In a browser a session ends after one hour. In the desktop window it lasts until the owner signs out
+  (owner's decision, 2026-12-17); it is renewed for 400 days each time the window loads the app. Who can use the
+  unlocked laptop can then use the clone. The session token lies in the window's folder
+  (`~/.config/alter-ego-window`), readable only by the owner's account, like the database.
 - **First-launch bootstrap (origin/Host gate).** Public state-changing routes
   (`POST /api/auth/setup` and `/api/auth/signin`) are not exempt from origin
   checks. Each such request must (1) carry a loopback `Host` header on the
@@ -150,6 +184,9 @@ SameSite=Strict` cookie and the JSON response body respectively. Every
   non-loopback `Origin` header. Combined with `SameSite=Strict` cookies this
   blocks cross-site request forgery and cross-origin requests from other
   processes on the machine.
+- **Desktop window.** The Electron window has the same rights as a browser tab: it signs in like one, shows only the
+  loopback address, keeps the sandbox on, and exposes four functions to the page, none of which reads files or starts a
+  program other than the app's own service ([16](16-operations.md)).
 - **Loopback binding.** The API refuses to bind to a non-loopback host
   (`127.0.0.1`, `::1`, `localhost`); a public/network bind is not part of this
   deployment mode. Only `health` and the auth `setup`/`signin`/`status`
@@ -166,14 +203,17 @@ substitute for the later remote-access mode with TLS.
 passphrase-encrypted configuration created by the installer, never in the
 repository.
 
-**Proposed at-rest encryption**: the vault (and optionally the database) is
-encrypted with a key derived from an owner passphrase (Argon2) and unlocked at
-launch. Honest limits: this protects against casual disk access and lost-media
-disclosure, not against a process running with the key loaded; backup
-encryption uses a separate backup key whose loss makes the backup unreadable;
-key rotation is a deliberate migration, not a silent operation. These choices
-are proposals to review with the owner, not settled decisions
-([13](13-decisions.md)).
+**Designed at-rest encryption** ([26](26-file-system.md)): original files are encrypted
+per file. Documents and the vault have separate keys, each unlocked by the passphrase (scrypt) or
+a printed recovery code. Documents unlock at sign-in. The vault (passwords, cards, identity,
+deeds, health) needs the passphrase again or a one-task pass, and its text never enters the main
+database. Text of ordinary documents, tax papers included, does. The main database itself stays readable, so full-disk encryption is the
+required baseline. This protects a lost laptop or a leaked export, not a running,
+unlocked app. Not built: today neither the database nor the document store is encrypted.
+
+**AI models run at a provider.** Field classes decide what may be sent. Values such as
+passwords, card numbers, passport numbers and IBANs are filled in by the app, never by the model,
+and a vault item only on the site tied to it.
 
 ## Audit
 

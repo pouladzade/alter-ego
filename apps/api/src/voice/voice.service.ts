@@ -3,9 +3,20 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { VoiceStatus, VoiceTranscribeResult } from '@alter-ego/shared';
+import type {
+  SpeakerChoice,
+  SpeakingSettings,
+  SpeakRequest,
+  SpeechChoice,
+  SpeechSettings,
+  VoiceStatus,
+  VoiceTranscribeResult,
+} from '@alter-ego/shared';
+import { AuditRepository } from '@alter-ego/storage';
 import { requireOwner, type AuthorizationContext } from '../authorization/authorization-context';
-import { AppException, transcriptionFailed, unsupportedMediaType } from '../errors';
+import { AppException, transcriptionFailed, unsupportedMediaType, validation } from '../errors';
+import { TextToSpeech } from './text-to-speech';
+import { SpeechToText } from './transcriber';
 import type { Transcriber } from './transcriber';
 import {
   extensionForMediaType,
@@ -35,6 +46,10 @@ export class VoiceService {
   constructor(
     @Inject(TRANSCRIBER) private readonly transcriber: Transcriber,
     @Inject(VOICE_TEMP_DIR) private readonly tempDir: string,
+    @Inject(SpeechToText) private readonly speech: Pick<SpeechToText, 'settings' | 'choose'>,
+    @Inject(TextToSpeech)
+    private readonly speaking: Pick<TextToSpeech, 'settings' | 'choose' | 'prepare' | 'speak'>,
+    @Inject(AuditRepository) private readonly audit: Pick<AuditRepository, 'record'>,
   ) {
     mkdirSync(this.tempDir, { recursive: true, mode: 0o700 });
   }
@@ -42,6 +57,68 @@ export class VoiceService {
   status(ctx: AuthorizationContext): VoiceStatus {
     requireOwner(ctx);
     return this.transcriber.status();
+  }
+
+  settings(ctx: AuthorizationContext): SpeechSettings {
+    requireOwner(ctx);
+    return this.speech.settings();
+  }
+
+  /** Which engine listens, from the next sentence on. */
+  choose(ctx: AuthorizationContext, choice: SpeechChoice): SpeechSettings {
+    requireOwner(ctx);
+    const refused = this.speech.choose(choice);
+    if (refused !== null) {
+      throw validation(refused);
+    }
+    this.audit.record({
+      actor: 'owner',
+      action: 'voice.engine.chosen',
+      decision: 'allow',
+      targetType: 'voice',
+      targetId: choice.engine,
+      reason: JSON.stringify(choice),
+    });
+    return this.speech.settings();
+  }
+
+  speakingSettings(ctx: AuthorizationContext): SpeakingSettings {
+    requireOwner(ctx);
+    return this.speaking.settings();
+  }
+
+  /** Which voice reads replies aloud, from the next reply on. */
+  chooseSpeaker(ctx: AuthorizationContext, choice: SpeakerChoice): SpeakingSettings {
+    requireOwner(ctx);
+    const refused = this.speaking.choose(choice);
+    if (refused !== null) {
+      throw validation(refused);
+    }
+    this.audit.record({
+      actor: 'owner',
+      action: 'voice.speaker.chosen',
+      decision: 'allow',
+      targetType: 'voice',
+      targetId: choice.speaker,
+      reason: JSON.stringify(choice),
+    });
+    return this.speaking.settings();
+  }
+
+  /** Starts loading the voice and does not wait for it. */
+  prepareSpeaking(ctx: AuthorizationContext): void {
+    requireOwner(ctx);
+    void this.speaking.prepare();
+  }
+
+  /** Sound of one part of a reply; null when the browser is to read it. Nothing is stored; the log gets only how long it took. */
+  speak(
+    ctx: AuthorizationContext,
+    { text, language }: SpeakRequest,
+    signal: AbortSignal,
+  ): Promise<Buffer | null> {
+    requireOwner(ctx);
+    return this.speaking.speak(text, language, signal);
   }
 
   async transcribe(

@@ -1,0 +1,39 @@
+{
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "title": "Job"
+    },
+    "company": {
+      "type": "string",
+      "title": "Company"
+    },
+    "link": {
+      "type": "string",
+      "format": "uri",
+      "title": "Link"
+    },
+    "website": {
+      "type": "string",
+      "title": "Website that got the application"
+    },
+    "assumed": {
+      "type": "array",
+      "title": "Answers it chose itself",
+      "items": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          }
+        }
+      }
+    }
+  }
+}

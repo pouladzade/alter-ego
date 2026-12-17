@@ -2,6 +2,10 @@
 
 <!-- What changed and why. Keep it factual and scoped to this change. -->
 
+## Issue
+
+<!-- Closes #N (one issue per pull request) -->
+
 ## Breaking changes
 
 None

@@ -1,41 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { guessLanguage } from './speechLanguage';
-
-const STORAGE_KEY = 'alter-ego.speak-replies';
-const VOICE_WAIT_MS = 1500;
-
-function supported(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window;
-}
-
-/** Browsers load their voice list late; wait briefly for it instead of speaking into nothing. */
-function loadVoices(): Promise<SpeechSynthesisVoice[]> {
-  const now = window.speechSynthesis.getVoices();
-  if (now.length > 0) return Promise.resolve(now);
-  return new Promise((resolve) => {
-    const synth = window.speechSynthesis;
-    const done = () => {
-      synth.removeEventListener('voiceschanged', done);
-      clearTimeout(timer);
-      resolve(synth.getVoices());
-    };
-    const timer = setTimeout(done, VOICE_WAIT_MS);
-    synth.addEventListener('voiceschanged', done);
-  });
-}
-
-/** The best installed voice for a language tag like de-DE: exact match, then same language. */
-export function pickVoice(
-  voices: readonly SpeechSynthesisVoice[],
-  lang: string,
-): SpeechSynthesisVoice | undefined {
-  const wanted = lang.toLowerCase().replace('_', '-');
-  const base = wanted.split('-')[0];
-  return (
-    voices.find((v) => v.lang.toLowerCase().replace('_', '-') === wanted) ??
-    voices.find((v) => v.lang.toLowerCase().replace('_', '-').split('-')[0] === base)
-  );
-}
+import { useCallback, useState } from 'react';
+import { prepareSpeech } from '../api/voice';
+import { readAloud, stopReading } from './readAloud';
+import { canSpeak, setSound, soundOn, useSound } from './soundSetting';
+import { pageLog } from '../core/log';
+import { speakable } from './speakable';
 
 export interface SpokenReplies {
   supported: boolean;
@@ -43,83 +11,54 @@ export interface SpokenReplies {
   /** Why the last attempt to speak did not work, or null. */
   error: string | null;
   setEnabled: (on: boolean) => void;
+  /** Gets the voice ready while a reply is being written, so that it starts without a wait. */
+  prepare: () => void;
   /** Reads text aloud; resolves when it has finished (or at once when off). */
   speak: (text: string) => Promise<void>;
-  /** Reads a short sample, even when replies are off, so the owner can check the voice. */
-  test: () => Promise<void>;
+  /** Reads one sentence of the app itself, whatever the setting. */
+  say: (text: string) => Promise<void>;
   cancel: () => void;
 }
 
-/** Spoken replies through the browser's built-in voices; off by default. */
+/** Replies read aloud; off by default. Which voice reads them is chosen in Settings. */
 export function useSpokenReplies(): SpokenReplies {
-  const [enabled, setEnabledState] = useState(
-    () => supported() && localStorage.getItem(STORAGE_KEY) === 'on',
-  );
+  const enabled = useSound();
   const [error, setError] = useState<string | null>(null);
-  const enabledRef = useRef(enabled);
-  enabledRef.current = enabled;
 
-  const cancel = useCallback(() => {
-    if (supported()) window.speechSynthesis.cancel();
+  const setEnabled = useCallback((on: boolean) => {
+    setSound(on);
+    setError(null);
   }, []);
 
-  const setEnabled = useCallback(
-    (on: boolean) => {
-      setEnabledState(on);
-      localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off');
-      if (!on) cancel();
-      setError(null);
-    },
-    [cancel],
-  );
-
   const say = useCallback(async (text: string): Promise<void> => {
-    if (!supported() || text.trim().length === 0) return;
-    const voices = await loadVoices();
-    const lang = guessLanguage(text);
-    const voice = pickVoice(voices, lang);
-    if (voices.length === 0) {
-      setError(
-        'This browser has no speech voices, so nothing can be read aloud. On Linux, install speech-dispatcher and espeak-ng, then restart the browser.',
-      );
-      return;
-    }
-    if (!voice) {
-      setError(`This browser has no ${lang.startsWith('de') ? 'German' : 'English'} voice.`);
-      return;
-    }
+    if (!canSpeak()) return;
     setError(null);
-    await new Promise<void>((resolve) => {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = voice.lang;
-      utterance.voice = voice;
-      // Some engines never report the end; do not hang hands-free forever.
-      const guard = setTimeout(resolve, 10_000 + text.length * 120);
-      const finish = () => {
-        clearTimeout(guard);
-        resolve();
-      };
-      utterance.onend = finish;
-      utterance.onerror = (event) => {
-        if (event.error !== 'canceled' && event.error !== 'interrupted') {
-          setError(`The browser could not speak the reply (${event.error}).`);
-        }
-        finish();
-      };
-      // A queued utterance from before would block this one in some engines.
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(utterance);
-    });
+    try {
+      await readAloud(text);
+    } catch (problem) {
+      const message = problem instanceof Error ? problem.message : String(problem);
+      pageLog.write('warn', 'voice', `Could not read aloud: ${message}`);
+      setError(message);
+    }
   }, []);
 
   const speak = useCallback(
-    (text: string) => (enabledRef.current ? say(text) : Promise.resolve()),
+    (text: string) => (soundOn() ? say(speakable(text)) : Promise.resolve()),
     [say],
   );
 
-  const test = useCallback(() => say('This is how replies will sound.'), [say]);
+  const prepare = useCallback(() => {
+    if (soundOn()) prepareSpeech();
+  }, []);
 
-  useEffect(() => cancel, [cancel]);
-
-  return { supported: supported(), enabled, error, setEnabled, speak, test, cancel };
+  return {
+    supported: canSpeak(),
+    enabled,
+    error,
+    setEnabled,
+    prepare,
+    speak,
+    say,
+    cancel: stopReading,
+  };
 }

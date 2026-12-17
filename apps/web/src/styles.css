@@ -81,7 +81,7 @@ body {
   margin: 0 auto;
   width: 100%;
   padding: 1.5rem 2rem;
-  max-width: 780px;
+  max-width: var(--page-max);
 }
 
 .muted {
@@ -230,6 +230,14 @@ button {
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
   background: var(--surface-raised);
+}
+
+.auth-stop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 1.5rem;
 }
 
 .auth-panel form {
@@ -429,6 +437,8 @@ button {
 
 /* Full-bleed views (the agent board) supply their own padding and background. */
 .main.main-bleed {
+  flex: 1;
+  display: flex;
   padding: 0;
   max-width: none;
 }

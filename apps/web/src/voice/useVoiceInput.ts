@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchVoiceStatus, transcribeAudio } from '../api/voice';
+import { pageLog } from '../core/log';
+import { reportLevel, setListening } from '../core/voiceActivity';
 
 export type VoicePhase = 'idle' | 'recording' | 'transcribing';
 
@@ -89,9 +91,19 @@ export function useVoiceInput(
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     recorder.current = null;
+    setListening(false);
   }, []);
 
-  useEffect(() => release, [release]);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      // Closed while it recorded: nobody will read the text.
+      gone.current = true;
+      discard.current = true;
+      release();
+    };
+  }, [release]);
 
   /** Stops the recording by itself after the speaker goes quiet, or when nobody speaks. */
   const watchLevel = useCallback((media: MediaStream, finish: () => void) => {
@@ -110,7 +122,9 @@ export function useVoiceInput(
       let sum = 0;
       for (const v of samples) sum += v * v;
       const now = Date.now();
-      if (Math.sqrt(sum / samples.length) > SPEECH_LEVEL) {
+      const loudness = Math.sqrt(sum / samples.length);
+      reportLevel(Math.min(1, loudness * 5));
+      if (loudness > SPEECH_LEVEL) {
         heardSpeech.current = true;
         lastVoice = now;
       }
@@ -131,6 +145,10 @@ export function useVoiceInput(
     const mimeType = pickMimeType();
     try {
       const media = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (gone.current) {
+        media.getTracks().forEach((track) => track.stop());
+        return;
+      }
       stream.current = media;
       const chunks: Blob[] = [];
       const rec = new MediaRecorder(media, mimeType ? { mimeType } : undefined);
@@ -153,10 +171,16 @@ export function useVoiceInput(
         void transcribeAudio(clip)
           .then((result) => {
             const text = result.text.trim();
-            if (text.length === 0) setError('No speech was detected. Try again.');
-            else onTranscriptRef.current(text);
+            if (text.length === 0) {
+              pageLog.write('info', 'voice', 'Nothing was understood in the clip');
+              setError('No speech was detected. Try again.');
+            } else onTranscriptRef.current(text);
           })
-          .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+          .catch((err: unknown) => {
+            const message = err instanceof Error ? err.message : String(err);
+            pageLog.write('warn', 'voice', `Not understood: ${message}`);
+            setError(message);
+          })
           .finally(() => setPhase('idle'));
       };
       rec.start();
@@ -166,9 +190,12 @@ export function useVoiceInput(
         if (rec.state === 'recording') rec.stop();
       });
       setPhase('recording');
+      setListening(true);
+      pageLog.write('debug', 'voice', 'Listening');
     } catch (err) {
       release();
       setPhase('idle');
+      pageLog.write('warn', 'voice', `The microphone could not be opened: ${String(err)}`);
       setError(
         err instanceof DOMException && err.name === 'NotAllowedError'
           ? 'Microphone access was blocked. Allow it in the browser to use voice.'

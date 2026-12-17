@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "properties": {
+    "prefer": {
+      "type": "string",
+      "title": "People you want to know",
+      "description": "Used when you leave it to the clone.",
+      "view": "long_text",
+      "maxLength": 1000
+    },
+    "avoid": {
+      "type": "array",
+      "title": "Companies to leave out",
+      "items": {
+        "type": "string",
+        "maxLength": 120
+      }
+    }
+  }
+}

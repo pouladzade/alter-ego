@@ -18,13 +18,13 @@ function event(overrides: Partial<AgentEvent>): AgentEvent {
 const running: RunnerStatus = { state: 'running', taskId: 't1' };
 
 describe('domainForTool', () => {
-  it('maps browser tools to mail-jobs and assistant tools to their domain', () => {
-    expect(domainForTool('playwright__browser_navigate')).toBe('mail-jobs');
+  it('maps browser tools to the experts and assistant tools to their domain', () => {
+    expect(domainForTool('playwright__browser_navigate')).toBe('experts');
     expect(domainForTool('memory_add_fact')).toBe('memory');
     expect(domainForTool('documents_list')).toBe('documents');
     expect(domainForTool('cases_list')).toBe('cases');
-    expect(domainForTool('list_tasks')).toBe('activity');
-    expect(domainForTool('tell_browser_agent')).toBe('chat');
+    expect(domainForTool('list_tasks')).toBe('tasks');
+    expect(domainForTool('tell_browser_agent')).toBe('tasks');
   });
 
   it('returns null for unknown or empty tool names', () => {
@@ -96,7 +96,7 @@ describe('cortexState', () => {
     ];
     expect(cortexState(events, running)).toEqual({
       kind: 'error',
-      domain: 'mail-jobs',
+      domain: 'experts',
       detail: 'CAPTCHA shown',
     });
   });

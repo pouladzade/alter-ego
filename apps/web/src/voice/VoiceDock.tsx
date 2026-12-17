@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fetchRunner, stopRunner, updateAgentSettings } from '../api/agent';
 import { Icon } from '../components/Icon';
 import { HeardCard } from './HeardCard';
@@ -17,6 +17,13 @@ interface VoiceDockProps {
   onEdit: (text: string) => void;
   /** Shared spoken-reply state, when the surface also reads replies to typed messages. */
   spoken?: SpokenReplies;
+  /** Only the microphone and hands-free, and nothing while voice is not set up. */
+  compact?: boolean;
+  /**
+   * How often the key to talk was pressed (the small window on the desktop). Each press starts
+   * to listen or ends the sentence, and what was heard is sent after the same 3 seconds as in hands-free.
+   */
+  presses?: number;
 }
 
 /**
@@ -25,7 +32,14 @@ interface VoiceDockProps {
  * skip the model, optional spoken replies, and a hands-free mode. Hands-free
  * is refused while the agent is working on tasks.
  */
-export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: VoiceDockProps) {
+export function VoiceDock({
+  disabled = false,
+  onSend,
+  onEdit,
+  spoken: shared,
+  compact = false,
+  presses,
+}: VoiceDockProps) {
   const [heard, setHeard] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [handsFree, setHandsFree] = useState(false);
@@ -75,6 +89,25 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
   );
   voiceRef.current = voice;
 
+  const listen = (): void => {
+    // It would hear itself.
+    spoken.cancel();
+    spoken.prepare();
+    void voice.start();
+  };
+
+  const pressed = useRef(0);
+  useEffect(() => {
+    if (presses === undefined || presses === pressed.current || !voice.available) return;
+    pressed.current = presses;
+    if (voice.phase === 'recording') {
+      voice.stop();
+    } else if (voice.phase === 'idle' && !busy) {
+      setHeard(null);
+      listen();
+    }
+  });
+
   /** Hands-free listens only while the agent is not working on tasks. */
   async function listenIfAllowed(): Promise<void> {
     try {
@@ -89,6 +122,7 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
       setNote('The agent state could not be read, so hands-free is off.');
       return;
     }
+    spoken.prepare();
     void voice.start();
   }
 
@@ -108,6 +142,8 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
 
   const recording = voice.phase === 'recording';
 
+  if (compact && !voice.available) return null;
+
   return (
     <div className="voice-dock">
       <div className="row-actions">
@@ -118,31 +154,39 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
           aria-pressed={recording}
           aria-label={recording ? 'Stop recording' : 'Speak a message'}
           title={voice.available ? 'Speak a message' : (voice.reason ?? 'Voice input is off')}
-          onClick={() => (recording ? voice.stop() : void voice.start())}
-        >
-          <Icon name={recording ? 'stop' : 'mic'} size="sm" />
-        </button>
-        <button
-          type="button"
-          className="btn"
-          aria-pressed={handsFree}
-          disabled={!voice.available || disabled || busy}
-          title="Keep listening after each reply. You see what was heard for 3 seconds before it is sent."
           onClick={() => {
-            if (handsFree) {
-              setHandsFree(false);
-              voice.cancel();
-              spoken.cancel();
+            if (recording) {
+              voice.stop();
             } else {
-              setHandsFree(true);
-              setHeard(null);
-              void listenIfAllowed();
+              listen();
             }
           }}
         >
-          {handsFree ? 'Stop hands-free' : 'Hands-free'}
+          <Icon name={recording ? 'stop' : 'mic'} size="sm" />
         </button>
-        {spoken.supported && (
+        {presses === undefined && (
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={handsFree}
+            disabled={!voice.available || disabled || busy}
+            title="Keep listening after each reply. You see what was heard for 3 seconds before it is sent."
+            onClick={() => {
+              if (handsFree) {
+                setHandsFree(false);
+                voice.cancel();
+                spoken.cancel();
+              } else {
+                setHandsFree(true);
+                setHeard(null);
+                void listenIfAllowed();
+              }
+            }}
+          >
+            {handsFree ? 'Stop hands-free' : 'Hands-free'}
+          </button>
+        )}
+        {!compact && spoken.supported && (
           <label className="muted-note">
             <input
               type="checkbox"
@@ -152,8 +196,12 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
             Read replies aloud
           </label>
         )}
-        {spoken.supported && (
-          <button type="button" className="btn" onClick={() => void spoken.test()}>
+        {!compact && spoken.supported && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void spoken.say('This is how replies will sound.')}
+          >
             Test voice
           </button>
         )}
@@ -173,7 +221,7 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
       {heard !== null && (
         <HeardCard
           text={heard}
-          autoSendSeconds={handsFree ? 3 : null}
+          autoSendSeconds={handsFree || presses !== undefined ? 3 : null}
           onSend={() => void send(heard)}
           onEdit={() => {
             onEdit(heard);

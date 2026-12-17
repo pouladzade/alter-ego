@@ -1,18 +1,120 @@
 # Active context — alter-ego
 
-Updated **2026-12-16** (embeddings built). This file records current engineering state; the
+Updated **2026-12-17** (new direction and design). This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
-## Latest state (2026-12-16, end of day)
+## Latest state (2026-12-17)
+
+- **Release 0.3.0 (2026-12-17):** the owner approved publishing everything since 0.2.0 (the local branches up to
+  `feat/system-log`) as 0.3.0: one pull request into `main`, tag `v0.3.0`, GitHub release with the changelog.
+- **System log (branch `feat/system-log`, local):** the owner asked for a comprehensive log of backend and frontend
+  (2026-12-17); the Problems page alone was not that. One timeline in `logs/system/<day>.jsonl` plus the window's own
+  folder; writer and reader `apps/api/src/logs/system-log.ts`, requests `request-log.ts`, experts `agent-log.ts`, page
+  `apps/web/src/core/log.ts`, window `apps/desktop/src/log.ts` and `note.ts`. Screen Control, Log; chat tool
+  `read_log` ([16](../16-operations.md), The system log). Not yet: a screenshot and page text of a failed task.
+- **Desktop app (branch `feat/desktop-app`, local):** agreed with the owner 2026-12-17 in three steps: 1 the app as a
+  service that always runs ([16](../16-operations.md)); 2 an own window (Electron, only a window on the service) with
+  an icon near the clock; 3 a key to talk to it from any program. All three are built. The engine never runs inside Electron (`apps/desktop` is only a window). Ubuntu needs one permission from the owner (AppArmor file); opening the window asks for it (`open-window.sh`), because without it Electron aborts at once. The window stays signed in until the owner signs out (decided 2026-12-17); browser tabs end after one hour.
+- **Speaking voice (branch `feat/speaking-voice`, local):** Chatterbox reads replies aloud, chosen by the owner by
+  ear; the browser's voice is the stand-in. Layer: `speakers.ts`, `local-worker.ts`, `text-to-speech.ts` in
+  `apps/api/src/voice/`, program in `apps/api/workers/`, page side `apps/web/src/voice/readAloud.ts`
+  ([16](../16-operations.md), Voice). Settings separates Listening and Speaking.
+- **Speech engines (branch `feat/speech-engines`, local):** Parakeet v3 and Whisper behind one layer
+  (`apps/api/src/voice/engines.ts`), switch in Settings ([16](../16-operations.md), Voice).
+- **Applications on company websites (branch `feat/company-applications`, local):** task `apply-company` of the jobs
+  expert, with two new parts of the contract, `follow` and `uploads` ([28](../28-expert-specification.md), section 3).
+  The gate keeps a trail of websites (`trail.ts`). Verified with the real browser tool and the real agent on made-up
+  pages; not yet on a real company website. Open: websites that insist on an account, cover letters as a file.
+- **The runner goes on by itself (branch `feat/keep-going`, local):** after breaks, restarts, the count of the day and a
+  used-up subscription ([16](../16-operations.md), Restart behavior).
+- **Memory page rebuilt (branch `feat/memory-page`, local):** plain words instead of fields and types. Deciding
+  about a replaced fact gave a 500; now the server answers 409 and the page does not offer it. Documents, Cases and
+  Access still have their old content.
+- **Model and account in Settings (branch `feat/model-settings`, local):** `apps/api/src/models/`. The login stays
+  the one of Claude Code; API keys in the environment are kept away from it ([20](../20-browser-agent.md)).
+- **New direction from the owner:** digital clone, installable experts, full autonomy within
+  owner limits, an own file format, a vault for secrets only, rules for documents and photos
+  ([13](../13-decisions.md), "Owner decisions of 2026-12-17").
+- **Main prototype (owner, 2026-12-17):** email and LinkedIn job applications, as the first two experts. Phases 1
+  and 2 deliver it; Linux and the others come after ([28](../28-expert-specification.md), section 10).
+- **Page design (2026-12-17):** `design/cortex/cortex-prototype.html` shows the animated core, five areas, and the
+  pages of jobs, email and shopping drawn from JSON by one code. Fictional data, not connected to the app.
+- **Safe base built (phase 1, branch `feat/safe-base`, local):** gate at the moment of sending, effect
+  ledger (migration 014), Stop without a session, checked backup before migrations, pinned browser tool
+  0.0.87, chat may only tighten limits. Verified with the real browser tool and the real agent on made-up
+  pages (opt-in `browser-gate.live.spec.ts`). Not yet run on the real sites: the first real
+  application after the update is the owner's, from the Agent board. Found on the way: a button with an icon has no name of its own in the page file, so its
+  visible text counts.
+- **Experts built (phase 2, same branch, local):** `apps/api/src/experts/` loads `experts/*`, keeps the
+  limits per expert (migration 015) and writes the task brief. `ExpertLimits` is asked when a task
+  starts and before the final button; `AgentService` cannot be built without it. The total lives only
+  in `agent_settings`. The real agent applied and sent an email on made-up pages with the new
+  briefs. The first try failed because the brief did not name the website; the core now adds the sites.
+- **Clean structure (2026-12-17, after the owner's first look):** the old board looked like a job tool
+  with everything on one page. Now each thing has one place ([08](../08-interaction-ui.md)): Home is the
+  core, the experts around it (from the server, with the `icon` of their file) and the conversation.
+  `AgentView`, `AgentLive` and `MailJobsView` became `HomeView`, `Conversation`, `TasksView`,
+  `ActivityLog`, `LimitsView` and `ProfileView`. Found on the way: an effect that returned
+  `window.scrollTo(...)` emptied the page in the newest Chrome, because it now returns a promise.
+- **Clone test (2026-12-17, made-up person, real model):** 14 of 20, then 15 of 20 after the search fix.
+  What still fails is only length: answers are too chatty. That belongs to voice (phase 5).
+- **Experts carried out from files, roles and rules (2026-12-17, branch `feat/experts-carry-out`, local):** one
+  task kind `expert_task` (migration 016), a `TaskPlan` made from the manifest tells gate and ledger what
+  is allowed, and one task can do several counted actions (`each`). `experts/network` connects the
+  owner with people on LinkedIn. Roles are in the database, not in files, because a backup covers the
+  database and the vault only. The chat moved to its own `AssistantModule` (it needs agent and experts). Verified with
+  the real browser tool and agent on made-up pages; not yet on the real site. Found on the way: the agent
+  returned a list as one text until the brief described the shape of the result.
+- **The expert file in the owner's hands (2026-12-17, branch `feat/expert-files`, local):** File tab with an
+  editor (CodeMirror, loaded only when opened), Install page, copy, download, go back, remove. `.expert` is a
+  plain tar of text files (`expert-archive.ts`, own small reader, nothing is unpacked to disk); stored in
+  `expert_package` (migration 017). `ExpertFilesService` is used only by the owner's routes. Walked through in
+  a throwaway copy with made-up data.
+- **Chat and sound (2026-12-17, branch `feat/chat-and-sound`, local):** `RichText` (react-markdown, no HTML, no
+  pictures), one sound setting in `voice/soundSetting.ts`, new Home layout while there is a talk, shorter
+  answers by prompt. First real network run by the owner: 3 of 10 sent; the early stop came from the
+  30-second maximum of the wait tool and is fixed in the words of the gate and the core rules. Home shows the whole
+  conversation; steps and messages are counted apart; after a restart the last 30 messages go into the first turn
+  (`earlier-talk.ts`).
+- **Schedules (2026-12-17, branch `feat/schedules`, local):** `apps/api/src/schedules/` with a 20-second clock, table
+  `schedule` (migration 018), routes, four chat tools, "At set times" in the start form and a Schedule page. The clock
+  acts with `standingOrderContext`, only for rows an owner context wrote. Checked with made-up time in tests, the
+  pages in a throwaway copy, and the real chat model on made-up data. Not yet seen: a scheduled run on a real site.
+- **Planned work made safer (2026-12-17, branch `feat/safe-checks`, local):** the clock uses `AgentRunner.startOnly`, so
+  only its own tasks run; Start during such a run widens it to the whole queue (`onlyPlanned` in the runner status).
+  Reports of planned work carry `source: schedule` and the task id; `earlier-talk.ts` gives the chat agent the id and not the text.
+- **Long pages (2026-12-17, branch `feat/safe-checks`, local):** the model's client replaces an answer over 25k tokens with a
+  note, so the gate never saw the page and refused every new button; two real applications failed. The gate now turns every
+  `browser_snapshot` into `{filename: '<auto>'}`. Reproduced 3 of 3 with the real agent on a made-up huge page, then 2 of 2 applied.
+- **Problems page (2026-12-17, branch `feat/error-log`, local):** `apps/api/src/problems/`, a JSON-lines file plus the errors of
+  `agent_event`. Nest's own logger was off before, so faults left no trace.
+- **Reports and next steps (2026-12-17, branch `feat/reports-back`, local):** `apps/api/src/reports/`, migration 019, tool
+  `when_done`. Checked with the real chat model and pretend work (`assistant.live.spec.ts`, opt-in `ALTER_EGO_CHAT_TEST=1`).
+- **OCR planned** for phase 4 ([05](../05-documents-retrieval.md)), not built.
+- **Checks and connectors designed, not built:** [29](../29-checks-and-connectors.md). First slice: memory of what was seen.
+  To test first: whether a Gmail page gives a stable address per message. The Gmail API for reading waits for the owner.
+- **Not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,
+  `.vault`, `.expert`), [27](../27-expert-platform.md) (experts, effects, limits), [28](../28-expert-specification.md) (the expert contract), and a new
+  seven-phase roadmap ([12](../12-roadmap-validation.md)). All affected documents were updated
+  on branch `docs/clone-architecture`. Not merged.
+- **Open work is on the private board** ([alter-ego](https://github.com/users/pouladzade/projects/1), created 2026-12-17, 25 drafts). This file
+  keeps no task list ([25](../25-backlog-practice.md)).
+- **Architecture review findings** about limits, repeats, Stop and backups are closed
+  ([20](../20-browser-agent.md)). Still open: text after the first 512 tokens of a page is invisible to
+  search by meaning.
+- **In use:** the owner's agent already applies to LinkedIn jobs with the CV. No change may
+  interrupt that ([20](../20-browser-agent.md), [27](../27-expert-platform.md)).
+- **All documents were reviewed together on 2026-12-17** and made consistent: one home per topic
+  (table in [`../README.md`](../README.md)), generated expert pages, one format for limits.
+
+## State on 2026-12-16, end of day
 
 - **Read aloud (fixed after 0.2.0, PR #19):** typed messages on the board and in Chat
   are read too; voice choice by language; errors shown; Test voice button. Firefox
   installed as a Snap has no speech voices (sandbox); Chrome works. Not verified with
   real audio. Option if wanted: local server-side speech so any browser works.
 - **Released:** PR #9 merged and 0.2.0 tagged and published on 2026-12-16 (PR #14
-  bumped the version). `main` is the working base. Still needing the owner: retiring
-  the self-hosted runner, history cleanup of an old local path, deleting stale
-  remote branches.
+  bumped the version). `main` is the working base.
 - **Standing rules from the owner:** the worker CLI gets no new tasks, the lead
   implements ([23](../23-claude-cline-workflow.md)); always update this memory bank;
   no AI text in commits; live actions only through the app's Agent board.
@@ -40,7 +142,7 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   0.93 (paraphrase) and 0.94 (exact terms) on a synthetic bilingual set, same as
   the spike. A 0.80 minimum similarity (measured) drops off-topic matches. Not done: tuning
   the keyword/vector mix on a real corpus. Settings panels checked in a browser.
-  The owner still has to press "Download model" in Settings on their own data.
+  The model is downloaded from Settings; not yet done on the owner's own data.
 
 ## Cortex design foundation (task 06, branch feat/cortex-foundation) — Done (verified)
 

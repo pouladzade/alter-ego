@@ -1,10 +1,19 @@
-import type { AgentEvent, AgentTask, AgentTaskKind, CreateAgentTaskInput } from '@alter-ego/shared';
+import type {
+  AgentEvent,
+  AgentTask,
+  AgentTaskKind,
+  CreateAgentTaskInput,
+  ExpertTaskInput,
+} from '@alter-ego/shared';
 import {
+  expertTaskPayloadSchema,
   gmailReadPayloadSchema,
   gmailSendPayloadSchema,
   linkedinApplyPayloadSchema,
   linkedinSearchPayloadSchema,
 } from '@alter-ego/shared';
+
+import type { IconName } from './Icon';
 
 /**
  * Pure presentation helpers for the task detail panel and the board strips.
@@ -12,12 +21,31 @@ import {
  * so every helper degrades to an empty value instead of throwing.
  */
 
-export const KIND_LABEL: Record<AgentTaskKind, { code: string; name: string }> = {
-  linkedin_apply: { code: 'APPLY', name: 'LinkedIn application' },
-  linkedin_search: { code: 'SEARCH', name: 'LinkedIn search' },
-  gmail_send: { code: 'MAIL OUT', name: 'Send email' },
-  gmail_read: { code: 'MAIL IN', name: 'Read email' },
+const KIND_NAME: Record<AgentTaskKind, string> = {
+  linkedin_apply: 'LinkedIn application',
+  linkedin_search: 'LinkedIn search',
+  gmail_send: 'Send email',
+  gmail_read: 'Read email',
+  // Only shown when the expert of the task is no longer there.
+  expert_task: 'Task of a removed expert',
 };
+
+const KIND_ICON: Record<AgentTaskKind, IconName> = {
+  linkedin_apply: 'apply',
+  linkedin_search: 'search',
+  gmail_send: 'mail-send',
+  gmail_read: 'mail-read',
+  expert_task: 'tool',
+};
+
+/** What kind of work this is, in the words of its expert. */
+export function taskKindName(task: AgentTask): string {
+  return task.about ? `${task.about.expertName}: ${task.about.title}` : KIND_NAME[task.kind];
+}
+
+export function taskIcon(task: AgentTask): IconName {
+  return task.about?.icon ?? KIND_ICON[task.kind];
+}
 
 /** Renders an unknown payload value as text; empty string when unusable. */
 function textOf(value: unknown): string {
@@ -79,6 +107,10 @@ export function taskTitle(task: AgentTask): string {
     }
     case 'gmail_read':
       return textOf(p['query']);
+    case 'expert_task': {
+      const words = task.about?.input.find((line) => typeof line.value === 'string');
+      return textOf(words?.value) || (task.about?.title ?? '');
+    }
   }
 }
 
@@ -204,8 +236,12 @@ export function eventCost(events: readonly AgentEvent[]): number {
  * are untrusted); a malformed payload yields null so the action can be
  * disabled instead of submitting invalid data.
  */
-export function taskRerunInput(task: AgentTask): CreateAgentTaskInput | null {
+export function taskRerunInput(task: AgentTask): CreateAgentTaskInput | ExpertTaskInput | null {
   switch (task.kind) {
+    case 'expert_task': {
+      const parsed = expertTaskPayloadSchema.safeParse(task.payload);
+      return parsed.success && task.about ? { kind: 'expert_task', payload: parsed.data } : null;
+    }
     case 'linkedin_search': {
       const parsed = linkedinSearchPayloadSchema.safeParse(task.payload);
       return parsed.success ? { kind: 'linkedin_search', payload: parsed.data } : null;

@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "product": {
+      "type": "string",
+      "title": "Product"
+    },
+    "price": {
+      "type": "integer",
+      "view": "money",
+      "title": "Price"
+    },
+    "order_number": {
+      "type": "string",
+      "title": "Order number"
+    }
+  }
+}

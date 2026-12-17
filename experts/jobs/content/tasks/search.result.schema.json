@@ -1,0 +1,39 @@
+{
+  "type": "object",
+  "properties": {
+    "found": {
+      "type": "integer",
+      "title": "Jobs found"
+    },
+    "jobs": {
+      "type": "array",
+      "title": "Jobs",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Job"
+          },
+          "company": {
+            "type": "string",
+            "title": "Company"
+          },
+          "link": {
+            "type": "string",
+            "format": "uri",
+            "title": "Link"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "easy_apply": {
+            "type": "boolean",
+            "title": "Easy Apply"
+          }
+        }
+      }
+    }
+  }
+}

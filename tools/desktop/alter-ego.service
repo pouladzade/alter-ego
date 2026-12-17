@@ -1,0 +1,18 @@
+[Unit]
+Description=alter-ego, your digital clone
+# It opens your signed-in browser, so it needs the desktop.
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=@APP@/current/tools/desktop/start-service.sh
+Restart=always
+RestartSec=2
+RestartSteps=6
+RestartMaxDelaySec=60
+# The browser it opened stays open when the app is updated.
+KillMode=process
+TimeoutStopSec=30
+
+[Install]
+WantedBy=graphical-session.target

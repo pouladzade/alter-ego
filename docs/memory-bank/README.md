@@ -35,7 +35,7 @@ precedence over these notes; when they disagree, update the note, never the spec
 | [`productContext.md`](productContext.md) | User needs and problems solved                |
 | [`systemPatterns.md`](systemPatterns.md) | Architectural boundaries and invariants       |
 | [`techContext.md`](techContext.md)       | Chosen tools vs proposals, gates              |
-| [`activeContext.md`](activeContext.md)   | Latest work, current task, next tasks         |
+| [`activeContext.md`](activeContext.md)   | Latest work and current state                 |
 | [`progress.md`](progress.md)             | Verified completion vs in-progress vs blocked |
 
 ## Maintenance protocol

@@ -33,11 +33,4 @@ describe('generateCortexGeometry', () => {
       expect(degree.get(vertex.id) ?? 0).toBeGreaterThanOrEqual(3);
     }
   });
-
-  it('projects five reference curves of 73 points each', () => {
-    expect(geometry.curves).toHaveLength(5);
-    for (const curve of geometry.curves) {
-      expect(curve.points).toHaveLength(73);
-    }
-  });
 });

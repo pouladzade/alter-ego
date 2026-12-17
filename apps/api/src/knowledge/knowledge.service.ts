@@ -22,7 +22,7 @@ import {
 import type { Relationship } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
-import { notFound, validation } from '../errors';
+import { conflict, notFound, validation } from '../errors';
 
 /**
  * Owner-facing knowledge operations: the one identity, entities, claims with
@@ -90,6 +90,9 @@ export class KnowledgeService {
     const claim = this.claims.getById(id);
     if (!claim) {
       throw notFound('claim', id);
+    }
+    if (claim.supersededAt !== null) {
+      throw conflict('a newer fact has replaced this one; change the newer one instead');
     }
     return this.claims.decide(id, decision);
   }

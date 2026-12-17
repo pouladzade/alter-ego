@@ -1,6 +1,10 @@
 import type { AuthSession, AuthStatus, CsrfToken } from '@alter-ego/shared';
+import { desktop } from '../core/desktop';
 import { getJson, postJson } from './client';
 import { setCsrfToken, clearCsrfToken } from './client';
+
+/** In the window on the desktop the owner stays signed in; a browser tab ends after an hour. */
+const stay = desktop !== undefined;
 
 export function fetchAuthStatus(): Promise<AuthStatus> {
   return getJson<AuthStatus>('/api/auth/status');
@@ -17,13 +21,13 @@ export async function refreshCsrf(): Promise<void> {
 }
 
 export async function setup(passphrase: string): Promise<AuthSession> {
-  const session = await postJson<AuthSession>('/api/auth/setup', { passphrase });
+  const session = await postJson<AuthSession>('/api/auth/setup', { passphrase, stay });
   setCsrfToken(session.csrfToken);
   return session;
 }
 
 export async function signIn(passphrase: string): Promise<AuthSession> {
-  const session = await postJson<AuthSession>('/api/auth/signin', { passphrase });
+  const session = await postJson<AuthSession>('/api/auth/signin', { passphrase, stay });
   setCsrfToken(session.csrfToken);
   return session;
 }

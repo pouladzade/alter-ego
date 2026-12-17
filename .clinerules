@@ -6,3 +6,5 @@ Use docs/13-decisions.md to distinguish settled decisions from proposals.
 Read docs/memory-bank/session-handoff.md and docs/memory-bank/README.md for
 current work and continuity. Update activeContext.md and progress.md after
 verified changes. Project requirements live in docs/; no legacy data import.
+Track work as GitHub issues (see docs/25-backlog-practice.md): take only Ready items the
+lead assigned, one issue per pull request, and never close an issue without a merged PR.

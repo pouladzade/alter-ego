@@ -3,9 +3,7 @@ import { chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseConnection } from '@alter-ego/storage';
 import {
-  openDatabase,
-  runMigrations,
-  allMigrations,
+  openMigratedDatabase,
   resolveDataDir,
   ensureDataDirPermissions,
   VaultStore,
@@ -34,6 +32,8 @@ import {
   MailDispatchRepository,
   AgentTaskRepository,
   AgentEventRepository,
+  FollowUpRepository,
+  EffectLedgerRepository,
   JobSourceRepository,
   ProviderRepository,
 } from '@alter-ego/storage';
@@ -59,10 +59,9 @@ export const VAULT_ROOT = 'VAULT_ROOT';
         const dir = resolveDataDir();
         ensureDataDirPermissions(dir);
         const dbPath = join(dir, 'alter-ego.sqlite');
-        const db = openDatabase(dbPath);
+        const db = openMigratedDatabase(dir);
         // Owner-only permissions on the database file itself.
         chmodSync(dbPath, 0o600);
-        runMigrations(db, allMigrations);
         return db;
       },
     },
@@ -197,8 +196,19 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       inject: [DATABASE],
     },
     {
+      provide: FollowUpRepository,
+      useFactory: (db: DatabaseConnection): FollowUpRepository => new FollowUpRepository(db),
+      inject: [DATABASE],
+    },
+    {
       provide: AgentEventRepository,
       useFactory: (db: DatabaseConnection): AgentEventRepository => new AgentEventRepository(db),
+      inject: [DATABASE],
+    },
+    {
+      provide: EffectLedgerRepository,
+      useFactory: (db: DatabaseConnection): EffectLedgerRepository =>
+        new EffectLedgerRepository(db),
       inject: [DATABASE],
     },
     {
@@ -245,6 +255,8 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     MailDispatchRepository,
     AgentTaskRepository,
     AgentEventRepository,
+    FollowUpRepository,
+    EffectLedgerRepository,
     JobSourceRepository,
     ProviderRepository,
   ],

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Approval, Draft } from '@alter-ego/shared';
 import { listApprovals } from '../api/authority';
+import { useCore } from '../core/CoreContext';
+import { askingTasks } from './taskAttention';
+import { taskKindName, taskTitle } from './taskDetail';
+import { TaskAttention } from './TaskAttention';
 import { decideApproval, listDrafts, revokeApproval } from '../api/domains';
 
 /**
@@ -49,8 +53,45 @@ export function ApprovalsView() {
     }
   }
 
+  const { tasks } = useCore();
+  const waiting = [
+    ...askingTasks(tasks),
+    ...(tasks ?? []).filter((t) => t.effectState === 'unknown'),
+  ];
+  // A task stays on this screen after the owner allowed it, so its answer is still readable.
+  const [seen, setSeen] = useState<string[]>([]);
+  const waitingKey = waiting.map((t) => t.id).join(',');
+  useEffect(() => {
+    if (waitingKey !== '') setSeen((ids) => [...new Set([...ids, ...waitingKey.split(',')])]);
+  }, [waitingKey]);
+  const needYou = [
+    ...waiting,
+    ...(tasks ?? []).filter(
+      (t) =>
+        seen.includes(t.id) &&
+        t.status === 'queued' &&
+        t.approvedAt !== undefined &&
+        !waiting.some((w) => w.id === t.id),
+    ),
+  ];
+
   return (
     <div>
+      {needYou.length > 0 && (
+        <section className="panel" aria-label="Tasks waiting for you">
+          <div className="panel-heading">
+            <h2>Tasks waiting for you</h2>
+          </div>
+          <ul className="list">
+            {needYou.map((task) => (
+              <li key={task.id} className="list-row needs-task">
+                <span className="row-title">{taskTitle(task) || taskKindName(task)}</span>
+                <TaskAttention task={task} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {error && (
         <div className="error-block" role="alert">
           <h3>Request changed. Review updated request.</h3>
@@ -59,7 +100,7 @@ export function ApprovalsView() {
       )}
       {busy && <p className="notice">Recording approval.</p>}
       {approvals.length === 0 && !busy ? (
-        <p className="empty">No pending approvals.</p>
+        needYou.length === 0 && <p className="empty">Nothing waits for you.</p>
       ) : (
         <ul className="list">
           {approvals.map((approval) => {

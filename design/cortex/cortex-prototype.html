@@ -1,0 +1,1423 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Cortex · alter-ego</title>
+<style>
+/* tokens.css — Cortex
+ * Self-host Space Grotesk, Inter and IBM Plex Mono.
+ * Contrast ratios are noted next to each text/background pair.
+ */
+
+:root {
+  color-scheme: light;
+
+  --surface: #f3f4fc;
+  --surface-raised: #fff;
+  --surface-inset: #e7eaf7;
+  --surface-hover: #e9ebf8;
+  --surface-active: #dfe3f2;
+  --border: #767c94;
+  --border-subtle: #dce0ed;
+
+  --text: #171a30; /* 15.61:1 on surface */
+  --text-muted: #4d536f; /* 6.89:1 */
+  --accent: #5536ad; /* 7.61:1 */
+  --accent-hover: #472a98;
+  --accent-active: #39217e;
+  --on-accent: #fff; /* 8.34:1 on accent */
+  --accent-tint: #eae4fc;
+
+  --success: #146445; /* 6.52:1 */
+  --success-tint: #e4f4eb;
+  --warning: #795000; /* 6.47:1 */
+  --warning-tint: #fff2d3;
+  --danger: #ae2345; /* 6.13:1 */
+  --danger-hover: #911b39;
+  --danger-active: #75142e;
+  --danger-tint: #fce6ed;
+  --on-danger: #fff;
+  --info: #155676; /* 7.30:1 */
+  --info-tint: #e2f2fa;
+  --focus-ring: #5536ad;
+
+  --core-field: #e7eaf8;
+  --core-trace: #5536ad;
+  --core-light: #166779;
+  --core-halo: rgb(85 54 173 / 13%);
+
+  --state-queued: #4d536f;
+  --state-queued-bg: #e7eaf7;
+  --state-running: #5536ad;
+  --state-running-bg: #eae4fc;
+  --state-succeeded: #146445;
+  --state-succeeded-bg: #e4f4eb;
+  --state-failed: #ae2345;
+  --state-failed-bg: #fce6ed;
+  --state-cancelled: #4d536f;
+  --state-cancelled-bg: #e7eaf7;
+
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-ui: Inter, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-hero: clamp(2rem, 3vw, 3rem);
+  --leading-tight: 1.2;
+  --leading-normal: 1.5;
+  --leading-loose: 1.65;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+  --tracking-display: -0.035em;
+
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+  --border-width: 1px;
+  --focus-width: 2px;
+  --focus-offset: 3px;
+
+  --icon-sm: 16px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+  --icon-stroke: 1.75;
+  --control: 40px;
+  --touch-target: 44px;
+  --switch-w: 56px;
+  --switch-h: 28px;
+  --strip-min: 64px;
+  --row-min: 44px;
+  --meter-h: 8px;
+
+  --header-h: 72px;
+  --gutter: 24px;
+  --gap: 16px;
+  --nav-w: 72px;
+  --live-w: 400px;
+  --drawer-w: 576px;
+  --content-max: 1760px;
+  --reading-width: 760px;
+  --core-min: 440px;
+  --core-diameter: 272px;
+
+  --shadow-panel: none;
+  --shadow-overlay: 0 16px 48px rgb(23 26 48 / 18%);
+  --shadow-core: 0 0 64px var(--core-halo);
+  --scrim: rgb(23 26 48 / 48%);
+
+  --duration-fast: 100ms;
+  --duration-normal: 180ms;
+  --duration-drawer: 220ms;
+  --duration-event: 360ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+
+  --z-header: 40;
+  --z-drawer: 30;
+  --z-toast: 35;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface: #08090d;
+  --surface-raised: #14151e;
+  --surface-inset: #10111a;
+  --surface-hover: #1e2030;
+  --surface-active: #292b3b;
+  --border: #787d98;
+  --border-subtle: #303244;
+
+  --text: #f0f0fa; /* 17.58:1 on surface */
+  --text-muted: #a7aac2; /* 8.69:1 */
+  --accent: #b4a0ff; /* 8.92:1 */
+  --accent-hover: #c9bbff;
+  --accent-active: #a38efa;
+  --on-accent: #08090d; /* 8.92:1 on accent */
+  --accent-tint: #2a2144;
+
+  --success: #71d9aa; /* 11.57:1 */
+  --success-tint: #163127;
+  --warning: #f6c971; /* 12.80:1 */
+  --warning-tint: #372b19;
+  --danger: #ff91a9; /* 9.36:1 */
+  --danger-hover: #ffb0c0;
+  --danger-active: #ef7b97;
+  --danger-tint: #3b1f30;
+  --on-danger: #08090d;
+  --info: #54e8ff; /* 13.61:1 */
+  --info-tint: #16303c;
+  --focus-ring: #b4a0ff;
+
+  --core-field: #111224;
+  --core-trace: #9270ff;
+  --core-light: #54e8ff;
+  --core-halo: rgb(146 112 255 / 20%);
+
+  --state-queued: #a7aac2;
+  --state-queued-bg: #1e2030;
+  --state-running: #b4a0ff;
+  --state-running-bg: #2a2144;
+  --state-succeeded: #71d9aa;
+  --state-succeeded-bg: #163127;
+  --state-failed: #ff91a9;
+  --state-failed-bg: #3b1f30;
+  --state-cancelled: #a7aac2;
+  --state-cancelled-bg: #1e2030;
+
+  --shadow-overlay: 0 16px 48px rgb(0 0 0 / 48%);
+  --scrim: rgb(0 0 0 / 64%);
+}
+
+/* Independent high-contrast preference. Primary text/background: 21:1. */
+[data-contrast='high'] {
+  --surface: #fff;
+  --surface-raised: #fff;
+  --surface-inset: #fff;
+  --surface-hover: #f2f2f2;
+  --surface-active: #e5e5e5;
+  --text: #000;
+  --text-muted: #000;
+  --border: #000;
+  --border-subtle: #000;
+
+  --accent: #000;
+  --accent-hover: #222;
+  --accent-active: #333;
+  --on-accent: #fff;
+  --danger: #000;
+  --danger-hover: #222;
+  --danger-active: #333;
+  --on-danger: #fff;
+  --success: #000;
+  --warning: #000;
+  --info: #000;
+  --focus-ring: var(--text);
+
+  --accent-tint: var(--surface);
+  --success-tint: var(--surface);
+  --warning-tint: var(--surface);
+  --danger-tint: var(--surface);
+  --info-tint: var(--surface);
+
+  --state-queued: var(--text);
+  --state-running: var(--text);
+  --state-succeeded: var(--text);
+  --state-failed: var(--text);
+  --state-cancelled: var(--text);
+
+  --state-queued-bg: var(--surface);
+  --state-running-bg: var(--surface);
+  --state-succeeded-bg: var(--surface);
+  --state-failed-bg: var(--surface);
+  --state-cancelled-bg: var(--surface);
+
+  --core-field: var(--surface);
+  --core-trace: var(--text);
+  --core-light: var(--text);
+  --core-halo: transparent;
+  --border-width: 2px;
+  --focus-width: 3px;
+  --shadow-core: none;
+  --shadow-overlay: none;
+}
+
+[data-theme='dark'][data-contrast='high'] {
+  --surface: #000;
+  --surface-raised: #000;
+  --surface-inset: #000;
+  --surface-hover: #111;
+  --surface-active: #222;
+  --text: #fff;
+  --text-muted: #fff;
+  --border: #fff;
+  --border-subtle: #fff;
+
+  --accent: #fff;
+  --accent-hover: #eee;
+  --accent-active: #ddd;
+  --on-accent: #000;
+  --danger: #fff;
+  --danger-hover: #eee;
+  --danger-active: #ddd;
+  --on-danger: #000;
+  --success: #fff;
+  --warning: #fff;
+  --info: #fff;
+}
+
+@media (max-width: 1199px) {
+  :root {
+    --live-w: 340px;
+    --gutter: 16px;
+    --core-min: 400px;
+    --core-diameter: 224px;
+    --nav-w: 56px;
+  }
+}
+
+@media (max-width: 959px) {
+  :root {
+    --live-w: 100%;
+    --nav-w: 0px;
+    --header-h: 104px;
+    --gutter: 12px;
+    --gap: 12px;
+    --core-min: 280px;
+    --core-diameter: 144px;
+    --drawer-w: 100%;
+    --control: 44px;
+    --text-base: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-drawer: 0ms;
+    --duration-event: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root {
+  font-family: var(--font-ui);
+  color: var(--text);
+  background: var(--surface);
+  line-height: var(--leading-normal);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+::selection {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+</style>
+<style>
+/* Cortex prototype: living core, navigation, expert pages. Tokens only. */
+body{margin:0;min-width:0;font-size:var(--text-base)}
+[hidden]{display:none!important}body>svg{position:absolute}
+button,select,input,textarea{color:var(--text)}button{cursor:pointer}a{color:inherit;text-decoration:none}
+h1,h2,h3,p,ul,dl,dd,figure{margin:0}ul{padding:0;list-style:none}
+h1,h2{font-family:var(--font-display);font-weight:var(--weight-strong);letter-spacing:var(--tracking-display);line-height:var(--leading-tight)}
+h1{font-size:var(--text-2xl)}h2{font-size:var(--text-lg)}h3{font-size:var(--text-base);font-weight:var(--weight-strong)}
+.icon{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);stroke-linecap:round;stroke-linejoin:round}
+.icon.sm{width:var(--icon-sm);height:var(--icon-sm)}
+.mono{font-family:var(--font-mono)}.muted{color:var(--text-muted)}.small{font-size:var(--text-sm)}.num{font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}.between{justify-content:space-between}.stack{display:grid;gap:var(--space-4);min-width:0}.stack.tight{gap:var(--space-2);align-content:start}.turn .icon{transform:rotate(-90deg)}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:var(--gutter);top:var(--space-2);transform:translateY(-300%);z-index:99;background:var(--surface-raised);padding:var(--space-3)}.skip:focus{transform:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control);padding:var(--space-2) var(--space-3);border:var(--border-width) solid var(--border);border-radius:var(--radius-sm);background:var(--surface-raised);font-weight:var(--weight-medium);transition:background var(--duration-fast) var(--ease-standard)}
+.btn:hover:not(:disabled){background:var(--surface-hover)}.btn:active:not(:disabled){background:var(--surface-active)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.btn.primary:hover:not(:disabled){background:var(--accent-hover)}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:var(--on-danger)}.btn.danger:hover:not(:disabled){background:var(--danger-hover)}
+.btn.quiet{border-color:transparent;background:transparent}.btn:disabled{cursor:not-allowed;color:var(--text-muted);background:var(--surface-inset)}
+.link{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+input:not([type=checkbox],[type=radio]),textarea,select{border:var(--border-width) solid var(--border);border-radius:var(--radius-sm);background:var(--surface-raised);padding:var(--space-2) var(--space-3);min-height:var(--control);width:100%;min-width:0}
+textarea{resize:vertical;min-height:120px}::placeholder{color:var(--text-muted);opacity:1}[data-contrast=high] .path{opacity:1}[aria-invalid=true]{border-color:var(--danger)!important}
+.chip{display:inline-flex;align-items:center;gap:var(--space-1);min-height:24px;padding:var(--space-1) var(--space-2);border-radius:var(--radius-xs);font-size:var(--text-xs);white-space:nowrap;line-height:var(--leading-tight);color:var(--state-queued);background:var(--state-queued-bg)}
+.chip.running{color:var(--state-running);background:var(--state-running-bg)}.chip.good{color:var(--success);background:var(--success-tint)}.chip.bad{color:var(--danger);background:var(--danger-tint)}.chip.warn{color:var(--warning);background:var(--warning-tint)}
+[data-contrast=high] .chip{border:1px solid}
+.panel{border:var(--border-width) solid var(--border-subtle);background:var(--surface-raised);border-radius:var(--radius-lg);padding:var(--space-4);min-width:0}
+.empty{display:grid;justify-items:center;gap:var(--space-2);padding:var(--space-8);text-align:center;color:var(--text-muted)}.empty h3{color:var(--text)}
+.errorbox{background:var(--danger-tint);border:var(--border-width) solid var(--danger);border-radius:var(--radius-md);padding:var(--space-3);display:grid;gap:var(--space-1);justify-items:start}.errorbox h3{color:var(--danger)}
+
+.preview{background:var(--surface-inset);border-bottom:var(--border-width) solid var(--border-subtle);padding:var(--space-1) var(--gutter);display:flex;gap:var(--space-1) var(--space-3);align-items:center;flex-wrap:wrap;font-size:var(--text-xs)}
+.preview label{display:inline-flex;align-items:center;gap:var(--space-1)}.preview select,.preview .btn{width:auto;min-height:30px;padding:2px var(--space-2);font-size:var(--text-xs)}
+
+.command{position:sticky;top:0;z-index:var(--z-header);background:var(--surface-raised);border-bottom:var(--border-width) solid var(--border-subtle)}
+.command-in{min-height:72px;padding:var(--space-2) var(--gutter);display:flex;align-items:center;gap:var(--space-4);justify-content:space-between}
+.brand{font-family:var(--font-display);font-size:var(--text-xl);letter-spacing:var(--tracking-display);font-weight:var(--weight-strong);white-space:nowrap}
+.presence{display:flex;align-items:center;gap:var(--space-1);font-size:var(--text-sm);font-weight:var(--weight-strong);border:0;background:transparent;padding:0 var(--space-2) 0 0;border-radius:var(--radius-full);min-height:var(--touch-target)}.presence:hover{background:var(--surface-hover)}
+.orb-mini{position:relative;width:52px;height:52px;margin-block:-4px;flex:none;color:var(--text)}
+.switch{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--touch-target);background:transparent;border:0;border-radius:var(--radius-sm);padding:var(--space-1)}
+.track{width:var(--switch-w);height:var(--switch-h);background:var(--surface-inset);border:var(--border-width) solid var(--border);border-radius:var(--radius-full);display:flex;align-items:center;padding:var(--space-1);flex:none}
+.thumb{width:18px;height:18px;background:var(--text-muted);border-radius:50%;transition:transform var(--duration-normal) var(--ease-standard)}
+[aria-checked=true]>.track{background:var(--accent);border-color:var(--accent)}[aria-checked=true]>.track .thumb{background:var(--on-accent);transform:translateX(27px)}
+.switch strong{min-width:2ch}
+
+.shell{display:grid;grid-template-columns:104px minmax(0,1fr);max-width:var(--content-max);margin:auto}
+.nav{position:sticky;top:73px;align-self:start;height:calc(100vh - 73px);padding:var(--space-3) var(--space-2);display:flex;flex-direction:column;gap:var(--space-1);border-right:var(--border-width) solid var(--border-subtle)}
+.nav a{display:grid;justify-items:center;gap:2px;padding:var(--space-2) var(--space-1);border-radius:var(--radius-md);font-size:var(--text-xs);font-weight:var(--weight-medium);color:var(--text-muted);min-height:56px;align-content:center;position:relative;text-align:center}
+.nav a:hover{background:var(--surface-hover);color:var(--text)}.nav a[aria-current]{background:var(--accent-tint);color:var(--accent)}[data-contrast=high] .nav a[aria-current]{outline:2px solid var(--text);outline-offset:-2px}
+.nav hr{width:40px;border:0;border-top:1px solid var(--border-subtle);margin:var(--space-2) auto}
+.badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--warning);color:var(--surface);font-size:11px;font-weight:700}.nav .badge{position:absolute;top:6px;right:22px}
+.page{padding:var(--space-6) var(--gutter) var(--space-12);min-width:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) var(--live-w);gap:var(--space-8);align-items:start}
+
+/* Home */
+.home{display:grid;grid-template-columns:minmax(0,1fr) var(--live-w);gap:var(--gap);align-items:stretch;padding-top:var(--space-4)}
+.stagewrap{background:radial-gradient(60% 60% at 50% 42%,var(--core-field),var(--surface) 100%);border-radius:var(--radius-lg);display:grid;justify-items:center;align-content:start;gap:var(--space-2);padding:var(--space-4) var(--space-4) var(--space-6);min-width:0;overflow:hidden}
+[data-contrast=high] .stagewrap{background:var(--surface);border:2px solid var(--border)}
+.stage{position:relative;width:min(100%,920px);aspect-ratio:800/500}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%}
+.path{fill:none;stroke:var(--core-trace);opacity:.28;stroke-width:1}.pulse{fill:none;stroke:var(--core-light);stroke-width:3;stroke-linecap:round;stroke-dasharray:.16 1;stroke-dashoffset:.16;opacity:0}
+.pulse.go{animation:go 900ms var(--ease-standard) 2}.pulse.back{animation:go 900ms var(--ease-standard) reverse}
+@keyframes go{0%{opacity:0;stroke-dashoffset:.16}15%,85%{opacity:1}100%{opacity:0;stroke-dashoffset:-1}}
+.orb{position:absolute;left:50%;top:49%;width:62%;aspect-ratio:1;transform:translate(-50%,-50%);color:var(--text);border:0;background:none;padding:0;border-radius:50%}
+.orb canvas,.orb-mini canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.area{position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--touch-target);padding:var(--space-2) var(--space-4);border:var(--border-width) solid var(--border);border-radius:var(--radius-full);background:var(--surface-raised);font-weight:var(--weight-medium);white-space:nowrap;transition:border-color var(--duration-normal),background var(--duration-normal)}
+.area:hover{background:var(--surface-hover)}.area.lit{border-color:var(--info);color:var(--info);background:var(--info-tint)}
+.say{min-height:128px;max-width:640px;text-align:center;display:grid;align-content:start;gap:var(--space-1)}
+.say p.big{font-family:var(--font-display);font-size:var(--text-xl);line-height:1.3;letter-spacing:-.02em;text-wrap:balance}
+.word{display:inline-block;animation:word 260ms var(--ease-enter) both}@keyframes word{from{opacity:0;transform:translateY(8px)}}
+.ask{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--space-2);width:min(100%,640px);border:var(--border-width) solid var(--border);border-radius:var(--radius-full);background:var(--surface-raised);padding:var(--space-1)}
+.ask input{border:0!important;background:transparent!important}.ask .btn{border-radius:var(--radius-full)}.ask .mic{width:var(--touch-target);padding:0}.ask .mic[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.ask:focus-within{outline:var(--focus-width) solid var(--focus-ring);outline-offset:2px}.ask input:focus{outline:0}
+.under{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gap)}
+
+/* Live */
+.live{display:flex;flex-direction:column;padding:0}.live>header{padding:var(--space-4);border-bottom:var(--border-width) solid var(--border-subtle);display:grid;gap:var(--space-3)}
+.live ol{margin:0;padding:var(--space-2) var(--space-4);list-style:none}
+.live li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:var(--space-2);padding:var(--space-3) 0;border-bottom:var(--border-width) solid var(--border-subtle);align-items:start}.live li:last-child{border:0}
+.live time{font-family:var(--font-mono);font-size:var(--text-xs);color:var(--text-muted);padding-top:2px}.live li .icon{color:var(--text-muted);margin-top:1px}.live li.tool .icon{color:var(--info)}.live li.success .icon{color:var(--success)}.live li.approval .icon{color:var(--warning)}.live li.new{animation:word 260ms var(--ease-enter)}
+
+/* Experts list: every skill hangs on the one core */
+.spine{position:relative;display:grid;gap:0;margin-top:var(--space-6);padding-left:92px;max-width:980px}
+.spine:before{content:"";position:absolute;left:35px;top:36px;bottom:60px;width:1px;background:var(--core-trace);opacity:.5}
+.spine .orb-mini{position:absolute;left:0;top:-18px;width:72px;height:72px}
+.spine .root{min-height:44px;display:flex;align-items:center;font-weight:var(--weight-strong);margin-bottom:var(--space-4)}
+.skill{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:var(--space-4);align-items:center;padding:var(--space-5) 0;border-top:var(--border-width) solid var(--border-subtle)}
+.skill:before{content:"";position:absolute;left:-57px;width:49px;top:50%;height:1px;background:var(--core-trace);opacity:.5}
+.skill:after{content:"";position:absolute;left:-61px;top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:var(--core-light);border:2px solid var(--surface)}.skill.off:after{background:var(--surface);border-color:var(--text-muted)}
+.skill h2 a:after{content:"";position:absolute;inset:0 130px 0 0}.skill:hover h2{color:var(--accent)}
+.glyph{width:44px;height:44px;border-radius:var(--radius-md);display:grid;place-items:center;background:var(--accent-tint);color:var(--accent)}[data-contrast=high] .glyph{border:2px solid}
+
+/* Expert page */
+.head{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}.head .tie{display:flex;align-items:center}.head .tie i{width:26px;height:1px;background:var(--core-trace)}.head .tie .glyph{width:52px;height:52px}
+.head .grow{flex:1;min-width:200px}
+.strip{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-6);padding:var(--space-3) 0;border-block:var(--border-width) solid var(--border-subtle);margin-top:var(--space-5)}
+.strip div{display:flex;align-items:center;gap:var(--space-2)}.strip b{font-family:var(--font-mono);font-weight:600}
+.meter{height:var(--meter-h);border-radius:var(--radius-full);background:var(--accent-tint);overflow:hidden;min-width:72px}.meter i{display:block;height:100%;background:var(--accent);border-radius:inherit;transition:width var(--duration-event) var(--ease-standard)}.meter.high i{background:var(--warning)}[data-contrast=high] .meter{border:1px solid}
+.tabs{display:flex;gap:var(--space-1);overflow-x:auto;margin:var(--space-4) 0 var(--space-5);border-bottom:var(--border-width) solid var(--border-subtle);scrollbar-width:none}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;min-height:var(--touch-target);padding:var(--space-2) var(--space-3);color:var(--text-muted);white-space:nowrap}.tabs button:hover{color:var(--text)}.tabs [aria-selected=true]{color:var(--accent);border-color:var(--accent);font-weight:var(--weight-strong)}.tabs :focus-visible{outline-offset:-3px}
+.only-small{display:none}
+.waiting{border:var(--border-width) solid var(--warning);background:var(--warning-tint);border-radius:var(--radius-md);padding:var(--space-4);display:grid;gap:var(--space-3);margin-top:var(--space-4)}.waiting h3{display:flex;gap:var(--space-2);align-items:center}.waiting h3 .icon{color:var(--warning)}
+.seg{justify-self:start;display:inline-flex;border:var(--border-width) solid var(--border);border-radius:var(--radius-sm);overflow:hidden;background:var(--surface-raised)}
+.seg label{position:relative;display:flex;align-items:center;justify-content:center;min-height:calc(var(--control) - 2px);padding:0 var(--space-3);cursor:pointer;font-weight:var(--weight-medium)}.seg label+label{border-left:var(--border-width) solid var(--border-subtle)}
+.seg input{position:absolute;opacity:0;inset:0}.seg label:has(:checked){background:var(--accent);color:var(--on-accent)}.seg label:has(:focus-visible){outline:var(--focus-width) solid var(--focus-ring);outline-offset:-4px}.seg label:has(:checked):has(:focus-visible){outline-color:var(--on-accent)}
+.form{display:grid;gap:var(--space-5);max-width:var(--reading-width)}.field{display:grid;gap:var(--space-1);min-width:0;justify-items:start}.field>label,.field legend{font-weight:var(--weight-medium);padding:0}fieldset.field{border:0;padding:0;margin:0}.field .hint{color:var(--text-muted);font-size:var(--text-sm)}.field .err{color:var(--danger);font-size:var(--text-sm)}.field .short{max-width:180px}
+.unit{display:flex;align-items:center;gap:var(--space-2)}.unit input{width:96px!important;text-align:right}
+.pair{display:grid;grid-template-columns:1fr 1fr auto;gap:var(--space-2);width:100%}.tokens{display:flex;flex-wrap:wrap;gap:var(--space-1)}.token{display:inline-flex;align-items:center;gap:var(--space-1);padding:0 0 0 var(--space-2);background:var(--surface-inset);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-subtle)}.token button{border:0;background:none;min-width:32px;min-height:32px;display:grid;place-items:center}
+.verdict{display:grid;grid-template-columns:20px minmax(0,1fr);gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-md);background:var(--info-tint);color:var(--text)}.verdict .icon{color:var(--info);margin-top:1px}.verdict.ask{background:var(--warning-tint);border:0;width:auto}.verdict.ask .icon{color:var(--warning)}.verdict.refuse{background:var(--danger-tint)}.verdict.refuse .icon{color:var(--danger)}[data-contrast=high] .verdict{border:2px solid}
+.lines>*{border-bottom:var(--border-width) solid var(--border-subtle);padding:var(--space-5) 0}.lines>*:first-child{padding-top:0}.lines>*:last-child{border:0}
+.limit{display:grid;gap:var(--space-3)}.limit .top{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap}.limit .top h3{flex:1;min-width:160px;font-size:var(--text-md)}.limit .controls{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-6)}.limit .controls label{display:flex;align-items:center;gap:var(--space-2);color:var(--text-muted)}.limit .controls input{width:84px!important;text-align:right}.sentence{font-size:var(--text-md);max-width:64ch}
+.changed{display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap;padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);background:var(--accent-tint)}
+details.task{padding:0!important}details.task summary{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:var(--space-3);align-items:center;min-height:var(--strip-min);padding:var(--space-3) var(--space-1);cursor:pointer;list-style:none;border-radius:var(--radius-sm)}details.task summary:hover{background:var(--surface-hover)}details.task .body{padding:0 var(--space-1) var(--space-5) 36px;display:grid;gap:var(--space-4)}
+dl.facts{display:grid;grid-template-columns:minmax(120px,180px) minmax(0,1fr);gap:var(--space-2) var(--space-4)}dl.facts dt{color:var(--text-muted)}dl.facts dd{overflow-wrap:anywhere}
+.self{background:var(--warning-tint);border-radius:var(--radius-md);padding:var(--space-3);display:grid;gap:var(--space-2)}
+.report{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-8) var(--space-8);align-items:start}.report>.wide{grid-column:1/-1}.block{min-width:0;display:grid;gap:var(--space-3)}.block>header{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2);flex-wrap:wrap}.block .from{font-size:var(--text-xs);color:var(--text-muted)}
+.figure{font-family:var(--font-ui);font-size:3rem;font-weight:var(--weight-strong);line-height:1.05;letter-spacing:-.03em}.figure small{font-size:var(--text-lg);letter-spacing:0;font-weight:var(--weight-medium)}
+.chart{position:relative}.chart svg{display:block;width:100%;overflow:visible}.chart text{fill:var(--text-muted);font:var(--text-xs) var(--font-ui)}.chart .val{fill:var(--text);font-weight:600}.chart .grid{stroke:var(--border-subtle)}.chart .bar{fill:var(--accent)}.chart .hit{fill:transparent}.chart g[tabindex]:hover .bar,.chart g[tabindex]:focus .bar{fill:var(--accent-hover)}.chart g[tabindex]{outline-offset:2px}.chart .line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.chart .wash{fill:var(--accent);opacity:.1}.chart .dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.tip{position:absolute;pointer-events:none;background:var(--surface-raised);border:var(--border-width) solid var(--border);border-radius:var(--radius-sm);padding:var(--space-1) var(--space-2);font-size:var(--text-xs);box-shadow:var(--shadow-overlay);transform:translate(-50%,-110%);white-space:nowrap}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:var(--space-2) var(--space-3) var(--space-2) 0;border-bottom:var(--border-width) solid var(--border-subtle);height:var(--row-min);vertical-align:middle}th{font-size:var(--text-sm);font-weight:var(--weight-medium);color:var(--text-muted)}th button{border:0;background:none;padding:0;color:inherit;font-weight:inherit;min-height:32px}th button:hover{color:var(--text)}td.n,th.n{text-align:right;padding-right:var(--space-8)}td.n:last-child,th.n:last-child{padding-right:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--gap)}.card{border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-md);padding:var(--space-4);display:grid;gap:var(--space-2);align-content:start;background:var(--surface-raised)}.card b.price{font-size:var(--text-lg)}
+
+/* Core-only review. No expert can draw this. */
+dialog{border:0;padding:0;background:transparent;color:var(--text);max-width:min(560px,calc(100vw - 24px));width:100%}dialog::backdrop{background:var(--scrim)}
+.review{background:var(--surface-raised);border:2px solid var(--accent);border-radius:var(--radius-lg);padding:var(--space-6);display:grid;gap:var(--space-5);box-shadow:var(--shadow-overlay)}
+.review .who{display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-sm);font-weight:var(--weight-strong)}.review .orb-mini{width:60px;height:60px;margin:-10px 0 -10px -10px}
+.delta{display:grid;grid-template-columns:1fr 24px 1fr;align-items:center;gap:var(--space-3)}.delta div{display:grid;gap:var(--space-1)}.delta b{font-size:var(--text-xl);font-family:var(--font-display);letter-spacing:-.02em;line-height:1.2}
+.toast{position:fixed;left:50%;bottom:var(--space-6);transform:translateX(-50%);z-index:var(--z-toast);background:var(--surface-raised);border:var(--border-width) solid var(--border);border-radius:var(--radius-md);padding:var(--space-3) var(--space-4);box-shadow:var(--shadow-overlay);max-width:min(420px,calc(100vw - 24px))}
+@media(max-width:1199px){.two{gap:var(--space-5)}.shell{grid-template-columns:88px minmax(0,1fr)}.nav .badge{right:14px}.home{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:959px){
+ .command-in{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--space-1) var(--space-2)}.presence{justify-self:end;grid-column:3}.command-in .switch{grid-column:1/3}.command-in .run{grid-column:3;justify-self:end}.brand{font-size:var(--text-lg)}
+ .shell{grid-template-columns:minmax(0,1fr)}.nav{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;z-index:var(--z-header);flex-direction:row;justify-content:space-around;background:var(--surface-raised);border:0;border-top:var(--border-width) solid var(--border-subtle);padding:var(--space-1)}.nav hr{display:none}.nav a{flex:1;min-height:52px;font-size:11px;padding:2px}.nav .badge{top:2px;right:calc(50% - 24px)}
+ .page{padding:var(--space-4) var(--gutter) 96px}.two{grid-template-columns:minmax(0,1fr)}.two>.live{display:none}.only-small{display:block}.home{padding-top:var(--space-2)}
+ .stagewrap{padding:var(--space-2) 0 var(--space-4)}.stage{aspect-ratio:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2);padding:0 var(--space-3)}.stage>svg{display:none}.orb{position:relative;left:auto;top:auto;transform:none;grid-column:1/-1;width:min(88%,340px);justify-self:center;margin:-24px 0}.area{position:static;transform:none;justify-content:flex-start;padding:var(--space-2) var(--space-3)}.area:first-of-type{grid-column:1/-1;justify-content:center}.say,.ask{margin:0 var(--space-3);width:calc(100% - 24px)}.say{min-height:88px}.say p.big{font-size:var(--text-lg)}
+ .under,.report{grid-template-columns:minmax(0,1fr)}h1{font-size:var(--text-xl)}.spine{padding-left:48px}.spine:before{left:19px}.spine .orb-mini{left:-16px}.skill{grid-template-columns:minmax(0,1fr) auto;gap:var(--space-3)}.skill .glyph{display:none}.skill:before{left:-29px;width:22px}.skill:after{left:-33px}
+ .pair{grid-template-columns:minmax(0,1fr) auto}.pair>:first-child{grid-column:1/-1}.toast{bottom:80px}
+ table.stacked thead{display:none}table.stacked tr{display:grid;padding:var(--space-3) 0;border-bottom:var(--border-width) solid var(--border-subtle)}table.stacked td{border:0;height:auto;padding:2px 0;display:grid;grid-template-columns:110px minmax(0,1fr);text-align:left}table.stacked td:before{content:attr(data-label);color:var(--text-muted);font-size:var(--text-sm)}
+ dl.facts{grid-template-columns:minmax(0,1fr);gap:0}dl.facts dd{margin-bottom:var(--space-2)}details.task .body{padding-left:var(--space-1)}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="autopilot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="m15.5 8.5-2 5-5 2 2-5zM12 3v2m0 14v2M3 12h2m14 0h2" />
+  </symbol>
+  <symbol id="play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m8 5 12 7-12 7z" />
+  </symbol>
+  <symbol id="stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="6" y="6" width="12" height="12" rx="1" />
+  </symbol>
+  <symbol id="pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 5v14m6-14v14" />
+  </symbol>
+  <symbol id="queue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 5h12M8 12h12M8 19h12" />
+    <circle cx="4" cy="5" r="1" />
+    <circle cx="4" cy="12" r="1" />
+    <circle cx="4" cy="19" r="1" />
+  </symbol>
+  <symbol id="done" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m3 12 5 5L20 5m-6 12 7-7" />
+  </symbol>
+  <symbol id="failed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 3h8l5 5v8l-5 5H8l-5-5V8zM9 9l6 6m0-6-6 6" />
+  </symbol>
+  <symbol id="cancelled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="m6 18 12-12" />
+  </symbol>
+  <symbol id="running" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3a9 9 0 1 1-9 9M12 3l-4 4m4-4 4 4M10 9l6 3-6 3z" />
+  </symbol>
+  <symbol id="apply" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13 3H5v18h14v-7M13 3l6 6h-6zM8 12h4m-4 4h3m3 1 2 2 5-6" />
+  </symbol>
+  <symbol id="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="m15.5 15.5 5 5" />
+  </symbol>
+  <symbol id="mail-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 12V5H3v14h9M3 7l9 6 9-6m-7 10h7m-3-3 3 3-3 3" />
+  </symbol>
+  <symbol id="mail-read" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m3 10 9-7 9 7v11H3zM3 10l9 6 9-6M8 9h8" />
+  </symbol>
+  <symbol id="job" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="7" width="18" height="14" rx="2" />
+    <path d="M8 7V3h8v4M3 12h18m-11 0v3h4v-3" />
+  </symbol>
+  <symbol id="chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 11a9 9 0 0 1-9 9H3l2.5-4A9 9 0 1 1 21 11zM8 11h8m-8 4h5" />
+  </symbol>
+  <symbol id="memory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="5" r="2.5" />
+    <circle cx="5" cy="18" r="2.5" />
+    <circle cx="19" cy="18" r="2.5" />
+    <path d="m10.8 7.3-4.6 8.4m7-8.4 4.6 8.4M7.5 18h9" />
+  </symbol>
+  <symbol id="document" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 3h9l5 5v13H5zM14 3v5h5m-11 4h8m-8 4h8" />
+  </symbol>
+  <symbol id="case" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 6h7l2 3h9v12H3zM7 13h10m-10 4h6" />
+  </symbol>
+  <symbol id="approval" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 5H5v16h14V5h-3" />
+    <rect x="8" y="3" width="8" height="4" rx="1" />
+    <path d="m8 14 3 3 5-6" />
+  </symbol>
+  <symbol id="grant" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="8" cy="8" r="5" />
+    <path d="m12 12 9 9m-6-6 3-3m0 6 3-3" />
+  </symbol>
+  <symbol id="activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 12h4l3-7 4 14 3-7h4" />
+  </symbol>
+  <symbol id="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h7m4 0h7" />
+    <rect x="8" y="3" width="4" height="6" rx="1" />
+    <rect x="14" y="9" width="4" height="6" rx="1" />
+    <rect x="10" y="15" width="4" height="6" rx="1" />
+  </symbol>
+  <symbol id="profile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="7" r="4" />
+    <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+  </symbol>
+  <symbol id="limit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 4v16m16-16v16M7 12h10m-7-3-3 3 3 3m4-6 3 3-3 3" />
+  </symbol>
+  <symbol id="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l4 2" />
+  </symbol>
+  <symbol id="break" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 9h2a2 2 0 0 1 0 4h-2M3 21h16M8 3v2m5-2v2" />
+  </symbol>
+  <symbol id="warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m12 3 10 18H2zM12 9v5m0 3v.1" />
+  </symbol>
+  <symbol id="captcha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M9 3v18m6-18v18M3 9h18M3 15h18" />
+    <circle cx="12" cy="12" r="1" />
+  </symbol>
+  <symbol id="link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10 13.5l4-3M8.8 16.7l-1.5 1.5a4 4 0 0 1-5.7-5.7l4.2-4.2a4 4 0 0 1 5.7 0M15.2 7.3l1.5-1.5a4 4 0 0 1 5.7 5.7l-4.2 4.2a4 4 0 0 1-5.7 0" transform="translate(.6 .6) scale(.95)" />
+  </symbol>
+  <symbol id="copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="8" y="8" width="12" height="13" rx="2" />
+    <path d="M16 5V3H4v14h2" />
+  </symbol>
+  <symbol id="retry" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
+  </symbol>
+  <symbol id="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m6 6 12 12M18 6 6 18" />
+  </symbol>
+  <symbol id="expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m6 9 6 6 6-6" />
+  </symbol>
+  <symbol id="collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m6 15 6-6 6 6" />
+  </symbol>
+  <symbol id="filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 4h18l-7 8v7l-4 2v-9z" />
+  </symbol>
+  <symbol id="upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 16V3m-5 5 5-5 5 5M4 15v6h16v-6" />
+  </symbol>
+  <symbol id="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4" />
+  </symbol>
+  <symbol id="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="5" y="10" width="14" height="11" rx="2" />
+    <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
+  </symbol>
+  <symbol id="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m12 3 8 3v7c0 4-4 7-8 9-4-2-8-5-8-9V6zM8 12l3 3 5-6" />
+  </symbol>
+  <symbol id="cost" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M15 8a4 4 0 1 0 0 8M7 11h7m-7 2h6" />
+  </symbol>
+  <symbol id="error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v6m0 4v.1" />
+  </symbol>
+  <symbol id="info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v6m0-10v.1" />
+  </symbol>
+  <symbol id="success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8 12 3 3 5-6" />
+  </symbol>
+  <symbol id="menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  </symbol>
+  <symbol id="add" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 5v14M5 12h14" />
+  </symbol>
+  <symbol id="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m4 16 12-12 4 4L8 20H4zM13 7l4 4" />
+  </symbol>
+  <symbol id="send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m3 3 18 9-18 9 4-9zm4 9h14" />
+  </symbol>
+  <symbol id="tool" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 3a6 6 0 0 0-7 8L3 15a3 3 0 0 0 4 4l5-5a6 6 0 0 0 8-7l-4 4-3-3z" />
+  </symbol>
+  <symbol id="result" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="16" height="16" />
+    <path d="m8 8 4 4-4 4m6 0h3" />
+  </symbol>
+  <symbol id="history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 11a9 9 0 1 1 3 8M3 5v6h6m3-4v5l4 2" />
+  </symbol>
+  <symbol id="mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </symbol>
+  <symbol id="expert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 3h7v3a2 2 0 1 0 4 0V3h7v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3z" />
+  </symbol>
+  <symbol id="vault" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <circle cx="11" cy="12" r="4" />
+    <path d="M11 8v8m-4-4h8m3-5v2m0 6v2" />
+  </symbol>
+  <symbol id="folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 7V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+    <path d="M3 10h18" />
+  </symbol>
+  <symbol id="photo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <circle cx="8" cy="8" r="1.5" />
+    <path d="m3 17 6-6 4 4 3-3 5 5" />
+  </symbol>
+</svg>
+<div id="app"></div>
+<!-- The expert files. Everything on an expert page is drawn from here. -->
+<script type="application/json" id="packages">
+[
+  {
+    "expert": {
+      "id": "jobs", "version": "0.1.0", "name": "Jobs",
+      "summary": "Finds jobs on LinkedIn and applies with your CV.",
+      "capabilities": ["browser", "documents.read", "message"],
+      "sites": ["www.linkedin.com"],
+      "needs": { "facts": ["work_permit", "notice_period", "salary_expectation", "languages", "location"], "documents": ["work"] },
+      "tasks": [
+        { "id": "apply", "title": "Apply to a job", "input": "tasks/apply.input.schema.json", "result": "tasks/apply.result.schema.json", "effects": ["observe", "submit", "disclose"], "target": "{input.job_url}", "exact": ["input.job_url"], "confirm": "The job is in LinkedIn's Applied list." },
+        { "id": "search", "title": "Search jobs", "input": "tasks/search.input.schema.json", "result": "tasks/search.result.schema.json", "effects": ["observe"], "confirm": "The result lists jobs with title, company and link." }
+      ],
+      "settings": "settings.schema.json",
+      "reports": ["reports/applications.json"]
+    },
+    "files": {
+      "tasks/apply.input.schema.json": { "type": "object", "required": ["job_url"], "properties": {
+        "job_url": { "type": "string", "format": "uri", "title": "Link to the job", "description": "The page of the job on LinkedIn." },
+        "title": { "type": "string", "title": "Job title", "maxLength": 120 },
+        "company": { "type": "string", "title": "Company", "maxLength": 120 },
+        "answers": { "type": "array", "title": "Answers for this job", "description": "Used before anything else when the form asks.", "items": { "type": "object", "properties": { "question": { "type": "string", "title": "Question" }, "answer": { "type": "string", "title": "Answer" } } } }
+      } },
+      "tasks/apply.result.schema.json": { "type": "object", "properties": {
+        "title": { "type": "string", "title": "Job" }, "company": { "type": "string", "title": "Company" },
+        "link": { "type": "string", "format": "uri", "title": "Link" },
+        "assumed": { "type": "array", "title": "Answers it chose itself", "items": { "type": "object", "properties": { "question": { "type": "string", "title": "Question" }, "answer": { "type": "string", "title": "Answer" } } } }
+      } },
+      "tasks/search.input.schema.json": { "type": "object", "required": ["keywords"], "properties": {
+        "keywords": { "type": "string", "title": "Search for", "maxLength": 200 },
+        "location": { "type": "string", "title": "Place" },
+        "easy_apply": { "type": "boolean", "title": "Only jobs with Easy Apply", "default": true },
+        "count": { "type": "integer", "title": "How many", "minimum": 1, "maximum": 25, "default": 10 }
+      } },
+      "tasks/search.result.schema.json": { "type": "object", "properties": {
+        "found": { "type": "integer", "title": "Jobs found" },
+        "jobs": { "type": "array", "title": "Jobs", "items": { "type": "object", "properties": { "title": { "type": "string", "title": "Job" }, "company": { "type": "string", "title": "Company" }, "link": { "type": "string", "format": "uri", "title": "Link" } } } }
+      } },
+      "settings.schema.json": { "type": "object", "properties": {
+        "work_model": { "type": "string", "enum": ["Remote", "Hybrid", "On site"], "title": "Preferred way of working", "default": "Hybrid" },
+        "avoid": { "type": "array", "items": { "type": "string" }, "title": "Companies to leave out", "description": "The expert skips them in search results." },
+        "note": { "type": "string", "view": "long_text", "title": "What a good job looks like", "maxLength": 600 }
+      } },
+      "reports/applications.json": { "id": "applications", "title": "Applications", "period": "month", "blocks": [
+        { "type": "number", "label": "Applications sent", "source": "ledger", "task": "apply" },
+        { "type": "limit", "effect": "submit" },
+        { "type": "chart", "kind": "bar", "title": "Applications per week", "source": "ledger", "by": "week" },
+        { "type": "table", "title": "Where you applied", "source": "results", "task": "apply", "columns": ["title", "company", "assumed"] },
+        { "type": "text", "text": "An application counts as sent when it is in LinkedIn's Applied list." }
+      ] }
+    }
+  },
+  {
+    "expert": {
+      "id": "email", "version": "0.1.0", "name": "Email",
+      "summary": "Reads your Gmail and sends messages for you.",
+      "capabilities": ["browser", "message"],
+      "sites": ["mail.google.com"],
+      "needs": { "facts": ["full_name"] },
+      "tasks": [
+        { "id": "send", "title": "Send an email", "input": "tasks/send.input.schema.json", "result": "tasks/send.result.schema.json", "effects": ["observe", "communicate"], "target": "{input.to}#{content}", "exact": ["input.to", "input.subject", "input.body"], "confirm": "The message is in the Sent folder." },
+        { "id": "read", "title": "Read email", "input": "tasks/read.input.schema.json", "result": "tasks/read.result.schema.json", "effects": ["observe"], "confirm": "The result lists sender, subject, date and a summary." }
+      ],
+      "suggested_limits": [{ "effect": "communicate", "mode": "alone", "perDay": 10 }],
+      "reports": ["reports/messages.json"]
+    },
+    "files": {
+      "tasks/send.input.schema.json": { "type": "object", "required": ["to", "subject", "body"], "properties": {
+        "to": { "type": "string", "format": "email", "title": "To" },
+        "subject": { "type": "string", "title": "Subject", "maxLength": 200 },
+        "body": { "type": "string", "view": "long_text", "title": "Message", "description": "Sent exactly as written." }
+      } },
+      "tasks/send.result.schema.json": { "type": "object", "properties": { "to": { "type": "string", "title": "To" }, "subject": { "type": "string", "title": "Subject" } } },
+      "tasks/read.input.schema.json": { "type": "object", "required": ["query"], "properties": {
+        "query": { "type": "string", "title": "Look for", "description": "The same words you would type in Gmail's search." },
+        "since": { "type": "string", "format": "date", "title": "Not older than" },
+        "count": { "type": "integer", "title": "How many", "minimum": 1, "maximum": 50, "default": 10 }
+      } },
+      "tasks/read.result.schema.json": { "type": "object", "properties": {
+        "found": { "type": "integer", "title": "Messages found" },
+        "messages": { "type": "array", "title": "Messages", "items": { "type": "object", "properties": { "from": { "type": "string", "title": "From" }, "subject": { "type": "string", "title": "Subject" }, "summary": { "type": "string", "title": "Summary" } } } }
+      } },
+      "reports/messages.json": { "id": "messages", "title": "Messages", "period": "month", "blocks": [
+        { "type": "number", "label": "Messages sent", "source": "ledger", "task": "send" },
+        { "type": "limit", "effect": "communicate" },
+        { "type": "chart", "kind": "line", "title": "Messages per day", "source": "ledger", "by": "day" },
+        { "type": "table", "title": "Who you wrote to", "source": "results", "task": "send", "columns": ["to", "subject"] }
+      ] }
+    }
+  },
+  {
+    "expert": {
+      "id": "shopping", "version": "0.1.0", "name": "Shopping",
+      "summary": "Compares products and buys inside your budget.",
+      "capabilities": ["browser", "message"],
+      "sites": ["shop.example"],
+      "needs": { "facts": ["delivery_address"] },
+      "tasks": [
+        { "id": "buy", "title": "Buy a product", "input": "tasks/buy.input.schema.json", "result": "tasks/buy.result.schema.json", "effects": ["observe", "pay"], "target": "{input.product_url}#{today}", "exact": ["input.product_url", "input.quantity"], "confirm": "The order is listed in the order history." },
+        { "id": "compare", "title": "Compare products", "input": "tasks/compare.input.schema.json", "result": "tasks/compare.result.schema.json", "effects": ["observe"], "confirm": "The result lists products with price and link." }
+      ],
+      "settings": "settings.schema.json",
+      "reports": ["reports/spending.json"]
+    },
+    "files": {
+      "tasks/buy.input.schema.json": { "type": "object", "required": ["product_url", "quantity"], "properties": {
+        "product_url": { "type": "string", "format": "uri", "title": "Link to the product" },
+        "quantity": { "type": "integer", "title": "How many", "minimum": 1, "maximum": 10, "default": 1 },
+        "highest_price": { "type": "integer", "view": "money", "currency": "EUR", "title": "Pay at most", "description": "For this purchase only. Your budget still applies." }
+      } },
+      "tasks/buy.result.schema.json": { "type": "object", "properties": {
+        "product": { "type": "string", "title": "Product" }, "price": { "type": "integer", "view": "money", "title": "Price" }, "order_number": { "type": "string", "title": "Order number" }
+      } },
+      "tasks/compare.input.schema.json": { "type": "object", "required": ["what"], "properties": {
+        "what": { "type": "string", "title": "What you need" },
+        "highest_price": { "type": "integer", "view": "money", "currency": "EUR", "title": "Up to" },
+        "speed": { "type": "string", "enum": ["Any time", "This week", "Tomorrow"], "title": "Delivery", "default": "Any time" }
+      } },
+      "tasks/compare.result.schema.json": { "type": "object", "properties": {
+        "product": { "type": "string", "title": "Product" }, "price": { "type": "integer", "view": "money", "title": "Price" }, "link": { "type": "string", "format": "uri", "title": "Link" }, "reason": { "type": "string", "title": "Why" }
+      } },
+      "settings.schema.json": { "type": "object", "properties": {
+        "brands": { "type": "array", "items": { "type": "string" }, "title": "Brands you like" },
+        "used": { "type": "boolean", "title": "Used products are fine", "default": false }
+      } },
+      "reports/spending.json": { "id": "spending", "title": "Spending", "period": "month", "blocks": [
+        { "type": "number", "label": "Spent", "source": "ledger", "sum": "amount" },
+        { "type": "limit", "effect": "pay" },
+        { "type": "chart", "kind": "bar", "title": "Spending per month", "source": "ledger", "sum": "amount", "by": "month" },
+        { "type": "table", "title": "What you bought", "source": "results", "task": "buy", "columns": ["product", "price", "order_number"] },
+        { "type": "cards", "title": "Products compared", "source": "results", "task": "compare", "heading": "product", "details": ["price", "reason"], "link": "link" }
+      ] }
+    }
+  }
+]
+</script>
+<script>
+const PACKAGES = JSON.parse(document.getElementById('packages').textContent);
+/* Sample records. Fictional. In the app these come from the server. */
+const NOW = new Date(2026, 11, 17, 14, 32);
+const at = (m, d, hh = 10, mm = 0) => new Date(2026, m - 1, d, hh, mm);
+const T = [];
+let nextId = 1;
+const rec = (expert, task, when, state, title, input, result, extra = {}) =>
+  T.push({ id: nextId++, expert, task, at: when, state, title, input, result, ...extra });
+
+[[11,3,'Frontend developer','Example GmbH'],[11,5,'Web engineer','Sample Studio'],[11,10,'React developer','Muster AG'],[11,12,'UI engineer','Demo Works'],[11,18,'Frontend engineer','Placeholder Ltd'],[11,24,'Product engineer','Beispiel KG'],
+ [12,1,'Frontend developer','Sample Systems'],[12,1,'Design engineer','Example Labs'],[12,2,'React developer','Demo Digital'],[12,3,'Web developer','Muster Software'],[12,4,'UI developer','Testfirma'],
+ [12,7,'Frontend engineer','Beispiel Media'],[12,8,'Senior web engineer','Example Health'],[12,8,'Product engineer','Sample Energy'],[12,9,'React engineer','Demo Mobility'],[12,9,'Frontend developer','Muster Bank'],[12,10,'Web engineer','Placeholder Labs'],[12,11,'UI engineer','Example Travel'],
+ [12,14,'Design engineer','Sample Care'],[12,15,'Frontend developer','Demo Logistics'],[12,16,'React developer','Beispiel Cloud'],[12,17,'Product engineer','Example Maps']
+].forEach(([m,d,title,company],i) => {
+  const link = `https://www.linkedin.com/jobs/view/${1000+i}`;
+  rec('jobs','apply',d===17?at(12,17,10,25):at(m,d,9+i%6,(i*13)%60),'confirmed',`${title}, ${company}`,{job_url:link,title,company},
+    {title,company,link,assumed:i%4===1?[{question:'Are you willing to travel?',answer:'Up to 10 percent'}]:[]});
+});
+rec('jobs','apply',at(12,16,16,20),'unknown','Web engineer, Muster Retail',{job_url:'https://www.linkedin.com/jobs/view/2001',title:'Web engineer',company:'Muster Retail'},null,
+  {note:'Chrome closed right after the last click. The application may have been sent.'});
+rec('jobs','apply',at(12,10,11,5),'failed','UI developer, Demo Foods',{job_url:'https://www.linkedin.com/jobs/view/2002',title:'UI developer',company:'Demo Foods'},null,
+  {note:'The job no longer accepts applications. Nothing was sent.'});
+rec('jobs','search',at(12,17,9,2),'succeeded','Frontend developer, Berlin',{keywords:'Frontend developer',location:'Berlin',easy_apply:true,count:10},
+  {found:3,jobs:[{title:'Product engineer',company:'Example Maps',link:'https://www.linkedin.com/jobs/view/1021'},{title:'Frontend developer',company:'Sample Aero',link:'https://www.linkedin.com/jobs/view/3001'},{title:'UI engineer',company:'Muster Games',link:'https://www.linkedin.com/jobs/view/3002'}]});
+rec('jobs','apply',at(12,17,14,30),'running','Frontend developer, Sample Aero',{job_url:'https://www.linkedin.com/jobs/view/3001',title:'Frontend developer',company:'Sample Aero'},null,{step:'Filling in the form'});
+
+[[1,2],[2,1],[3,3],[4,1],[7,2],[8,1],[9,4],[10,2],[11,1],[14,3],[15,2],[16,1],[17,1]].forEach(([d,n]) => {
+  for (let k=0;k<n;k++) { const to=`recruiting${d}${k||''}@company.example`; const subject=['Thank you for the interview','Availability next week','Documents you asked for','Question about the role'][(d+k)%4];
+    rec('email','send',at(12,d,9+k*2,12),'confirmed',`${subject}, to ${to}`,{to,subject,body:'…'},{to,subject}); }
+});
+rec('email','read',at(12,17,8,45),'succeeded','Replies from recruiters',{query:'subject:(application) newer_than:7d',count:10},
+  {found:2,messages:[{from:'hr@example-maps.example',subject:'Your application',summary:'They confirm the application and will answer within two weeks.'},{from:'jobs@demo-logistics.example',subject:'Interview',summary:'They offer Tuesday or Thursday at 10:00.'}]});
+
+[[7,9,'Desk mat',1890],[8,14,'HDMI cable',1290],[9,3,'Coffee filters',850],[9,22,'Notebook, pack of three',1490],[10,12,'USB-C charger',2790],[11,6,'Water filter',2150],[11,19,'Printer paper',1180],[12,4,'Phone case',1590],[12,11,'Light bulbs, pack of four',1390]].forEach(([m,d,product,minor],i) =>
+  rec('shopping','buy',at(m,d,18,5),'confirmed',product,{product_url:`https://shop.example/p/${100+i}`,quantity:1},{product,price:{minor,currency:'EUR'},order_number:`EX-${4100+i}`},{amount:{minor,currency:'EUR'}}));
+rec('shopping','buy',at(12,9,12,10),'confirmed','Travel adapter',{product_url:'https://shop.example/ch/p/7',quantity:1},{product:'Travel adapter',price:{minor:1450,currency:'CHF'},order_number:'EX-4190'},{amount:{minor:1450,currency:'CHF'}});
+rec('shopping','buy',at(12,17,13,50),'needs_owner','Desk lamp',{product_url:'https://shop.example/p/300',quantity:1},null,{amount:{minor:4800,currency:'EUR'},note:'48 EUR is above your limit of 30 EUR for one purchase.'});
+[['Desk lamp with dimmer',4800,'Brightest, and the only one with a dimmer'],['Clip lamp',2290,'Inside your budget, good reviews'],['Reading lamp',2790,'Warm light, longer cable']].forEach(([product,minor,reason],i)=>
+  rec('shopping','compare',at(12,17,13,40+i),'succeeded',product,{what:'Desk lamp',highest_price:5000,speed:'This week'},{product,price:{minor,currency:'EUR'},link:`https://shop.example/p/${300+i}`,reason}));
+
+const EVENTS = {
+  jobs: [
+    ['14:30','Agent','tool','Opened the job at Sample Aero'],
+    ['14:31','Agent','tool','Started Easy Apply'],
+    ['14:31','Agent','result','The form has three steps'],
+    ['14:32','Agent','tool','Filling in the form'],
+    ['10:26','System','success','Confirmed: Example Maps is in the Applied list'],
+    ['09:02','Agent','result','Found three jobs in Berlin']
+  ],
+  email: [
+    ['09:13','System','success','Confirmed: the message is in the Sent folder'],
+    ['09:12','Agent','tool','Sent the message to recruiting17@company.example'],
+    ['08:45','Agent','result','Found two replies']
+  ],
+  shopping: [
+    ['13:50','System','approval','Waiting for you: 48 EUR is above your limit'],
+    ['13:49','Agent','result','Read the price at the checkout: 48 EUR'],
+    ['13:40','Agent','result','Compared three lamps']
+  ]
+};
+/* The owner's rules. A missing rule means: starting mode, or the expert's stricter suggestion. */
+const RULES = [
+  { expert:'*', effect:'outgoing', mode:'alone', perDay:20, minSecondsBetween:60, breakAfter:{count:10,minutes:15} },
+  { expert:'shopping', effect:'pay', mode:'alone', money:{ currency:'EUR', perAction:3000, perMonth:10000 }, sites:['shop.example'] }
+];
+const TRUST = { jobs:{'www.linkedin.com':3}, email:{'mail.google.com':3}, shopping:{'shop.example':3} };
+const TOPICS = ['Never mention my current salary'];
+const SETTINGS = { jobs:{ work_model:'Hybrid', avoid:['Muster Casino'], note:'A small product team, modern web stack, and time for design work.' }, shopping:{ brands:['Example Audio'], used:false } };
+const ENABLED = { jobs:true, email:true, shopping:true };
+</script>
+<script>
+/* ---------- The living core ----------
+ * A fluid sphere (WebGL) with the Cortex neural mesh around it (canvas).
+ * It shows the clone's real state. Colours come from the Cortex tokens.
+ * No WebGL or high contrast: only the mesh. Reduced motion: one still frame. */
+const FRAG = `
+precision highp float;
+uniform vec2 res; uniform float ph, level, energy, swirl, light;
+uniform vec3 cA, cB, cField;
+float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s;}
+void main(){
+ vec2 p=(gl_FragCoord.xy*2.-res)/res.y;
+ float r=length(p), ang=atan(p.y,p.x);
+ float wob=(noise(vec3(cos(ang)*1.6,sin(ang)*1.6,ph*.7))-.5)*(.02+level*.16);
+ float R=.60*(1.+.018*sin(ph*.9)+level*.05)+wob;
+ float px=2./res.y;
+ float inside=smoothstep(R+px*1.5,R-px*1.5,r);
+ vec2 u=p/R; float z=sqrt(max(0.,1.-dot(u,u)));
+ vec3 n=vec3(u,z);
+ float s=ph*.25+swirl*(1.-r/R)*2.4; float cs=cos(s),sn=sin(s);
+ vec3 q=vec3(cs*n.x+sn*n.z,n.y,-sn*n.x+cs*n.z);
+ float f=fbm(q*1.7+vec3(0.,ph*.22,0.));
+ float g=fbm(q*2.3+vec3(f*2.6,-ph*.17,f*1.9));
+ float cloud=smoothstep(.34,.78,g);
+ float taper=pow(max(0.,1.-u.x*u.x),1.6);
+ float ribA=0.,ribB=0.;
+ for(int i=0;i<5;i++){
+  float k=float(i);
+  float amp=(.05+level*.62)*(1.-k*.15);
+  float y=u.y-amp*taper*sin(u.x*(2.4+k*.75)+ph*(1.15+k*.27)+k*1.9)-(.5-f)*.22;
+  float w=.012+.010*k+level*.012;
+  float b=w/(abs(y)+w); b*=b*taper;
+  if(mod(k,2.)<.5) ribA+=b; else ribB+=b;
+ }
+ float rim=pow(1.-z,2.6);
+ float e=.35+energy*.75;
+ vec3 mixAB=mix(cA,cB,clamp(g*1.5-.35+u.y*.25,0.,1.));
+ vec3 col; float a;
+ if(light<.5){
+  col=cField*.55+mixAB*cloud*.62*e+cA*ribA*.85*e+cB*ribB*.95*e+mix(cA,cB,.5+.5*u.y)*rim*.75*e;
+  col+=vec3(1.)*(ribA*ribB)*.22*e;
+  col+=vec3(1.)*pow(max(0.,dot(n,normalize(vec3(-.45,.62,.65)))),26.)*.20;
+  a=inside*.97;
+ }else{
+  vec3 base=mix(vec3(1.),cField,.55);
+  float k1=clamp(cloud*.42*e+rim*.55,0.,.85);
+  col=mix(base,mix(mixAB,vec3(1.),.22),k1);
+  col=mix(col,cA,clamp(ribA*.75*e,0.,.95)); col=mix(col,cB,clamp(ribB*.75*e,0.,.95));
+  col=mix(col,vec3(1.),pow(max(0.,dot(n,normalize(vec3(-.45,.62,.65)))),22.)*.75);
+  a=inside*.98;
+ }
+ float d=max(0.,r-R);
+ float flare=.72+.55*noise(vec3(cos(ang)*2.,sin(ang)*2.,ph*.5+4.));
+ float halo=exp(-d*(7.5-level*2.5))*(.10+.34*energy+level*.40)*flare*(1.-inside)*smoothstep(1.,.78,r);
+ vec3 hc=mix(cA,cB,.5+.5*sin(ang*2.+ph*.6));
+ halo*=light>.5?.55:1.;
+ vec3 outc=col*a+hc*halo*(1.-a); float outa=a+halo*(1.-a);
+ gl_FragColor=vec4(min(outc,vec3(outa)),outa);
+}`;
+const MOODS = {
+  idle:      { energy:.22, speed:.45, amp:.02, mesh:.34, swirl:0,  a:'--core-trace', b:'--core-light' },
+  listening: { energy:.75, speed:1.1, amp:.10, mesh:.22, swirl:0,  a:'--core-light', b:'--core-trace', voice:1 },
+  thinking:  { energy:.80, speed:2.6, amp:.05, mesh:.95, swirl:1,  a:'--core-trace', b:'--core-light' },
+  acting:    { energy:.62, speed:1.3, amp:.09, mesh:.65, swirl:.3, a:'--core-trace', b:'--core-light' },
+  speaking:  { energy:.85, speed:1.2, amp:.08, mesh:.22, swirl:0,  a:'--core-trace', b:'--core-light', voice:1 },
+  waiting:   { energy:.50, speed:.55, amp:.03, mesh:.34, swirl:0,  a:'--warning', b:'--core-trace' },
+  error:     { energy:.45, speed:.35, amp:.03, mesh:.40, swirl:0,  a:'--danger', b:'--core-trace' },
+  off:       { energy:.05, speed:0,   amp:0,   mesh:.30, swirl:0,  a:'--text-muted', b:'--text-muted' }
+};
+const rgb = (name) => {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const x = v.length === 4 ? [...v.slice(1)].map((c) => c + c).join('') : v.slice(1);
+  return [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16) / 255);
+};
+/* Same geometry as the board: 96 points, each joined to its three nearest. */
+const MESH = (() => {
+  const P = [], golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < 96; i++) { const y = 1 - (2 * (i + .5)) / 96, q = Math.sqrt(1 - y * y), t = golden * i; P.push([Math.cos(t) * q, y, Math.sin(t) * q]); }
+  const E = new Set();
+  P.forEach((a, i) => P.map((b, j) => [j, (a[0]-b[0])**2 + (a[1]-b[1])**2 + (a[2]-b[2])**2]).filter(([j]) => j !== i).sort((m, n) => m[1] - n[1]).slice(0, 3).forEach(([j]) => E.add(Math.min(i, j) + '-' + Math.max(i, j))));
+  return { P, E: [...E].map((k) => k.split('-').map(Number)) };
+})();
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+class Core {
+  constructor(host, { mesh = true, ratio = 1.5 } = {}) {
+    this.host = host; this.mesh = mesh; this.ratio = ratio;
+    this.gl = host.appendChild(document.createElement('canvas'));
+    this.two = host.appendChild(document.createElement('canvas'));
+    this.now = { energy:.2, speed:.4, amp:.02, mesh:.3, swirl:0, level:0, A:rgb('--core-trace'), B:rgb('--core-light') };
+    this.ph = 3; this.mood = 'idle'; this.sparks = [];
+    this.initGl();
+  }
+  initGl() {
+    const gl = this.gl.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, preserveDrawingBuffer: true });
+    if (!gl) return;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+    const l = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+    this.u = {}; ['res','ph','level','energy','swirl','light','cA','cB','cField'].forEach((k) => (this.u[k] = gl.getUniformLocation(pr, k)));
+    this.ctx = gl;
+  }
+  set(mood) { this.mood = mood; if (calm.matches) this.settle(); }
+  settle() { for (let i = 0; i < 60; i++) this.step(.05, 0); this.draw(); }
+  step(dt, voice) {
+    const m = MOODS[this.mood], n = this.now, k = 1 - Math.exp(-dt * 4.5);
+    for (const key of ['energy','speed','amp','mesh','swirl']) n[key] += (m[key] - n[key]) * k;
+    const A = rgb(m.a), B = rgb(m.b);
+    for (let i = 0; i < 3; i++) { n.A[i] += (A[i] - n.A[i]) * k; n.B[i] += (B[i] - n.B[i]) * k; }
+    const target = n.amp + (m.voice ? voice * .85 : 0);
+    n.level += (target - n.level) * (1 - Math.exp(-dt * (target > n.level ? 16 : 7)));
+    this.ph += dt * n.speed;
+    if (this.mood === 'thinking' && !calm.matches && Math.random() < dt * 14) this.sparks.push({ e: Math.floor(Math.random() * MESH.E.length), t: 0 });
+    this.sparks = this.sparks.filter((s) => (s.t += dt * 2.4) < 1);
+  }
+  draw() {
+    const size = this.host.clientWidth; if (!size) return;
+    const d = Math.min(devicePixelRatio || 1, this.ratio), px = Math.round(size * d), n = this.now;
+    const high = document.documentElement.dataset.contrast === 'high';
+    for (const c of [this.gl, this.two]) if (c.width !== px) c.width = c.height = px;
+    const gl = this.ctx;
+    if (gl) {
+      gl.viewport(0, 0, px, px); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      if (!high) {
+        const u = this.u;
+        gl.uniform2f(u.res, px, px); gl.uniform1f(u.ph, this.ph); gl.uniform1f(u.level, n.level); gl.uniform1f(u.energy, n.energy); gl.uniform1f(u.swirl, n.swirl);
+        gl.uniform1f(u.light, document.documentElement.dataset.theme === 'light' ? 1 : 0);
+        gl.uniform3fv(u.cA, n.A); gl.uniform3fv(u.cB, n.B); gl.uniform3fv(u.cField, rgb('--core-field'));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+    }
+    const c = this.two.getContext('2d'); c.clearRect(0, 0, px, px);
+    if (!this.mesh) { if (high || !gl) { c.strokeStyle = getComputedStyle(this.host).color; c.lineWidth = 2 * d; c.beginPath(); c.arc(px/2, px/2, px * .3, 0, 7); c.stroke(); } return; }
+    const R = px * .3 * (1.13 + n.level * .12), ry = this.ph * .22, rx = .21, cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx);
+    const V = MESH.P.map(([x, y, z], i) => {
+      const bump = 1 + n.level * .22 * Math.sin(this.ph * 2.2 + i * 1.7);
+      const X = x * cy + z * sy, Z0 = -x * sy + z * cy, Y = y * cx - Z0 * sx, Z = y * sx + Z0 * cx;
+      return [px/2 + X * R * bump, px/2 - Y * R * bump, Z];
+    });
+    const css = (v, a) => `rgb(${v.map((q) => Math.round(q * 255)).join(' ')} / ${a})`;
+    const ink = high ? rgb('--text') : n.A, dot = high ? rgb('--text') : n.B, M = high ? 1 : n.mesh;
+    c.lineWidth = d;
+    for (const [a, b] of MESH.E) { const z = (V[a][2] + V[b][2]) / 2; c.strokeStyle = css(ink, (high ? (z > 0 ? 1 : .25) : (.16 + .5 * (z + 1) / 2) * M)); c.beginPath(); c.moveTo(V[a][0], V[a][1]); c.lineTo(V[b][0], V[b][1]); c.stroke(); }
+    for (const v of V) { c.fillStyle = css(dot, (.2 + .75 * (v[2] + 1) / 2) * Math.min(1, M + .2)); c.beginPath(); c.arc(v[0], v[1], (1 + (v[2] + 1) * .65) * d, 0, 7); c.fill(); }
+    for (const s of this.sparks) { const [a, b] = MESH.E[s.e], x = V[a][0] + (V[b][0] - V[a][0]) * s.t, y = V[a][1] + (V[b][1] - V[a][1]) * s.t; c.fillStyle = css(n.B, Math.sin(s.t * Math.PI)); c.beginPath(); c.arc(x, y, 2.6 * d, 0, 7); c.fill(); }
+  }
+}
+/* One clock for every core on the page. Voice is the real microphone, or a demo voice. */
+const cores = new Set(); const voice = { level: 0, demo: false, analyser: null, stream: null };
+function voiceLevel(t) {
+  if (voice.analyser) { const b = new Uint8Array(voice.analyser.fftSize); voice.analyser.getByteTimeDomainData(b); let s = 0; for (const v of b) s += ((v - 128) / 128) ** 2; return Math.min(1, Math.sqrt(s / b.length) * 5); }
+  if (!voice.demo) return 0;
+  const syl = Math.max(0, Math.sin(t * 8.3) * .6 + Math.sin(t * 13.1 + 1) * .4), phrase = Math.max(0, Math.sin(t * 1.3 + .6) + .55);
+  return Math.min(1, .16 + (.25 + syl) * phrase * .85);
+}
+let last = 0;
+function tick(ms) {
+  const t = ms / 1000, dt = Math.min(.05, t - last || .016);
+  const quiet = [...cores].every((c) => c.mood === 'idle' || c.mood === 'waiting' || c.mood === 'off');
+  if (!document.hidden && !calm.matches && cores.size && (!quiet || t - last > .031)) { last = t; voice.level = voiceLevel(t); for (const c of cores) if (c.host.isConnected) { c.step(dt, voice.level); c.draw(); } else cores.delete(c); }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+<script>
+/* ---------- Drawing code. It must never contain the name of an expert. ---------- */
+const Q = new URLSearchParams(location.search), root = document.documentElement;
+root.dataset.theme = Q.get('theme') || 'dark'; if (Q.get('contrast')) root.dataset.contrast = Q.get('contrast');
+const $ = (s, n = document) => n.querySelector(s);
+function h(tag, props, ...kids) {
+  const [name, ...cls] = tag.split('.'), el = document.createElement(name); if (cls.length) el.className = cls.join(' ');
+  for (const [k, v] of Object.entries(props || {})) { if (v === undefined || v === false || v === null) continue; if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else if (k === 'value') el.value = v; else if (k === 'checked') el.checked = v; else if (k === 'style') el.style.cssText = v; else el.setAttribute(k, v === true ? '' : v); }
+  el.append(...kids.flat(3).filter((k) => k !== null && k !== undefined && k !== false)); return el;
+}
+const NS = 'http://www.w3.org/2000/svg';
+const s = (tag, props, ...kids) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(props || {})) if (v !== undefined) el.setAttribute(k, v); el.append(...kids.flat().filter(Boolean)); return el; };
+const icon = (id, sm) => s('svg', { class: 'icon' + (sm ? ' sm' : ''), 'aria-hidden': 'true', viewBox: '0 0 24 24' }, s('use', { href: '#' + id }));
+
+/* ---------- Core knowledge: effects, words, rules ---------- */
+const OUT = ['communicate', 'submit', 'publish', 'pay', 'disclose'];
+const EFFECTS = {
+  commit:{label:'Sign contracts',icon:'approval'}, delete:{label:'Delete for good',icon:'failed'},
+  pay:{label:'Spend money',icon:'cost',does:'Buys',each:'purchase',many:'purchases',money:true,start:'ask'},
+  publish:{label:'Post in public',icon:'link',does:'Posts',each:'post',many:'posts',count:true,start:'ask'},
+  submit:{label:'Submit applications and forms',icon:'apply',does:'Submits',each:'submission',many:'submissions',count:true,start:'alone'},
+  communicate:{label:'Send messages',icon:'mail-send',does:'Sends messages',each:'message',many:'messages',count:true,start:'alone'},
+  disclose:{label:'Share documents',icon:'document',does:'Shares documents',each:'document',many:'documents',start:'alone'},
+  local_privileged:{label:'Run commands as administrator',icon:'shield',start:'ask'}, local_exec:{label:'Run ordinary commands',icon:'tool',start:'alone'}, local_write:{label:'Change your files',icon:'edit',start:'alone'},
+  draft:{label:'Prepare drafts',icon:'edit',does:'Prepares drafts',start:'alone'}, observe:{label:'Look and read',icon:'search',does:'Looks and reads',start:'alone'}
+};
+const ORDER = Object.keys(EFFECTS), CAPS = { browser:'Use your browser', 'documents.read':'Read documents you allowed', message:'Tell you something on the board', files:'Work with your folders', shell:'Run commands in a sandbox' };
+const STATES = { queued:['Queued','','queue'], running:['Running','running','running'], succeeded:['Done','good','success'], confirmed:['Confirmed','good','success'], failed:['Nothing was sent','bad','failed'], unknown:['Unclear','warn','warning'], needs_owner:['Needs you','warn','approval'], cancelled:['Stopped','','cancelled'] };
+const money = (a) => (a.minor % 100 ? (a.minor / 100).toFixed(2) : String(a.minor / 100)) + ' ' + a.currency;
+const day = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), clock = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const same = (a, b) => a.toDateString() === b.toDateString(), inMonth = (a, b) => a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+const pack = (id) => PACKAGES.find((p) => p.expert.id === id), file = (p, path) => p.files[path], taskOf = (p, id) => p.expert.tasks.find((t) => t.id === id);
+const effectsOf = (p) => ORDER.filter((e) => p.expert.tasks.some((t) => t.effects.includes(e))), mainEffect = (t) => ORDER.find((e) => t.effects.includes(e));
+const human = (k) => (k[0].toUpperCase() + k.slice(1)).replaceAll('_', ' ');
+
+/* The ledger is derived from the tasks that left the laptop. */
+const ledger = () => T.filter((t) => OUT.includes(mainEffect(taskOf(pack(t.expert), t.task))) && ['confirmed', 'unknown', 'failed', 'reserved'].includes(t.state)).map((t) => ({ ...t, effect: mainEffect(taskOf(pack(t.expert), t.task)) }));
+const usedToday = (expert, effect) => ledger().filter((r) => same(r.at, NOW) && (expert === '*' || r.expert === expert) && (effect === 'outgoing' || r.effect === effect)).length;
+const spentMonth = (expert, cur) => ledger().filter((r) => r.expert === expert && r.amount?.currency === cur && inMonth(r.at, NOW) && r.state !== 'failed').reduce((a, r) => a + r.amount.minor, 0);
+const total = () => RULES.find((r) => r.expert === '*' && r.effect === 'outgoing');
+function ruleFor(expert, effect) {
+  const own = RULES.find((r) => r.expert === expert && r.effect === effect); if (own) return { rule: own, from: 'Your rule' };
+  const sug = (pack(expert)?.expert.suggested_limits || []).find((r) => r.effect === effect);
+  if (sug) return { rule: { expert, ...sug }, from: 'Suggested by the expert, stricter than your total' };
+  return { rule: { expert, effect, mode: EFFECTS[effect].start }, from: 'Starting rule' };
+}
+function sentence(r) {
+  if (r.effect === 'outgoing') return `At most ${r.perDay} actions a day leave the laptop, from all experts together. At least ${r.minSecondsBetween} seconds between two, and ${r.breakAfter.minutes} minutes of rest after ${r.breakAfter.count} in a row.`;
+  const e = EFFECTS[r.effect];
+  if (r.mode === 'blocked') return `Never does this: ${e.label.toLowerCase()}.`;
+  if (r.mode === 'ask') return `Asks you every time before it does this: ${e.label.toLowerCase()}.`;
+  if (e.money) { if (!r.money || !(r.money.perAction || r.money.perMonth)) return 'Asks before every purchase, because no budget is set.';
+    const m = r.money, c = m.currency, bits = []; if (m.perAction) bits.push(`up to ${money({ minor: m.perAction, currency: c })} each`); if (m.perMonth) bits.push(`at most ${money({ minor: m.perMonth, currency: c })} a month`);
+    return `${e.does} alone ${bits.join(', ')}. Otherwise it asks.`; }
+  if (e.count) return r.perDay ? `${e.does} alone, at most ${r.perDay} a day. Otherwise it asks.` : `${e.does} alone, inside your total of ${total().perDay} actions a day. Otherwise it asks.`;
+  if (r.effect === 'disclose') return 'Shares work documents alone, and only with the recipient of the task.';
+  return `${e.does} alone. Nothing leaves the laptop.`;
+}
+const level = { blocked: 0, ask: 1, alone: 2 };
+/* Every change that gives the clone more room, in plain words. */
+function loosened(a, b) {
+  const out = [], up = (x, y) => (x ? (!y || y > x) : false);
+  if (level[b.mode] > level[a.mode]) out.push(['Mode', { ask: 'Ask', alone: 'Alone', blocked: 'Blocked' }[a.mode], { ask: 'Ask', alone: 'Alone', blocked: 'Blocked' }[b.mode], b.mode === 'alone' ? 'The clone could do this without asking you.' : 'The clone could do this after asking you.']);
+  if (b.mode === 'alone') {
+    if (up(a.perDay, b.perDay)) out.push(['Each day', String(a.perDay), b.perDay ? String(b.perDay) : 'No own limit', b.perDay ? `The clone could do ${b.perDay - a.perDay} more a day without asking you.` : 'Only the total over all experts would still apply.']);
+    const A = a.money || {}, B = b.money || {}, m = (x) => (x ? money({ minor: x, currency: B.currency || A.currency || 'EUR' }) : 'No limit');
+    if (a.mode === 'alone' && up(A.perAction, B.perAction)) out.push(['Each purchase', m(A.perAction), m(B.perAction), `A single purchase could cost up to ${m(B.perAction)} without asking you.`]);
+    if (a.mode === 'alone' && up(A.perMonth, B.perMonth)) out.push(['Each month', m(A.perMonth), m(B.perMonth), B.perMonth ? `The clone could spend another ${m(B.perMonth - A.perMonth)} each month without asking you.` : 'There would be no monthly budget.']);
+    if ((a.minSecondsBetween || 0) > (b.minSecondsBetween || 0)) out.push(['Pause between two', `${a.minSecondsBetween} s`, `${b.minSecondsBetween || 0} s`, 'Actions could follow each other faster.']);
+  }
+  return out;
+}
+const clone = (o) => JSON.parse(JSON.stringify(o));
+function saveRule(r) { const i = RULES.findIndex((x) => x.expert === r.expert && x.effect === r.effect); if (i < 0) RULES.push(r); else RULES[i] = r; }
+
+/* Duplicate key: expert, task and filled-in target. */
+const hash = (o) => { let x = 7; for (const c of JSON.stringify(o)) x = (x * 31 + c.charCodeAt(0)) | 0; return String(x); };
+const targetOf = (t, input, when) => t.target?.replace(/\{([^}]+)\}/g, (_, k) => k === 'today' ? when.toDateString() : k === 'content' ? hash(input) : String(input[k.slice(6)] ?? ''));
+function verdict(p, t, input) {
+  const eff = mainEffect(t), e = EFFECTS[eff];
+  if (!ENABLED[p.expert.id]) return ['refuse', 'lock', 'This expert is switched off. The task would wait until you switch it on.'];
+  if (!OUT.includes(eff)) return ['', 'search', 'Only looks and reads. Nothing is sent.'];
+  const key = targetOf(t, input, NOW), need = [...t.target.matchAll(/\{input\.([^}]+)\}/g)].every((m) => input[m[1]]);
+  const twin = need && T.find((x) => x.expert === p.expert.id && x.task === t.id && ['confirmed', 'unknown', 'running', 'needs_owner'].includes(x.state) && targetOf(t, x.input, x.at) === key);
+  if (twin) return ['refuse', 'history', twin.state === 'unknown' ? `This may already have been done on ${day(twin.at)}. Check that one first.` : `Already done on ${day(twin.at)}. It is not done a second time.`];
+  const { rule } = ruleFor(p.expert.id, eff), all = usedToday('*', 'outgoing');
+  if (rule.mode === 'blocked') return ['refuse', 'lock', 'You blocked this. Change it under Limits.'];
+  if (rule.mode === 'ask') return ['ask', 'approval', `Prepares everything, then asks you before the ${e.each}.`];
+  if (p.expert.sites.some((x) => (TRUST[p.expert.id][x] || 0) < 3)) return ['ask', 'approval', 'Asks you first, because this website is still new.'];
+  if (all >= total().perDay) return ['ask', 'approval', `Today's total of ${total().perDay} is reached, so it asks you.`];
+  if (e.money) { const m = rule.money; if (!m) return ['ask', 'approval', 'Asks you first, because no budget is set.']; const left = m.perMonth ? m.perMonth - spentMonth(p.expert.id, m.currency) : null;
+    return ['', 'shield', `Buys alone if the price is at most ${money({ minor: Math.min(m.perAction ?? Infinity, left ?? Infinity), currency: m.currency })}. ${left !== null ? money({ minor: left, currency: m.currency }) + ' are left this month.' : ''}`]; }
+  const mine = usedToday(p.expert.id, eff); if (rule.perDay && mine >= rule.perDay) return ['ask', 'approval', `Today's limit of ${rule.perDay} is reached, so it asks you.`];
+  return ['', 'shield', `Does this alone. It would be action ${all + 1} of ${total().perDay} today.`];
+}
+
+/* ---------- Page state ---------- */
+const ui = { data: Q.get('data') || 'sample', mood: Q.get('mood') || 'acting', auto: true, month: new Date(2026, 11, 1), taskTab: {}, filter: 'all', drafts: {}, forms: {}, sort: {}, find: {} };
+const needs = () => T.filter((t) => ['needs_owner', 'unknown'].includes(t.state));
+const running = () => T.find((t) => t.state === 'running');
+for (const k of Object.keys(EVENTS)) EVENTS[k].sort((a, b) => b[0].localeCompare(a[0]));
+let heroCore = null, miniCore = null;
+const MOOD_TEXT = { idle:'Ready', listening:'Listening', thinking:'Thinking', acting:'Working', speaking:'Speaking', waiting:'Needs you', error:'Problem', off:'Not connected' };
+function setMood(m) { ui.mood = m; for (const c of cores) c.set(m); const p = $('.presence span.t'); if (p) p.textContent = MOOD_TEXT[m]; const sel = $('#moodsel'); if (sel) sel.value = m; voice.demo = (m === 'listening' || m === 'speaking') && !voice.analyser; }
+function orb(cls, opts) { const el = h('span.' + cls, { 'aria-hidden': 'true' }), c = new Core(el, opts); c.set(ui.mood); cores.add(c); requestAnimationFrame(() => { c.settle(); }); return [el, c]; }
+function toast(text) { $('.toast')?.remove(); const t = h('div.toast', { role: 'status' }, text); document.body.append(t); setTimeout(() => t.remove(), 6000); }
+function addEvent(expert, ic, text) { EVENTS[expert].unshift([clock(NOW), 'System', ic, text, true]); }
+
+/* ---------- Header and navigation ---------- */
+const AREAS = [['work','Work','case',['Cases','Task queue','Results','Activity']], ['experts','Experts','expert',[]], ['knowledge','Knowledge','memory',['Memory','Documents','Files','Photos and videos']], ['control','Control','limit',['Limits','Vault','Grants']], ['needs','Needs you','approval',['Approvals','Questions','Unclear results','New facts to confirm','Website warnings']]];
+function header() {
+  const [mini, c] = orb('orb-mini', { mesh: false, ratio: 2 }); miniCore = c; const run = running();
+  return h('header.command', {}, h('div.command-in', {},
+    h('a.brand', { href: '#/' }, 'alter-ego'),
+    h('button.presence', { type: 'button', onclick: () => (location.hash = '#/'), 'aria-label': 'Go to the clone' }, mini, h('span.t', {}, MOOD_TEXT[ui.mood])),
+    h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(ui.auto), onclick: () => { ui.auto = !ui.auto; render(); } }, 'Autopilot', h('span.track', {}, h('span.thumb')), h('strong', {}, ui.auto ? 'On' : 'Off')),
+    run ? h('button.btn.danger.run', { type: 'button', onclick: stop }, icon('stop', 1), 'Stop') : h('button.btn.run', { type: 'button', disabled: !T.some((t) => t.state === 'queued') || !ui.auto, onclick: () => { const q = T.find((t) => t.state === 'queued'); q.state = 'running'; q.step = 'Opening the page'; addEvent(q.expert, 'activity', 'Started: ' + q.title); setMood('acting'); render(); } }, icon('play', 1), 'Start')));
+}
+function stop() { const t = running(); t.state = 'cancelled'; t.note = 'You stopped it before the last step. Nothing was sent.'; addEvent(t.expert, 'stop', 'Stopped. Nothing was sent.'); setMood('idle'); render(); toast('Stopped. Nothing was sent.'); }
+function nav(cur) {
+  const item = (href, label, ic, on, n) => h('a', { href, 'aria-current': on ? 'page' : undefined }, icon(ic), label, n ? h('span.badge', { 'aria-label': n + ' waiting' }, String(n)) : null);
+  return h('nav.nav', { 'aria-label': 'Main' }, item('#/', 'Clone', 'autopilot', cur === 'home'), h('hr'), AREAS.map(([id, label, ic]) => item(id === 'experts' ? '#/experts' : '#/area/' + id, label, ic, cur === id, id === 'needs' ? needs().length : 0)));
+}
+
+/* ---------- Home: the clone ---------- */
+const PARTS = { Cases:'case', 'Task queue':'queue', Results:'result', Activity:'activity', Memory:'memory', Documents:'document', Files:'folder', 'Photos and videos':'photo', Limits:'limit', Vault:'vault', Grants:'grant' };
+const SPOTS = { needs: [400, 34], experts: [716, 160], control: [640, 432], knowledge: [160, 432], work: [84, 160] };
+function home() {
+  const svg = s('svg', { viewBox: '0 0 800 500', 'aria-hidden': 'true' });
+  for (const [id, [x, y]] of Object.entries(SPOTS)) { const dx = x - 400, dy = y - 245, l = Math.hypot(dx, dy), a = 168 / l, d = `M${400 + dx * a} ${245 + dy * a} Q${400 + dx * .8 - dy * .08} ${245 + dy * .8 + dx * .08} ${x} ${y}`; svg.append(s('path', { class: 'path', d }), s('path', { class: 'pulse', d, pathLength: 1, 'data-to': id })); }
+  const host = h('button.orb', { type: 'button', 'aria-label': 'Talk to your clone', onclick: () => talk() }); heroCore = new Core(host, { mesh: true, ratio: 1.5 }); heroCore.set(ui.mood); cores.add(heroCore); requestAnimationFrame(() => heroCore.settle());
+  const n = needs().length, run = running();
+  const stage = h('div.stage', {}, svg, Object.entries(SPOTS).filter(([id]) => id === 'needs').concat(Object.entries(SPOTS).filter(([id]) => id !== 'needs')).map(([id, [x, y]]) => { const a = AREAS.find((q) => q[0] === id); return h('a.area', { href: id === 'experts' ? '#/experts' : '#/area/' + id, 'data-area': id, style: `left:${x / 8}%;top:${y / 5}%` }, icon(a[2]), a[1], id === 'needs' && n ? h('span.badge', {}, String(n)) : null); }), host);
+  const input = h('input', { type: 'text', 'aria-label': 'Message to your clone', placeholder: 'Ask or tell me something' });
+  const ask = h('form.ask', { onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) talk(input.value.trim()); input.value = ''; } }, h('button.btn.mic', { type: 'button', 'aria-label': 'Talk', 'aria-pressed': 'false', onclick: () => talk() }, icon('mic')), input, h('button.btn.primary', { type: 'submit' }, icon('send', 1), 'Send'));
+  const all = usedToday('*', 'outgoing'), lim = total().perDay;
+  const events = PACKAGES.flatMap((p) => EVENTS[p.expert.id].map((e) => [...e.slice(0, 3), `${p.expert.name}: ${e[3]}`, e[4]])).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 8);
+  return h('main.page.home', { id: 'main' },
+    h('section.stagewrap', { 'aria-label': 'Your clone' }, h('h1.sr-only', {}, 'Your clone'), stage, h('div.say', { 'aria-live': 'polite', id: 'say' }, ...idleSay()), ask),
+    live('Live', events),
+    h('div.under', {},
+      h('section.panel.stack.tight', {}, h('div.row.between', {}, h('h2', {}, 'Working now'), run ? h('span.chip.running', {}, icon('running', 1), 'Running') : null), run ? [h('strong', {}, run.title), h('p.muted', {}, `${taskOf(pack(run.expert), run.task).title}. ${run.step}.`)] : h('p.muted', {}, 'No task running.')),
+      h('section.panel.stack.tight', {}, h('h2', {}, 'Today'), h('div.row.between', {}, h('strong', {}, `${all} of ${lim} actions`), h('span.muted.small', {}, 'all experts')), meter(all, lim), h('p.muted.small', {}, 'At least 60 seconds between two.')),
+      h('section.panel.stack.tight', {}, h('h2', {}, 'Needs you'), needs().map((t) => h('a.row.between', { href: `#/experts/${t.expert}/start`, style: 'min-height:44px' }, h('span', {}, t.title), h('span.chip.warn', {}, STATES[t.state][0]))), !n && h('p.muted', {}, 'Nothing is waiting.'))));
+}
+const idleSay = () => { const r = running(); return r && ui.mood === 'acting' ? [h('p.big', {}, r.step + '…'), h('p.muted', {}, r.title)] : ui.mood === 'off' ? [h('p.big', {}, 'The agent is not connected')] : [h('p.big', {}, 'What should I do for you?')]; };
+let convo = 0;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function say(who, text, words) { const el = $('#say'); if (!el) return; el.replaceChildren(h('p.muted.small', {}, who), h('p.big', {}, ...(words ? text.split(' ').map((w, i) => [h('span.word', { style: `animation-delay:${i * 85}ms` }, w), ' ']) : [text]))); }
+function pulse(id, back) { const p = $(`.pulse[data-to=${id}]`), a = $(`.area[data-area=${id}]`); if (!p) return; p.classList.remove('go', 'back'); void p.getBoundingClientRect(); p.classList.add(back ? 'back' : 'go'); a?.classList.toggle('lit', !back); }
+/* A scripted example, marked as such. In the app, real events drive this. */
+async function talk(text) {
+  const me = ++convo, go = async (ms) => { await wait(ms); return me === convo && location.hash.length < 3; }, mic = $('.ask .mic');
+  if (!text) { setMood('listening'); mic?.setAttribute('aria-pressed', 'true'); say('Listening · example', 'Did anyone answer my applications?', true); if (!(await go(3400))) return; }
+  mic?.setAttribute('aria-pressed', 'false'); setMood('thinking'); say('You · example', text || 'Did anyone answer my applications?'); if (!(await go(2000))) return;
+  setMood('acting'); pulse('experts'); say('Working · example', 'Looking through your email'); if (!(await go(2300))) return;
+  pulse('experts', true); if (!(await go(800))) return;
+  setMood('speaking'); say('Your clone · example', 'Yes, two. Example Maps will decide within two weeks. Demo Logistics offers Tuesday or Thursday at ten. Which day suits you?', true); if (!(await go(7200))) return;
+  setMood(running() ? 'acting' : 'idle'); $('#say')?.replaceChildren(...idleSay());
+}
+async function useMic(btn) {
+  if (voice.stream) { voice.stream.getTracks().forEach((t) => t.stop()); voice.stream = voice.analyser = null; btn.textContent = 'Use my microphone'; setMood('idle'); return; }
+  try { voice.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); const ac = new AudioContext(), an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(voice.stream).connect(an); voice.analyser = an; convo++; btn.textContent = 'Turn microphone off'; setMood('listening'); say('Listening', 'Say something. The core follows your voice.'); }
+  catch { toast('The browser did not allow the microphone.'); }
+}
+const meter = (a, b) => h('div.meter' + (a / b >= .8 ? '.high' : ''), { role: 'progressbar', 'aria-valuenow': a, 'aria-valuemin': 0, 'aria-valuemax': b, 'aria-label': `${a} of ${b}` }, h('i', { style: `width:${Math.min(100, a / b * 100)}%` }));
+function live(title, events, extra) {
+  return h('aside.panel.live', { 'aria-label': title }, h('header', {}, h('h2', {}, title), extra), events.length ? h('ol', {}, events.map(([t, , ic, text, fresh]) => h('li.' + ic + (fresh ? '.new' : ''), {}, icon(ic), h('span', {}, text), h('time', {}, t)))) : h('div.empty', {}, icon('activity'), h('h3', {}, 'No activity yet'), h('p', {}, 'Steps appear here when a task runs.')));
+}
+
+/* ---------- Experts ---------- */
+const glyph = (p) => icon(EFFECTS[effectsOf(p)[0]].icon);
+const onOff = (id) => h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(ENABLED[id]), 'aria-label': pack(id).expert.name, onclick: (e) => { ENABLED[id] = !ENABLED[id]; render(); } }, h('span.track', {}, h('span.thumb')), h('strong', {}, ENABLED[id] ? 'On' : 'Off'));
+function experts() {
+  const [o] = orb('orb-mini', { mesh: false, ratio: 2 });
+  return h('main.page', { id: 'main' }, h('div.row.between', {}, h('h1', {}, 'Experts'), h('button.btn', { type: 'button', onclick: () => toast('Installing is not part of this prototype yet.') }, icon('add', 1), 'Install expert')),
+    h('div.spine', {}, o, h('p.root', {}, 'One clone. Each expert is something it can do.'), PACKAGES.map((p) => { const id = p.expert.id, mine = T.filter((t) => t.expert === id).sort((a, b) => b.at - a.at), w = mine.filter((t) => ['needs_owner', 'unknown'].includes(t.state)).length;
+      return h('article.skill' + (ENABLED[id] ? '' : '.off'), {}, h('span.glyph', {}, glyph(p)), h('div', {}, h('h2', {}, h('a', { href: `#/experts/${id}/start` }, p.expert.name)), h('p.muted', {}, p.expert.summary), h('p.small.row', { style: 'margin-top:8px' }, h('span.muted', {}, mine[0] ? `Last used ${same(mine[0].at, NOW) ? 'today at ' + clock(mine[0].at) : day(mine[0].at)}` : 'Not used yet'), mine.some((t) => t.state === 'running') ? h('span.chip.running', {}, icon('running', 1), 'Running') : null, w ? h('span.chip.warn', {}, icon('approval', 1), `${w} waiting for you`) : null)), onOff(id)); })));
+}
+function expertPage(id, tab) {
+  const p = pack(id); if (!p) return h('main.page', { id: 'main' }, h('div.empty', {}, h('h3', {}, 'This expert is not installed')));
+  const E = p.expert, tabs = [['start', 'Start'], ['results', 'Results'], ['limits', 'Limits'], E.settings && ['settings', 'Settings'], ['reports', 'Reports'], ['permissions', 'Permissions'], ['activity', 'Activity']].filter(Boolean);
+  const empty = ui.data === 'empty', all = usedToday('*', 'outgoing'), main = effectsOf(p)[0], r = ruleFor(id, main).rule, run = T.find((t) => t.expert === id && t.state === 'running');
+  const body = ui.data === 'loading' ? h('div.empty', { role: 'status' }, icon('running'), h('p', {}, `Loading ${E.name}.`)) : ui.data === 'error' ? h('div.errorbox', { role: 'alert' }, h('h3', {}, `${E.name} could not be loaded`), h('p', {}, 'Nothing was changed or sent. Your limits still apply.'), h('button.btn', { type: 'button', onclick: () => { ui.data = 'sample'; render(); } }, icon('retry', 1), 'Try again')) : { start: startTab, results: resultsTab, limits: limitsTab, settings: settingsTab, reports: reportsTab, permissions: permissionsTab, activity: () => live('Activity', empty ? [] : EVENTS[id]) }[tab](p);
+  const [mini] = orb('orb-mini', { mesh: false, ratio: 2 });
+  return h('main.page.two', { id: 'main' }, h('div', {},
+    h('p.small', { style: 'margin-bottom:12px' }, h('a.link', { href: '#/experts' }, 'Experts')),
+    h('div.head', {}, h('span.tie', {}, mini, h('i'), h('span.glyph', {}, glyph(p))), h('div.grow', {}, h('h1', {}, E.name), h('p.muted', {}, E.summary)), onOff(id)),
+    h('div.strip', { 'aria-label': 'Limits now' }, h('div', {}, meter(all, total().perDay), h('span', {}, h('b', {}, `${all} of ${total().perDay}`), ' actions today, all experts')), EFFECTS[main].money && r.money?.perMonth ? h('div', {}, meter(spentMonth(id, r.money.currency), r.money.perMonth), h('span', {}, h('b', {}, money({ minor: spentMonth(id, r.money.currency), currency: r.money.currency })), ` of ${money({ minor: r.money.perMonth, currency: r.money.currency })} this month`)) : r.perDay ? h('div', {}, meter(usedToday(id, main), r.perDay), h('span', {}, h('b', {}, `${usedToday(id, main)} of ${r.perDay}`), ` ${EFFECTS[main].many} today`)) : null),
+    !empty && ui.data === 'sample' && T.filter((t) => t.expert === id && ['needs_owner', 'unknown'].includes(t.state)).map(waiting),
+    tablist(tabs, tab, (t) => (location.hash = `#/experts/${id}/${t}`)), h('div', { role: 'tabpanel', id: 'panel', 'aria-labelledby': 'tab-' + tab }, body)),
+    live('Live', empty ? [] : EVENTS[id], run && !empty ? h('div.stack.tight', {}, h('div.row.between', {}, h('strong', {}, run.title), h('span.chip.running', {}, icon('running', 1), 'Running')), h('p.muted', {}, (run.step || 'Starting') + '.')) : h('p.muted.small', {}, 'No task running for this expert.')));
+}
+function tablist(tabs, cur, pick) {
+  const move = (e) => { const i = tabs.findIndex(([t]) => t === cur), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); ui.focus = 'tab-' + tabs[(i + d + tabs.length) % tabs.length][0]; pick(tabs[(i + d + tabs.length) % tabs.length][0]); };
+  return h('div.tabs', { role: 'tablist', onkeydown: move }, tabs.map(([t, label]) => h('button' + (t === 'activity' ? '.only-small' : ''), { type: 'button', role: 'tab', id: 'tab-' + t, 'aria-selected': String(t === cur), tabindex: t === cur ? 0 : -1, 'aria-controls': 'panel', onclick: () => pick(t) }, label)));
+}
+function waiting(t) {
+  const task = taskOf(pack(t.expert), t.task), settle = (state, text) => { t.state = state; addEvent(t.expert, state === 'failed' || state === 'cancelled' ? 'cancelled' : 'success', text); render(); toast(text); };
+  return t.state === 'unknown'
+    ? h('section.waiting', {}, h('h3', {}, icon('warning'), `Unclear: ${t.title}`), h('p', {}, t.note + ' It is not repeated until you settle it.'), h('p.muted.small', {}, 'Proof would be: ' + task.confirm), h('div.row', {}, h('button.btn', { type: 'button', onclick: () => settle('confirmed', 'Noted: it was sent.') }, 'It was sent'), h('button.btn', { type: 'button', onclick: () => settle('failed', 'Noted: it was not sent.') }, 'It was not sent')))
+    : h('section.waiting', {}, h('h3', {}, icon('approval'), `${task.title}: ${t.title}${t.amount ? ' for ' + money(t.amount) : ''}?`), h('p', {}, t.note), h('div.row', {}, h('button.btn.primary', { type: 'button', onclick: () => settle('queued', 'Allowed once. The task is queued.') }, 'Allow once'), h('button.btn', { type: 'button', onclick: () => settle('cancelled', 'Not allowed. Nothing was sent.') }, 'Do not allow')));
+}
+
+/* ---------- Forms from a schema ---------- */
+function fields(schema, values, errors, change, prefix) {
+  return Object.entries(schema.properties).map(([key, f]) => {
+    const id = `${prefix}-${key}`, v = values[key], need = schema.required?.includes(key), set = (x) => { values[key] = x; change(); }, err = errors[key];
+    const a = { id, 'aria-invalid': err ? 'true' : undefined, 'aria-describedby': [f.description && id + '-h', err && id + '-e'].filter(Boolean).join(' ') || undefined, required: need };
+    const label = f.title || human(key), opt = need ? '' : h('span.muted.small', {}, ' optional');
+    const wrap = (control) => h('div.field', {}, h('label', { for: id }, label, opt), f.description && h('span.hint', { id: id + '-h' }, f.description), control, err && h('span.err', { id: id + '-e' }, err));
+    const set2 = (control) => h('fieldset.field', {}, h('legend', {}, label, opt), f.description && h('span.hint', {}, f.description), control, err && h('span.err', {}, err));
+    if (f.type === 'boolean') return h('div.field', {}, h('button.switch', { id, type: 'button', role: 'switch', 'aria-checked': String(!!v), onclick: (e) => { const b = e.currentTarget, on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(on)); b.lastChild.textContent = on ? 'Yes' : 'No'; set(on); } }, h('span', {}, label), h('span.track', {}, h('span.thumb')), h('strong', {}, v ? 'Yes' : 'No')), f.description && h('span.hint', {}, f.description));
+    if (f.enum) return f.enum.length <= 4 ? set2(segmented(id, f.enum.map((x) => [x, x]), v, set)) : wrap(h('select', { ...a, onchange: (e) => set(e.target.value) }, f.enum.map((x) => h('option', { selected: x === v }, x))));
+    if (f.type === 'array' && f.items.type === 'object') { const cols = Object.entries(f.items.properties), list = h('div.stack.tight', { style: 'width:100%' }); const draw = () => list.replaceChildren(...(values[key] || []).map((row, i) => h('div.pair', {}, cols.map(([c, d]) => h('input', { type: 'text', 'aria-label': `${d.title} ${i + 1}`, placeholder: d.title, value: row[c] || '', oninput: (e) => { row[c] = e.target.value; change(); } })), h('button.btn.quiet', { type: 'button', 'aria-label': `Remove ${i + 1}`, onclick: () => { values[key].splice(i, 1); draw(); change(); } }, icon('close', 1)))), h('div', {}, h('button.btn', { type: 'button', onclick: () => { (values[key] ||= []).push({}); draw(); list.querySelector('.pair:last-of-type input')?.focus(); } }, icon('add', 1), 'Add'))); draw(); return set2(list); }
+    if (f.type === 'array') { const box = h('div.stack.tight', { style: 'width:100%' }), inp = h('input', { id, type: 'text', onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } } }); const add = () => { if (inp.value.trim()) { (values[key] ||= []).push(inp.value.trim()); inp.value = ''; draw(); change(); inp.focus(); } }; const tok = h('div.tokens'); const draw = () => tok.replaceChildren(...(values[key] || []).map((x, i) => h('span.token', {}, x, h('button', { type: 'button', 'aria-label': `Remove ${x}`, onclick: () => { values[key].splice(i, 1); draw(); change(); } }, icon('close', 1))))); draw(); box.append(tok, h('div.row', { style: 'flex-wrap:nowrap' }, inp, h('button.btn', { type: 'button', onclick: add }, 'Add'))); return wrap(box); }
+    if (f.view === 'money') return wrap(h('span.unit', {}, h('input', { ...a, type: 'text', inputmode: 'decimal', value: v ? v / 100 : '', oninput: (e) => { const n = parseFloat(e.target.value.replace(',', '.')); set(Number.isFinite(n) ? Math.round(n * 100) : undefined); } }), f.currency));
+    if (f.type === 'integer' || f.type === 'number') return wrap(h('input.short', { ...a, type: 'number', min: f.minimum, max: f.maximum, value: v ?? '', oninput: (e) => set(e.target.value === '' ? undefined : Number(e.target.value)) }));
+    if (f.view === 'long_text') return wrap(h('textarea', { ...a, maxlength: f.maxLength, value: v || '', oninput: (e) => set(e.target.value) }));
+    return wrap(h('input' + (f.format === 'date' ? '.short' : ''), { ...a, type: { uri: 'url', email: 'email', date: 'date' }[f.format] || 'text', maxlength: f.maxLength, value: v || '', oninput: (e) => set(e.target.value) }));
+  });
+}
+function segmented(name, options, value, set) { return h('div.seg', {}, options.map(([v, label]) => h('label', {}, h('input', { type: 'radio', name, value: v, checked: v === value, onchange: () => set(v) }), label))); }
+const defaults = (schema) => Object.fromEntries(Object.entries(schema.properties).filter(([, f]) => f.default !== undefined).map(([k, f]) => [k, f.default]));
+function check(schema, v) {
+  const out = {}; for (const [k, f] of Object.entries(schema.properties)) { const x = v[k], label = (f.title || human(k)); if (x === undefined || x === '') { if (schema.required?.includes(k)) out[k] = `Fill in “${label}”.`; continue; }
+    if (f.format === 'uri') { try { if (new URL(x).protocol !== 'https:') throw 0; } catch { out[k] = 'Enter a full link that starts with https://'; } } if (f.format === 'email' && !/^\S+@\S+\.\S+$/.test(x)) out[k] = 'Enter a full email address, such as name@company.example'; if (f.minimum !== undefined && x < f.minimum || f.maximum !== undefined && x > f.maximum) out[k] = `Enter a number from ${f.minimum} to ${f.maximum}.`; } return out;
+}
+function startTab(p) {
+  const id = p.expert.id, cur = ui.taskTab[id] || p.expert.tasks[0].id, t = taskOf(p, cur), schema = file(p, t.input), key = id + '/' + cur, st = (ui.forms[key] ||= { v: defaults(schema), e: {} }), box = h('div', { 'aria-live': 'polite' });
+  const refresh = () => { const [kind, ic, text] = verdict(p, t, st.v); box.replaceChildren(h('p.verdict' + (kind ? '.' + kind : ''), {}, icon(ic), h('span', {}, text))); }; refresh();
+  return h('form.form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); st.e = check(schema, st.v); const bad = Object.keys(st.e)[0]; if (bad) { ui.focus = `f-${bad}`; return render(); } if (verdict(p, t, st.v)[0] === 'refuse') return toast('Not added. ' + verdict(p, t, st.v)[2]);
+      const title = String(st.v[schema.required[0]]); T.push({ id: nextId++, expert: id, task: cur, at: NOW, state: 'queued', title, input: clone(st.v), result: null }); addEvent(id, 'queue', `Queued: ${t.title}`); ui.forms[key] = null; render(); toast(`Added to the queue: ${t.title}.`); } },
+    p.expert.tasks.length > 1 && segmented('task', p.expert.tasks.map((x) => [x.id, x.title]), cur, (v) => { ui.taskTab[id] = v; render(); }),
+    fields(schema, st.v, st.e, refresh, 'f'), box, h('div', {}, h('button.btn.primary', { type: 'submit' }, icon('add', 1), 'Add to queue')));
+}
+function show(f, v, p) {
+  if (v === undefined || v === null || v === '') return h('span.muted', {}, 'Not given'); if (f?.view === 'money') return typeof v === 'number' ? money({ minor: v, currency: f.currency }) : money(v);
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No'; if (Array.isArray(v)) return v.length ? (typeof v[0] === 'object' ? String(v.length) : v.join(', ')) : 'None';
+  if (f?.format === 'uri') { let host = ''; try { host = new URL(v).host; } catch { /* shown as text */ } return p.expert.sites.includes(host) ? h('a.link', { href: v, rel: 'noreferrer', target: '_blank' }, 'Open on ' + host) : String(v); } return String(v);
+}
+function small(f, rows, p) { const cols = Object.entries(f.items.properties); return h('table.stacked', {}, h('thead', {}, h('tr', {}, cols.map(([, c]) => h('th', { scope: 'col' }, c.title)))), h('tbody', {}, rows.map((r) => h('tr', {}, cols.map(([k, c]) => h('td', { 'data-label': c.title }, show(c, r[k], p))))))); }
+function resultsTab(p) {
+  const rows = ui.data === 'empty' ? [] : T.filter((t) => t.expert === p.expert.id && (ui.filter === 'all' || t.task === ui.filter)).sort((a, b) => b.at - a.at);
+  return h('div.stack', {}, h('div', {}, segmented('filter', [['all', 'All'], ...p.expert.tasks.map((t) => [t.id, t.title])], p.expert.tasks.some((t) => t.id === ui.filter) ? ui.filter : 'all', (v) => { ui.filter = v; render(); })),
+    rows.length ? h('div.lines', {}, rows.slice(0, 12).map((t) => { const task = taskOf(p, t.task), [label, tone, ic] = STATES[t.state], rs = file(p, task.result), is = file(p, task.input), nested = t.result ? Object.entries(rs.properties).filter(([k, f]) => f.type === 'array' && f.items.type === 'object' && t.result[k]?.length) : [];
+      return h('details.task', {}, h('summary', {}, icon(EFFECTS[mainEffect(task)].icon), h('span', {}, h('strong', {}, t.title), h('br'), h('span.muted.small', {}, `${task.title} · ${same(t.at, NOW) ? 'today' : day(t.at)} at ${clock(t.at)}`)), h('span.chip' + (tone ? '.' + tone : ''), {}, icon(ic, 1), label)),
+        h('div.body', {}, t.note && h('p', {}, t.note), nested.map(([k, f]) => h(k === 'assumed' ? 'div.self' : 'div.stack.tight', {}, h('h3', {}, f.title), k === 'assumed' && h('p.small', {}, 'Check these answers. You did not give them yourself.'), small(f, t.result[k], p))), t.result && h('dl.facts', {}, Object.entries(rs.properties).filter(([k, f]) => !(f.type === 'array')).map(([k, f]) => [h('dt', {}, f.title), h('dd', {}, show(f, t.result[k], p))]), t.state === 'confirmed' && [h('dt', {}, 'Proof'), h('dd', {}, task.confirm)]), h('div.stack.tight', {}, h('h3', {}, 'What you asked for'), h('dl.facts', {}, Object.entries(is.properties).filter(([k]) => t.input[k] !== undefined).map(([k, f]) => [h('dt', {}, f.title), h('dd', {}, show(f, t.input[k], p))])))));
+    })) : h('div.empty', {}, icon('result'), h('h3', {}, 'No results yet'), h('p', {}, 'Start a task and its result appears here.')), rows.length > 12 && h('p.muted.small', {}, `Showing the latest 12 of ${rows.length}.`));
+}
+
+/* ---------- Limits ---------- */
+function limitRow(expert, effect) {
+  const key = expert + '/' + effect, { rule, from } = effect === 'outgoing' ? { rule: total(), from: 'Your rule' } : ruleFor(expert, effect), d = (ui.drafts[key] ||= clone(rule)), e = EFFECTS[effect];
+  const dirty = JSON.stringify(d) !== JSON.stringify(rule), more = loosened(rule, d), text = h('p.sentence', {}, sentence(d));
+  const edit = (fn, name) => (ev) => { const n = ev.target.value === '' ? undefined : Math.max(0, Number(ev.target.value)); fn(Number.isFinite(n) ? n : undefined); ui.focus = name; render(); };
+  const num = (label, unit, val, fn, name) => h('label', {}, label, h('input', { id: key + name, type: 'number', min: 0, value: val ?? '', onchange: edit(fn, key + name) }), unit);
+  const used = effect === 'outgoing' ? [usedToday('*', 'outgoing'), rule.perDay, 'today'] : e.money && rule.money?.perMonth ? [spentMonth(expert, rule.money.currency), rule.money.perMonth, 'this month', (x) => money({ minor: x, currency: rule.money.currency })] : e.count ? [usedToday(expert, effect), rule.perDay, 'today'] : null;
+  const save = () => { if (more.length) return review(expert, d, more, () => { saveRule(clone(d)); delete ui.drafts[key]; render(); toast('Saved. The new limit applies now.'); }); saveRule(clone(d)); delete ui.drafts[key]; render(); toast('Saved. The limit is stricter now.'); };
+  const controls = effect === 'outgoing' ? [num('At most', 'a day', d.perDay, (n) => (d.perDay = n || 0), 'd'), num('Pause', 'seconds', d.minSecondsBetween, (n) => (d.minSecondsBetween = n || 0), 's')] : d.mode !== 'alone' ? [] : e.money ? [num('Each purchase', d.money?.currency || 'EUR', d.money?.perAction / 100 || '', (n) => (d.money = { currency: 'EUR', ...d.money, perAction: n && Math.round(n * 100) }), 'a'), num('Each month', d.money?.currency || 'EUR', d.money?.perMonth / 100 || '', (n) => (d.money = { currency: 'EUR', ...d.money, perMonth: n && Math.round(n * 100) }), 'm')] : e.count ? [num('At most', 'a day', d.perDay, (n) => { if (n) d.perDay = n; else delete d.perDay; }, 'd')] : [];
+  return h('section.limit', { 'aria-label': e?.label || 'Total' }, h('div.top', {}, effect === 'outgoing' ? null : icon(e.icon), h('h3', {}, effect === 'outgoing' ? 'Total for all experts' : e.label), used && h('span.row.small', {}, used[1] ? meter(used[0], used[1]) : null, h('span.num', {}, used[1] ? `${(used[3] || String)(used[0])} of ${(used[3] || String)(used[1])} ${used[2]}` : `${used[0]} ${used[2]}`)), effect === 'outgoing' ? null : segmented(key, [['alone', 'Alone'], ['ask', 'Ask'], ['blocked', 'Blocked']], d.mode, (v) => { d.mode = v; render(); })),
+    text, controls.length ? h('div.controls', {}, controls) : null, dirty ? h('div.changed', {}, h('span', { style: 'flex:1;min-width:180px' }, more.length ? 'This gives the clone more room.' : 'This is stricter.'), h('button.btn.quiet', { type: 'button', onclick: () => { delete ui.drafts[key]; render(); } }, 'Undo'), h('button.btn.primary', { type: 'button', onclick: save }, more.length ? 'Review change' : 'Save')) : h('p.muted.small', {}, from + '.'));
+}
+function review(expert, d, more, ok) {
+  const [o] = orb('orb-mini', { mesh: false, ratio: 2 }), who = expert === '*' ? 'All experts' : pack(expert)?.expert.name, dlg = h('dialog', { 'aria-labelledby': 'rv' }), close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(h('div.review', {}, h('p.who', {}, o, 'alter-ego asks you'), h('h2', { id: 'rv' }, 'Give the clone more room?'), h('p.muted', {}, `${who} · ${d.label || EFFECTS[d.effect]?.label || 'Total'}`), more.map(([what, a, b, then]) => h('div.stack.tight', {}, h('div.delta', {}, h('div', {}, h('span.muted.small', {}, `${what}, now`), h('b', {}, a)), h('span.muted', { 'aria-hidden': 'true' }, '→'), h('div', {}, h('span.muted.small', {}, 'New'), h('b', {}, b))), h('p', {}, then))), h('div.row', { style: 'justify-content:flex-end' }, h('button.btn', { type: 'button', autofocus: true, onclick: close }, 'Keep it as it is'), h('button.btn.primary', { type: 'button', onclick: () => { close(); ok(); } }, 'Allow it'))));
+  dlg.addEventListener('cancel', () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+}
+function limitsTab(p) {
+  const id = p.expert.id, inp = h('input', { id: 'topic', type: 'text', placeholder: 'Never write about…', 'aria-label': 'New topic rule' });
+  return h('div.lines', {}, limitRow('*', 'outgoing'), effectsOf(p).filter((e) => EFFECTS[e].start && e !== 'observe').map((e) => limitRow(id, e)),
+    h('section.stack.tight', {}, h('h3', {}, 'Websites'), h('p.muted', {}, 'On a new website the first three actions ask you. After that your limits decide.'), p.expert.sites.map((site) => { const n = TRUST[id][site] || 0; return h('div.row.between', { style: 'min-height:44px' }, h('span.mono', {}, site), h('span.row', {}, n >= 3 ? h('span.chip.good', {}, icon('shield', 1), 'Trusted') : h('span.chip.warn', {}, `${n} of 3 confirmed`), n >= 3 ? h('button.btn', { type: 'button', onclick: () => { TRUST[id][site] = 0; render(); toast('The next three actions there ask you.'); } }, 'Ask again') : h('button.btn', { type: 'button', onclick: () => review(id, { effect: '', label: site }, [['Website', 'Asks', 'Trusted', 'The clone could act there alone, inside your limits.']], () => { TRUST[id][site] = 3; render(); }) }, 'Trust now'))); })),
+    h('section.stack.tight', {}, h('h3', {}, 'Topics'), h('p.muted', {}, 'Followed while writing, but not guaranteed. When in doubt, the clone asks you.'), h('div.tokens', {}, TOPICS.map((t, i) => h('span.token', {}, t, h('button', { type: 'button', 'aria-label': `Remove: ${t}`, onclick: () => review('*', { effect: '', label: 'Topic rule' }, [['Rule', t, 'Removed', 'The clone would no longer watch for this topic.']], () => { TOPICS.splice(i, 1); render(); }) }, icon('close', 1))))), h('form.row', { style: 'flex-wrap:nowrap;max-width:520px', onsubmit: (e) => { e.preventDefault(); if (inp.value.trim()) { TOPICS.push(inp.value.trim()); ui.focus = 'topic'; render(); } } }, inp, h('button.btn', { type: 'submit' }, 'Add'))));
+}
+function settingsTab(p) {
+  const id = p.expert.id, schema = file(p, p.expert.settings), v = (SETTINGS[id] ||= defaults(schema)), btn = h('button.btn.primary', { type: 'submit', disabled: true }, 'Save settings');
+  return h('form.form', { onsubmit: (e) => { e.preventDefault(); btn.disabled = true; toast('Settings saved.'); } }, h('p.muted', {}, 'Preferences only. They can never change what this expert may do.'), fields(schema, v, {}, () => (btn.disabled = false), 's'), h('div', {}, btn));
+}
+function permissionsTab(p) {
+  const n = p.expert.needs || {}, has = effectsOf(p), item = (ic, t, d) => h('div.row', { style: 'align-items:flex-start;flex-wrap:nowrap' }, icon(ic), h('div', {}, h('strong', {}, t), h('p.muted', {}, d)));
+  return h('div.lines', {}, h('section.stack', {}, h('h2', {}, 'It can'), p.expert.capabilities.map((c) => item('success', CAPS[c], c === 'browser' ? 'Only on ' + p.expert.sites.join(', ') : c === 'documents.read' ? 'Only these groups: ' + (n.documents || []).join(', ') : '')), item('profile', 'Know this about you', (n.facts || []).map((f) => human(f).toLowerCase()).join(', ') || 'Nothing')),
+    h('section.stack', {}, h('h2', {}, 'It can never'), [!(n.vault || []).length && ['vault', 'Open your vault', 'Passwords, cards and ID papers stay closed.'], ['limit', 'Change its own limits', 'Only you can, under Limits.'], ['shield', 'Open other websites', 'Anything not listed above is refused.'], ...ORDER.filter((e) => !has.includes(e) && ['pay', 'publish', 'communicate', 'delete', 'commit'].includes(e)).map((e) => [EFFECTS[e].icon, EFFECTS[e].label, 'Not part of any of its tasks.'])].filter(Boolean).map((x) => item(...x))),
+    h('section', {}, h('p.muted.small', {}, `Version ${p.expert.version}. An update that asks for more waits for your review.`)));
+}
+
+/* ---------- Reports from blocks ---------- */
+const startOfWeek = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+function buckets(by, m) {
+  const first = new Date(m.getFullYear(), m.getMonth(), 1), end = new Date(m.getFullYear(), m.getMonth() + 1, 1), out = [];
+  if (by === 'day') for (let d = new Date(first); d < end && d <= NOW; d.setDate(d.getDate() + 1)) { const a = new Date(d); out.push([String(a.getDate()), day(a), (x) => same(x, a)]); }
+  if (by === 'week') for (let d = startOfWeek(first); d < end && d <= NOW; d.setDate(d.getDate() + 7)) { const a = new Date(d), b = new Date(d); b.setDate(b.getDate() + 7); out.push([day(a), 'Week from ' + day(a), (x) => x >= a && x < b]); }
+  if (by === 'month') for (let i = 5; i >= 0; i--) { const a = new Date(m.getFullYear(), m.getMonth() - i, 1); out.push([a.toLocaleDateString('en-GB', { month: 'short' }), a.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), (x) => inMonth(x, a)]); }
+  return out;
+}
+function reportsTab(p) {
+  const id = p.expert.id, m = ui.month, shift = (n) => { ui.month = new Date(m.getFullYear(), m.getMonth() + n, 1); ui.focus = n < 0 ? 'prev' : 'next'; render(); };
+  const rowsOf = (b, wide) => (ui.data === 'empty' ? [] : b.source === 'ledger' ? ledger().filter((r) => r.state === 'confirmed') : T.filter((t) => t.result)).filter((r) => r.expert === id && (!b.task || r.task === b.task) && (wide || inMonth(r.at, m)));
+  const unclear = (ui.data === 'empty' ? [] : ledger()).filter((r) => r.expert === id && r.state === 'unknown' && inMonth(r.at, m)).length;
+  const n = (ui.data === 'empty' ? [] : ledger()).filter((r) => r.expert === id && inMonth(r.at, m)).length;
+  return h('div.stack', {}, p.expert.reports.map((path) => { const R = file(p, path);
+    return h('section.stack', { 'aria-label': R.title }, h('div.row.between', {}, h('h2', {}, R.title), h('div.row', {}, h('button.btn.turn', { id: 'prev', type: 'button', 'aria-label': 'Previous month', onclick: () => shift(-1) }, icon('collapse', 1)), h('strong', { style: 'min-width:9.5em;text-align:center' }, m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })), h('button.btn.turn', { id: 'next', type: 'button', 'aria-label': 'Next month', disabled: inMonth(m, NOW), onclick: () => shift(1) }, icon('expand', 1)))), h('p.muted.small', {}, `${n} recorded ${n === 1 ? 'action' : 'actions'} in this month.${unclear ? ` ${unclear} unclear, not counted as done below.` : ''}`), h('div.report', {}, R.blocks.map((b, i) => BLOCKS[b.type](b, p, rowsOf, path + i)))); }));
+}
+const block = (title, from, wide, ...kids) => h('section.block' + (wide ? '.wide' : ''), { 'aria-label': title }, title && h('header', {}, h('h3', {}, title), from && h('span.from', {}, from === 'ledger' ? 'Recorded by the app' : 'Reported by the expert')), ...kids);
+const none = (text) => h('p.muted', {}, text || 'Nothing in this month.');
+const sums = (rows) => { const o = {}; for (const r of rows) if (r.amount) o[r.amount.currency] = (o[r.amount.currency] || 0) + r.amount.minor; return Object.entries(o).map(([currency, minor]) => ({ currency, minor })); };
+const BLOCKS = {
+  number(b, p, rows) { const r = rows(b), S = b.sum ? sums(r) : null; return block(b.label, b.source, false, S ? (S.length ? S.map((x, i) => h('p.figure', { style: i ? 'font-size:1.5rem' : '' }, money(x).replace(/ \w+$/, ''), h('small', {}, ' ' + x.currency))) : h('p.figure', {}, '0')) : h('p.figure', {}, String(r.length)), S?.length > 1 && h('p.muted.small', {}, 'Different currencies are not added together.')); },
+  limit(b, p) { const id = p.expert.id, { rule } = ruleFor(id, b.effect), e = EFFECTS[b.effect], cash = e.money && rule.money?.perMonth, own = rule.perDay, a = cash ? spentMonth(id, rule.money.currency) : own ? usedToday(id, b.effect) : usedToday('*', 'outgoing'), z = cash ? rule.money.perMonth : own || total().perDay, f = (x) => (cash ? money({ minor: x, currency: rule.money.currency }) : String(x));
+    return block(cash ? 'Budget this month' : own ? `Today, ${e.many}` : 'Today, all experts', 'ledger', false, h('p', { style: 'font-size:1.5rem;font-weight:600' }, `${f(a)} of ${f(z)}`), meter(a, z), h('p.muted.small', {}, sentence(rule))); },
+  chart(b, p, rows, key) {
+    const wide = b.by === 'month', B = buckets(b.by, ui.month), all = rows(b, true), curs = b.sum ? [...new Set(all.filter((r) => B.some((x) => x[2](r.at))).map((r) => r.amount.currency))] : [null];
+    const charts = curs.map((cur) => { const data = B.map(([short, long, test]) => { const r = all.filter((x) => test(x.at) && (wide || inMonth(x.at, ui.month)) && (!cur || x.amount.currency === cur)); return { short, long, v: cur ? r.reduce((s, x) => s + x.amount.minor, 0) / 100 : r.length }; }); return [cur, data]; }).filter(([, d]) => d.some((x) => x.v));
+    if (!charts.length) return block(b.title, b.source, true, none());
+    const tbl = ui.sort[key + 't']; return block(b.title, b.source, true, charts.map(([cur, d]) => h('div.stack.tight', {}, charts.length > 1 && h('p.small.muted', {}, cur), tbl ? h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, human(b.by)), h('th.n', { scope: 'col' }, cur || 'Count'))), h('tbody', {}, d.map((x) => h('tr', {}, h('td', {}, x.long), h('td.n.num', {}, cur && x.v % 1 ? x.v.toFixed(2) : String(x.v)))))) : drawChart(b.kind, d, cur))), h('div', {}, h('button.btn.quiet', { id: key + 'b', type: 'button', onclick: () => { ui.sort[key + 't'] = !tbl; ui.focus = key + 'b'; render(); } }, tbl ? 'Show as chart' : 'Show as table')));
+  },
+  table(b, p, rows, key) {
+    const schema = file(p, taskOf(p, b.task).result), cols = b.columns.map((c) => [c, schema.properties[c]]), st = (ui.sort[key] ||= { c: null, d: 1 }), q = (ui.find[key] || '').toLowerCase(), plain = (f, v) => { const x = show(f, v, p); return typeof x === 'string' ? x : x.textContent; };
+    let R = rows(b).sort((a, c) => c.at - a.at); const count = R.length; if (q) R = R.filter((r) => cols.some(([c, f]) => plain(f, r.result[c]).toLowerCase().includes(q))); if (st.c) R = [...R].sort((a, c) => { const v = (r) => r.result[st.c]?.minor ?? r.result[st.c]?.length ?? r.result[st.c]; const A = typeof a.result[st.c] === 'string' ? a.result[st.c] : v(a), C = typeof c.result[st.c] === 'string' ? c.result[st.c] : v(c); return (A > C ? 1 : A < C ? -1 : 0) * st.d; });
+    if (!count) return block(b.title, b.source, true, none());
+    const csv = () => { const esc = (x) => '"' + String(x).replace(/^([=+\-@])/, "'$1").replaceAll('"', '""') + '"', text = [['Date', ...cols.map(([, f]) => f.title)], ...R.map((r) => [r.at.toISOString().slice(0, 10), ...cols.map(([c, f]) => plain(f, r.result[c]))])].map((l) => l.map(esc).join(',')).join('\n'), a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/csv' })), download: 'report.csv' }); a.click(); };
+    return block(b.title, b.source, true, h('div.row', {}, h('input', { id: key + 'f', type: 'search', 'aria-label': 'Filter', placeholder: 'Filter', style: 'width:220px', value: ui.find[key] || '', oninput: (e) => { ui.find[key] = e.target.value; ui.focus = key + 'f'; render(); } }), h('button.btn', { type: 'button', onclick: csv }, icon('download', 1), 'CSV')), h('table.stacked', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Date'), cols.map(([c, f]) => h('th' + (f.view === 'money' ? '.n' : ''), { scope: 'col', 'aria-sort': st.c === c ? (st.d > 0 ? 'ascending' : 'descending') : undefined }, h('button', { id: key + c, type: 'button', onclick: () => { ui.sort[key] = { c, d: st.c === c ? -st.d : 1 }; ui.focus = key + c; render(); } }, f.title, st.c === c ? (st.d > 0 ? ' ↑' : ' ↓') : ''))))), h('tbody', {}, R.slice(0, 8).map((r) => h('tr', {}, h('td.num', { 'data-label': 'Date' }, day(r.at)), cols.map(([c, f]) => h('td' + (f.view === 'money' ? '.n.num' : ''), { 'data-label': f.title }, show(f, r.result[c], p))))))), h('p.muted.small', {}, R.length ? `Showing ${Math.min(8, R.length)} of ${R.length}.` : 'Nothing matches this filter.'));
+  },
+  cards(b, p, rows) { const schema = file(p, taskOf(p, b.task).result), R = rows(b); return block(b.title, b.source, true, R.length ? h('div.cards', {}, R.map((r) => h('article.card', {}, h('h3', {}, r.result[b.heading]), b.details.map((d) => h(schema.properties[d].view === 'money' ? 'b.price' : 'p.muted', {}, show(schema.properties[d], r.result[d], p))), b.link && h('p', {}, show(schema.properties[b.link], r.result[b.link], p))))) : none()); },
+  text: (b) => block('', null, true, h('p.muted', {}, b.text))
+};
+function drawChart(kind, data, unit) {
+  const box = h('div.chart', { role: 'group', 'aria-label': 'Chart' }), tip = h('div.tip', { hidden: true }), H = 200, top = 24, bottom = 26;
+  const draw = () => { const W = box.clientWidth || 640, max = Math.max(...data.map((d) => d.v)), step = [1, 2, 5, 10, 20, 25, 50, 100, 200].find((x) => max / x <= 4) || Math.ceil(max / 4), hi = Math.ceil(max / step) * step, L = 34, w = (W - L) / data.length, y = (v) => H - bottom - v / hi * (H - top - bottom), x = (i) => L + w * (i + .5);
+    const g = s('svg', { viewBox: `0 0 ${W} ${H}`, height: H, 'aria-hidden': kind === 'line' ? undefined : undefined }); for (let v = 0; v <= hi; v += step) g.append(s('line', { class: 'grid', x1: L, x2: W, y1: y(v), y2: y(v) }), s('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, String(v)));
+    const peak = data.reduce((m, d, i) => (d.v >= data[m].v ? i : m), 0), say = (d) => `${unit && d.v % 1 ? d.v.toFixed(2) : d.v}${unit ? ' ' + unit : ''}`;
+    if (kind === 'line') { const pts = data.map((d, i) => `${x(i)},${y(d.v)}`); g.append(s('path', { class: 'wash', d: `M${x(0)},${y(0)}L${pts.join('L')}L${x(data.length - 1)},${y(0)}Z` }), s('path', { class: 'line', d: 'M' + pts.join('L') })); }
+    const every = Math.ceil(data.length * 46 / (W - L));
+    data.forEach((d, i) => { const bw = Math.min(24, w * .6), G = s('g', { tabindex: 0, role: 'img', 'aria-label': `${d.long}: ${say(d)}` }), on = () => { tip.replaceChildren(h('strong', {}, say(d)), ' ' + d.long); tip.hidden = false; tip.style.left = Math.max(70, Math.min(W - 70, x(i))) + 'px'; tip.style.top = y(d.v) + 'px'; }, off = () => (tip.hidden = true);
+      G.append(s('rect', { class: 'hit', x: L + w * i, y: top - 10, width: w, height: H - bottom - top + 10 }));
+      if (kind === 'bar' && d.v) { const t = y(d.v), b = y(0), l = x(i) - bw / 2, r = Math.min(4, b - t); G.append(s('path', { class: 'bar', d: `M${l},${b}V${t + r}Q${l},${t} ${l + r},${t}H${l + bw - r}Q${l + bw},${t} ${l + bw},${t + r}V${b}Z` })); }
+      if (kind === 'line' && (i === peak || i === data.length - 1)) G.append(s('circle', { class: 'dot', cx: x(i), cy: y(d.v), r: 5 }));
+      if (kind === 'bar' ? d.v : i === peak) G.append(s('text', { class: 'val', x: x(i), y: y(d.v) - 9, 'text-anchor': 'middle' }, unit && d.v % 1 ? d.v.toFixed(2) : String(d.v)));
+      if (i % every === 0) G.append(s('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, d.short)); for (const [n, f] of [['pointerenter', on], ['focus', on], ['pointerleave', off], ['blur', off]]) G.addEventListener(n, f); g.append(G); });
+    box.replaceChildren(g, tip); };
+  new ResizeObserver(() => requestAnimationFrame(() => { if (box.clientWidth && box.dataset.w !== String(box.clientWidth)) { box.dataset.w = box.clientWidth; draw(); } })).observe(box); return box;
+}
+
+/* ---------- Other areas and the shell ---------- */
+function area(id) { const a = AREAS.find((x) => x[0] === id); return h('main.page', { id: 'main' }, h('h1', {}, a[1]), id === 'needs' ? h('div', { style: 'max-width:760px' }, needs().map(waiting), !needs().length && h('div.empty', {}, icon('success'), h('h3', {}, 'Nothing is waiting'))) : h('div.stack', { style: 'margin-top:24px' }, h('p.muted', {}, 'This page is not drawn yet. It will hold:'), h('ul.stack.tight', {}, a[3].map((x) => h('li.row', {}, icon(PARTS[x] || 'result'), x))))); }
+function preview() {
+  const sel = (label, id, opts, v, fn) => h('label', {}, label, h('select', { id, onchange: (e) => { fn(e.target.value); } }, opts.map(([x, t]) => h('option', { value: x, selected: x === v }, t))));
+  return h('div.preview', {}, h('strong', {}, 'Prototype, fictional data'), sel('Core', 'moodsel', Object.entries(MOOD_TEXT), ui.mood, (v) => { convo++; setMood(v); const e = $('#say'); if (e) e.replaceChildren(...idleSay()); }), h('button.btn', { type: 'button', onclick: (e) => useMic(e.currentTarget) }, voice.stream ? 'Turn microphone off' : 'Use my microphone'), sel('Page data', 'datasel', [['sample', 'Sample'], ['empty', 'Nothing yet'], ['loading', 'Loading'], ['error', 'Error']], ui.data, (v) => { ui.data = v; render(); }), sel('Look', 'themesel', [['dark', 'Dark'], ['light', 'Light']], root.dataset.theme, (v) => { root.dataset.theme = v; render(); }), h('label', {}, h('input', { type: 'checkbox', checked: root.dataset.contrast === 'high', onchange: (e) => { if (e.target.checked) root.dataset.contrast = 'high'; else delete root.dataset.contrast; render(); } }), 'High contrast'));
+}
+function render() {
+  const [, a, b, c] = location.hash.split('/'), keep = window.scrollY, app = $('#app'), active = document.activeElement, pos = active?.selectionStart; cores.clear();
+  const page = a === 'experts' && b ? expertPage(b, c || 'start') : a === 'experts' ? experts() : a === 'area' ? area(b) : home();
+  app.replaceChildren(h('a.skip', { href: '#main' }, 'Skip to content'), preview(), header(), h('div.shell', {}, nav(a === 'experts' ? 'experts' : a === 'area' ? b : 'home'), page));
+  document.title = ($('h1')?.textContent || 'Cortex') + ' · alter-ego'; if (ui.keep === location.hash) scrollTo(0, keep); else scrollTo(0, 0); ui.keep = location.hash; const on = $('.tabs [aria-selected=true]'); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 60;
+  if (ui.focus) { const el = document.getElementById(ui.focus); el?.focus(); try { if (pos != null) el?.setSelectionRange(pos, pos); } catch { /* not a text field */ } ui.focus = null; }
+}
+addEventListener('hashchange', () => { convo++; render(); }); render();
+</script>
+</body>
+</html>

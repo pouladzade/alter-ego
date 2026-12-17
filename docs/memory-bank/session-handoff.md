@@ -1,5 +1,8 @@
 # New-agent orientation — alter-ego (2026-12-14)
 
+> **Read the update of 2026-12-17 at the end first.** The direction changed: installable
+> experts, full autonomy within limits, and an own file format.
+
 This file is the complete starting point for a supervisor or agent that has
 **zero prior knowledge** of this project's progress. It replaces the earlier
 worker-log-oriented handoff; everything needed to orient is here or linked.
@@ -135,23 +138,12 @@ Test evidence: `pnpm check` green — 298 tests passed, 1 skipped
 | Backup/restore                          | **Done** — synthetic exercise + clean linux-x64 install/restore verified.                                       |
 | Privacy review of context assembly      | In progress (case-scoped + claim-granular grants).                                                              |
 
-## Outstanding decisions for the supervisor
+## Open work
 
-1. Provider live login/smoke against the isolated home (dedicated-home
-   activation) — remains unexercised.
-2. Backup encryption UX owner review (optional passphrase implemented).
-3. Measured validation numbers (latency, recall, package size, resources).
-4. Later authenticated remote-access mode — future stage.
-
-## What remains (next actions, in priority order)
-
-1. Push `feat/browser-agent-board` and open a pull request (owner authorization
-   needed to push). It holds the browser agent, central chat agent, task
-   detail panel, CI hardening, license and docs. The older OAuth connector
-   code was removed on this branch (2026-12-16).
-2. Provider dedicated-home login + live smoke (no live send).
-3. Browser/email action adapters + reconciliation on synthetic fixtures.
-4. Embedder choice measurement; then vector search adoption.
+Open work is on the private board, [alter-ego](https://github.com/users/pouladzade/projects/1), not in this file
+([25](../25-backlog-practice.md)). The lists that stood here until 2026-12-17 were moved there
+or were already done. Open questions about the older provider adapter, backup encryption and
+measured numbers stay in [13](../13-decisions.md).
 
 ## How to verify any claim
 
@@ -207,14 +199,26 @@ Personal runtime memory never belongs in these files.
 ## Update 2026-12-16 (late)
 
 - Done with the owner's approval: PR #9 merged, version 0.2.0 tagged (v0.2.0) and
-  released. Pending owner approval: retiring the self-hosted runner, history cleanup
-  of an old local path, deleting stale remote branches.
+  released.
 - Voice: the chat mic button is built; local whisper.cpp and the Whisper small
   model live in `~/.alter-ego/voice/` (outside the repo, not committed). Source
-  `~/.alter-ego/voice/env.sh` before starting the app to turn voice on. Next:
-  Settings voice section, stop shortcut, confirmation card, spoken replies.
+  `~/.alter-ego/voice/env.sh` before starting the app to turn voice on.
 - Embeddings: built ([24](../24-embeddings-plan.md), "As built"). The owner approved
   the model download and multilingual use; the model is downloaded from Settings
   ("Search by meaning") and indexing runs in the background.
 - Keep this memory bank current after every change ([23](../23-claude-cline-workflow.md)
   and the owner's standing instruction).
+
+## Update 2026-12-17 (new direction)
+
+- Owner decisions are in [13](../13-decisions.md). The short version: a digital clone, not a
+  bot; skills are installed files; full autonomy within owner limits; own file format with
+  a vault for secrets only, rules (later gatekeepers) for photos and videos; email and LinkedIn job applications are the main prototype, Linux comes after.
+- Design: [26](../26-file-system.md), [27](../27-expert-platform.md), and the contract
+  [28](../28-expert-specification.md). Planned experts: [09](../09-domains.md). Roadmap:
+  [12](../12-roadmap-validation.md). Each says which parts are built.
+- Do not add another hardcoded task kind. Do not design approval for every message.
+- Phase 1 and most of phase 2 are built on `feat/safe-base`, local, not merged
+  ([20](../20-browser-agent.md), [28](../28-expert-specification.md), section 11). Continue with the board.
+- Earlier parts of this file that describe the private remote, the missing embedder, or "next
+  actions" are history.

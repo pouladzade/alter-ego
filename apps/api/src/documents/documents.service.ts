@@ -67,8 +67,8 @@ export class DocumentsService {
 
     const { contentHash, sizeBytes } = await this.store.storeBuffer(input.content);
 
-    const existing = this.vault.getVaultFileByPath(relativePath);
-    const vaultFile = existing ?? this.vault.createVaultFile(relativePath);
+    // A deleted file at this path stays deleted; the upload becomes a new file.
+    const vaultFile = this.vault.liveFileOrNew(relativePath);
     const version = this.vault.addVersion(vaultFile.id, {
       contentHash,
       mimeType: input.mimeType,

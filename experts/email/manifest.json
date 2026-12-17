@@ -1,0 +1,44 @@
+{
+  "format": "alter-ego/expert",
+  "format_version": 1,
+  "expert": {
+    "id": "email",
+    "version": "0.1.0",
+    "name": "Email",
+    "summary": "Reads your Gmail and sends messages for you.",
+    "icon": "mail-read",
+    "capabilities": ["browser", "message"],
+    "sites": ["mail.google.com"],
+    "needs": {
+      "facts": ["full_name"]
+    },
+    "tasks": [
+      {
+        "id": "send",
+        "title": "Send an email",
+        "input": "tasks/send.input.schema.json",
+        "result": "tasks/send.result.schema.json",
+        "effects": ["observe", "communicate"],
+        "target": "{input.to}#{content}",
+        "exact": ["input.to", "input.subject", "input.body"],
+        "confirm": "The message is in the Sent folder."
+      },
+      {
+        "id": "read",
+        "title": "Read email",
+        "input": "tasks/read.input.schema.json",
+        "result": "tasks/read.result.schema.json",
+        "effects": ["observe"],
+        "confirm": "The result lists sender, subject, date and a summary."
+      }
+    ],
+    "suggested_limits": [
+      {
+        "effect": "communicate",
+        "mode": "alone",
+        "perDay": 10
+      }
+    ],
+    "reports": ["reports/messages.json"]
+  }
+}

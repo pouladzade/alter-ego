@@ -19,13 +19,18 @@ each verified stage; personal runtime memory never belongs in these files.
    private data or run the legacy prototype.
 5. Historical settings are not permission to act in real accounts. Development
    and tests use synthetic data only and never drive LinkedIn or Gmail. The owner
-   runs live tasks from the Agent board; the browser agent works only inside the
+   runs live tasks from the app's own pages; the browser agent works only inside the
    owner's signed-in Chrome profile and the configured limits
    ([20](docs/20-browser-agent.md)).
 6. Preserve applicable engineering practices without importing another project's
    names, infrastructure assumptions, or business rules.
 7. Update relevant documentation with each behavior or architecture change.
    Keep root instruction files short; detailed requirements belong in `docs/`.
+
+8. Work is tracked on the private Project board. Every task is an item with a "Done when"
+   and becomes a GitHub issue when work on it starts; one issue per pull request, closed with `Closes #N`; search before you
+   create; `needs-owner` items are prepared, never executed
+   ([docs/25-backlog-practice.md](docs/25-backlog-practice.md)).
 
 No AI-related text anywhere in git: no `Co-Authored-By`, no "generated with"
 line, no model or tool names in commit messages, branches, tags, or PRs.

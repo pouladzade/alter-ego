@@ -4,13 +4,11 @@ import type { CapabilityStatus, HealthReport } from '@alter-ego/shared';
 import {
   openDatabase,
   enableVectorExtension,
-  runMigrations,
-  allMigrations,
+  openMigratedDatabase,
   resolveDataDir,
   MailConnectionRepository,
 } from '@alter-ego/storage';
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { ProviderService } from '../provider/provider.service';
 import { EmbeddingService } from '../embeddings/embedding.service';
 
@@ -92,9 +90,8 @@ export class HealthService {
     try {
       const dir = resolveDataDir();
       mkdirSync(dir, { recursive: true });
-      const db = openDatabase(join(dir, 'alter-ego.sqlite'));
+      const db = openMigratedDatabase(dir);
       try {
-        runMigrations(db, allMigrations);
         const row = db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as {
           n: number;
         };

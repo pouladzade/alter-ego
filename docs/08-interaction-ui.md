@@ -1,39 +1,87 @@
 # Interaction and UI
 
-Specification established 2026-12-12; reviewed 2026-12-13. Intended behavior,
+Specification established 2026-12-12; reviewed 2026-12-17. Intended behavior,
 not an implemented product feature.
 
-## Entry points
+## Structure
 
-One chat conversation is the primary entry point. Tasks, approvals, memory, and
-activity are first-class views, not hidden debug screens. Internal worker
-transcripts are optional diagnostics ([01](01-product.md)).
+The app is one clone with experts, not one tool. Every thing has one place; nothing is shown
+twice.
+
+| Place         | What it contains                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| **Home**      | The living core and one conversation                                                                 |
+| **Experts**   | One space per installed expert: start, results, limits, settings, reports, access                    |
+| **Knowledge** | Memory, About you, documents, cases, and the earlier chats                                           |
+| **Control**   | The total of all experts, rules for all of them, the schedule, all tasks, activity, access, settings |
+| **Needs you** | Only what waits for the owner's decision                                                             |
 
 ```mermaid
 flowchart TD
-    Root[Application shell] --> Chat[Chat]
-    Root --> Tasks[Tasks per goal/case]
-    Root --> Approvals[Approval queue]
-    Root --> Memory[Memory editor]
-    Root --> Activity[Activity and usage]
-    Root --> Settings[Settings and operations]
+    Root[Header with five areas] --> Home[Home: core, experts, conversation]
+    Root --> Experts[Experts]
+    Experts --> Jobs[Jobs]
+    Experts --> Email[Email]
+    Experts --> Next[Any installed expert]
+    Root --> Knowledge[Knowledge]
+    Root --> Control[Control]
+    Root --> Needs[Needs you]
 ```
+
+Rules for new screens:
+
+- Home never gets forms, lists, limits, or logs. Work of one kind belongs to its expert.
+- An expert's space is built from its file ([28](28-expert-specification.md), section 9). A new
+  expert needs no new screen and appears on the Experts page by itself.
+- What several experts use (About you, the total limit) has one page; the experts link to it.
+- Technical details stay folded at the end of Settings.
+- A form shows an error only after the owner typed something wrong or tried to send it.
 
 ## Views
 
-**Chat** — the owner asks and directs; the coordinator answers, routes, and
-surfaces structured questions as items the owner can answer directly. Messages
-link to the runs, cases, and evidence behind them.
+**Sign in** — the core, one field, one button, and Stop, which works without signing in.
 
-**Agent board** — the landing view for the browser agent
-([20](20-browser-agent.md)): autopilot switch, Start and Stop, a live timeline of
-every step and error, a chat box that talks to the central agent, the queue and
-finished lists, today's capacity against the limits, forms to add tasks, the
-owner's profile ("About you", with paste-to-fill), and the limits. Clicking a task
-opens a detail drawer with what was asked, the result, the answers the agent
-chose itself, errors, per-task activity, cost, and "Run again".
+**Home** — the core, the state of the clone in words with the expert that works now, the conversation, and the message box with the microphone.
+With something to read, the core gets smaller and the answer gets the room; the message box never covers it.
+The whole conversation stays, with a line between two days; it opens at the newest answer, and a long task
+never pushes it away. After a restart the clone reads the last messages again, so it remembers them too.
+Answers show tables, lists and links. HTML stays text and pictures are never loaded, because a text can
+come from a website. The clone answers in a few lines and goes into detail only when asked.
 
-**Tasks** — goals and cases with state, progress, blocked reasons, and
+**Sound** (header of every page) — reads replies aloud, or not. Off ends at once what is being read. There is
+one setting; Settings and the spoken command "mute" change the same one.
+
+**Tasks** (Control) — what runs now, the queue, what finished, and a live timeline of every step
+and error ([20](20-browser-agent.md)). Clicking a task opens its details with what was asked, the
+result, the answers the agent chose itself, errors, cost, and "Run again". Start and Stop are in
+the header of every page.
+
+**New role** (Experts) — one short form: name, responsibilities, websites, what it may do, and how often a
+day. The role then has its own space like every expert, with a **Role** tab to change or remove it.
+
+**File** (a tab of every expert) — the real files of the expert in an editor, with what each one is for. Own
+experts can be changed, taken back, and removed; every expert can be copied and downloaded.
+
+**Install expert** (Experts) — choose or drop an `.expert` file, see what it asks for and what is in it, then
+install ([28](28-expert-specification.md), section 8).
+
+**Rules** (Control, and a tab of every expert) — sentences the clone follows, for all experts or for one,
+marked "followed, not guaranteed" ([28](28-expert-specification.md), section 8).
+
+**Schedule** (Control, and under the start form of every expert) — what happens by itself, in words ("Every
+weekday at 09:00"), with the next time, how the last time went, a switch, Change and Delete. New ones come from
+the conversation or from "At set times" in the start form ([07](07-agents-workflows.md), Scheduling).
+
+**Problems** (Control) — what went wrong in the server, the page and the work of the experts, each problem once, with
+a text to copy ([16](16-operations.md)).
+
+**Model and account** (Settings) — how Claude Code is signed in, and the model for the conversation, for all
+experts, or for one of them ([20](20-browser-agent.md)).
+
+**Earlier chats** (Knowledge) — the older conversations of the Codex connection
+([17](17-provider-execution.md)). It stays until its content moves into the one conversation.
+
+**Cases** — goals and cases with state, progress, blocked reasons, and
 pause/stop controls. A paused goal keeps its state and stops scheduling
 ([07](07-agents-workflows.md)).
 
@@ -43,10 +91,9 @@ and expiry. Actions: approve, reject, or edit (an edit creates a new snapshot
 and requires a fresh decision). Expired or revoked approvals are visibly
 invalid, not silently retried.
 
-**Memory** — claims browsable by subject with review state filters
-(proposed, accepted, disputed, superseded, withdrawn). The owner can accept,
-dispute, or correct claims; corrections show supersession history and list the
-summaries and drafts that will be invalidated or revalidated as a result
+**Memory** — what the clone knows, one fact per row in plain words, with Change and Forget. A fact from a
+document or a page waits under "Is this right?" until the owner says yes. What the owner adds counts at once.
+Values from before stay behind the newer one, and forgotten facts can be used again
 ([03](03-memory-knowledge-graph.md)).
 
 **Activity** — a timeline of runs, actions, disclosures, and questions, plus
@@ -55,6 +102,32 @@ usage accounting: elapsed time, provider usage, and blocked work
 
 **Settings** — accounts, active grants with purpose and expiry (revocable in
 one action), provider authentication state, backup controls, and diagnostics.
+
+### Planned views
+
+Designed 2026-12-17, not built. Generated pages are specified in [28](28-expert-specification.md),
+the vault, documents, and files in [26](26-file-system.md).
+
+**Experts** — installed experts with on and off, version, last activity, and test result.
+Installing is built, without the practice run. Task forms are generated from the expert's schema, so a new expert needs no new screen.
+Each expert gets its own page: start a task, results, limits, settings, reports, and activity, all
+built from its file ([28](28-expert-specification.md), section 9).
+
+**Limits** — one table of experts and effects: alone, ask, or blocked, with counts, money,
+and sites. What is used today is shown beside each limit. Only the owner can loosen one. Topic rules have
+their own list, marked "followed, not guaranteed".
+
+**Vault** — passwords, cards, identity, deeds, and health, with a clear locked or open state,
+expiry reminders, and where each item was used. Values stay hidden until the owner shows one.
+
+**Documents** — by group, with the sharing rule, what is missing from a set such as a tax year,
+and who received each document.
+
+**Files** — the owner's own folders, with search, duplicates, photo and video rules, and an undo
+list.
+
+**Needs you** — one list of everything that waits for the owner: effects outside a limit,
+a locked vault, proposed facts, site warnings, and questions.
 
 ## Interaction requirements
 

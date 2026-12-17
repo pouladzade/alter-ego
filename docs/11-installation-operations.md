@@ -41,12 +41,12 @@ Setup is atomic: only one of several concurrent setup requests can succeed.
 
 ## Data locations
 
-| Location                  | Content                                          | Notes                                           |
-| ------------------------- | ------------------------------------------------ | ----------------------------------------------- |
-| State directory           | SQLite database, application state               | Outside the repository; restrictive permissions |
-| Vault directory           | Original files ([05](05-documents-retrieval.md)) | Never in source control                         |
-| Browser profile directory | Per-account browser storage                      | Never shared across accounts                    |
-| Log directory             | Rotated logs                                     | Redaction policy applied                        |
+| Location                  | Content                                          | Notes                                                                                  |
+| ------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| State directory           | SQLite database, application state               | Outside the repository; restrictive permissions                                        |
+| Vault directory           | Original files ([05](05-documents-retrieval.md)) | Never in source control; becomes the encrypted object store in [26](26-file-system.md) |
+| Browser profile directory | Per-account browser storage                      | Never shared across accounts                                                           |
+| Log directory             | Rotated logs                                     | Redaction policy applied                                                               |
 
 ## Backup and restore
 
@@ -82,7 +82,8 @@ backup unreadable — an honest limit the installer documents
 ## Updates
 
 - Forward-only migrations run after a backup and a preflight check; each
-  update states its rollback path (restore).
+  update states its rollback path (restore). **Not built yet:** today migrations run at
+  startup without an automatic backup, and a newer database is not refused.
 - Helper runtimes and provider adapters are version-pinned; provider
   authentication state survives updates.
 - Updates verify installation health before declaring success.
@@ -98,6 +99,13 @@ backup unreadable — an honest limit the installer documents
   ([03](03-memory-knowledge-graph.md)).
 - Usage accounting records elapsed time, provider usage, and blocked work per
   goal and case ([01](01-product.md)).
+
+## Moving and exporting
+
+Designed, not built ([26](26-file-system.md)): `.ego` moves the whole clone to another laptop
+or app version, `.vault` moves the vault or one section, `ops export --plain` writes a readable folder tree,
+and share packages hand documents to other people. `ops backup` stays for quick recovery on
+the same version. Installing an expert is described in [27](27-expert-platform.md).
 
 ## Portability
 

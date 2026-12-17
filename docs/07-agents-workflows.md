@@ -1,7 +1,21 @@
 # Agents and workflows
 
-Specification established 2026-12-12; reviewed 2026-12-13. Intended behavior,
+Specification established 2026-12-12; reviewed 2026-12-17. Intended behavior,
 not an implemented product feature.
+
+**Direction of 2026-12-17:** skills are experts installed from files, and effects inside
+the owner's limits need no approval ([27](27-expert-platform.md)).
+
+| Path                                 | Used by                                     | States                                      |
+| ------------------------------------ | ------------------------------------------- | ------------------------------------------- |
+| Expert tasks                         | The browser agent today, every expert later | [28](28-expert-specification.md), section 4 |
+| Cases and drafts with exact approval | The older jobs and email workflow           | This document                               |
+
+Both follow the durability rules below. The second path moves to the first once jobs and email are
+experts; no new work is added to it. Two simplifications follow from what was built: one process owns the queue
+(guaranteed by the lifecycle lock, [16](16-operations.md)), so the task queue needs no
+leases; and `effect_ledger` carries the reservation, duplicate key, and outcome for every
+effect.
 
 ## Execution model
 
@@ -34,7 +48,8 @@ as `workflow_run` rows with steps, checkpoints, and a lease ([04](04-data-model.
 ```mermaid
 stateDiagram-v2
     [*] --> Draft
-    Draft --> PendingApproval
+    Draft --> Queued: inside the limits
+    Draft --> PendingApproval: outside the limits
     PendingApproval --> Approved
     PendingApproval --> Rejected
     Approved --> Queued
@@ -91,6 +106,8 @@ outcome.
   automation or manual handover at a time. Parallel research runs operate under
   global budgets, but two workers never drive the same account session
   ([02](02-architecture.md)).
+- A CAPTCHA or warning stops that site for every expert; other sites continue. Today it pauses
+  everything ([20](20-browser-agent.md)).
 - CAPTCHA, login, or consent triggers a `handover_request`. The run suspends
   (checkpoint + lease release), the UI notifies the owner, the owner resolves
   it in the managed browser using the same profile, and the run resumes after
@@ -101,9 +118,26 @@ outcome.
 
 ## Scheduling
 
-A local scheduler starts runs at requested times, enforces per-goal budgets,
-and honors pause/stop from the UI. Time zones come from the owner profile. No
-cross-machine scheduling is in scope initially.
+Built 2026-12-17. The owner says what should happen by itself, in the chat ("every morning at 9, look for
+new jobs") or with "At set times" in the start form of an expert. A clock in the API looks every 20 seconds
+(`apps/api/src/schedules/`).
+
+- **When:** on chosen days at a time, every few hours, or one time. Times are the local time of the computer,
+  so nine stays nine when the clocks change. (Counts per day still follow UTC.)
+- **At its time** the task goes into the same queue as if the owner had pressed the button, and the runner
+  does this task only. What the owner left waiting keeps waiting until Start is pressed. Limits, questions, the switch of the expert and autopilot hold as always. A
+  schedule never gives an expert more than it has.
+- **Never twice:** the next time is written before anything starts. While the last one is still open, no second
+  one is added.
+- **Missed times** (computer off, or autopilot off) are made up for once, unless the next time is less than an hour away.
+- **Stop** stays stop: what the clock queued earlier does not start again by itself before its next time. During a
+  break the runner waits and goes on by itself. With the count of today used up it waits for its next time.
+- **Afterwards** the app says in the conversation how it went, as for all work ([20](20-browser-agent.md), How the owner
+  hears about it).
+- A task whose file leaves `schedule` out of `can_start` cannot be repeated, such as applying to one job.
+
+Not built: checks that remember what they have seen ([29](29-checks-and-connectors.md)), budgets per goal, and
+schedules that run on another computer.
 
 ## Failure semantics
 
@@ -115,6 +149,9 @@ cross-machine scheduling is in scope initially.
 | Authorization | Block, audit, surface to the owner; no model-initiated workaround. |
 
 ## Approval flow summary
+
+This applies to effects in mode "ask" or outside a limit. Effects in mode "alone" skip
+steps 1 and 2; the limit gate authorises them in step 3.
 
 1. A run prepares an action and submits the exact payload for approval.
 2. The owner approves or rejects the snapshot in the UI ([08](08-interaction-ui.md)).

@@ -1,7 +1,14 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import { createSdkMcpServer, query, tool } from '@anthropic-ai/claude-agent-sdk';
-import type { SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { HookCallback, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { REPORT_TOOL } from './agent-prompt';
+import type { TaskGuard } from './browser-gate/browser-gate';
+import { BrowserGate } from './browser-gate/browser-gate';
+import { subscriptionEnv } from '../models/claude-code';
 
 /** Normalized things a session reports back to the runner. */
 export type SessionEvent =
@@ -10,6 +17,8 @@ export type SessionEvent =
   | { kind: 'tool'; name: string; input: Record<string, unknown> }
   | { kind: 'tool_result'; summary: string; isError: boolean }
   | { kind: 'result'; ok: boolean; text: string; costUsd: number }
+  /** The subscription is used up; `until` is when it opens again (ms), if known. */
+  | { kind: 'limit'; until: number | null }
   | { kind: 'error'; message: string };
 
 export interface AgentSession {
@@ -20,8 +29,19 @@ export interface AgentSession {
   stop(): Promise<void>;
 }
 
+/** A file the owner chose for a task. `name` is what a website sees. */
+export interface TaskFile {
+  name: string;
+  label: string;
+  content: Buffer;
+}
+
 export interface SessionRequest {
   prompt: string;
+  /** Decides about every step of this task. */
+  guard: TaskGuard;
+  /** The owner's files this task may upload. A copy lies in the session's folder until it ends. */
+  files?: readonly TaskFile[];
   /** Called when the agent reports the task as done. */
   onReport: (report: { ok: boolean; summary: string; warning: boolean; details: unknown }) => void;
 }
@@ -42,6 +62,10 @@ class InputQueue {
       parent_tool_use_id: null,
     });
     this.waiter?.();
+  }
+
+  get empty(): boolean {
+    return this.items.length === 0;
   }
 
   close(): void {
@@ -114,14 +138,22 @@ export function translate(message: SDKMessage): SessionEvent[] {
     const out: SessionEvent[] = [];
     for (const block of message.message.content) {
       if (block.type === 'tool_result') {
+        const isError = block.is_error === true;
         out.push({
           kind: 'tool_result',
-          summary: textOf(block.content).slice(0, 300),
-          isError: block.is_error === true,
+          // A failure is kept whole, so that it can be looked into later.
+          summary: textOf(block.content).slice(0, isError ? 2000 : 300),
+          isError,
         });
       }
     }
     return out;
+  }
+  if (message.type === 'rate_limit_event') {
+    const { status, resetsAt, isUsingOverage } = message.rate_limit_info;
+    return status === 'rejected' && isUsingOverage !== true
+      ? [{ kind: 'limit', until: resetsAt === undefined ? null : resetsAt * 1000 }]
+      : [];
   }
   if (message.type === 'result') {
     const ok = message.subtype === 'success' && !message.is_error;
@@ -140,9 +172,83 @@ export function translate(message: SDKMessage): SessionEvent[] {
 export interface SdkSessionOptions {
   claudePath: string;
   model: string;
-  cwd: string;
   /** Local Chrome debug endpoint of the owner's signed-in browser. */
   cdpEndpoint: string;
+}
+
+/** The browser tool installed with the app, always the exact version in package.json. */
+export function browserToolPath(): string {
+  const manifest = createRequire(__filename).resolve('@playwright/mcp/package.json');
+  return join(dirname(manifest), 'cli.js');
+}
+
+/** Writes the files of a task where the browser tool may read them. */
+export function layOut(workDir: string, files: readonly TaskFile[]): string[] {
+  const folder = join(workDir, 'files');
+  mkdirSync(folder);
+  return files.map((file) => {
+    const path = join(folder, basename(file.name));
+    writeFileSync(path, file.content, { mode: 0o600, flag: 'wx' });
+    return path;
+  });
+}
+
+/** Where the model's own client keeps long tool output of a session started in `cwd`. */
+function longOutputDir(cwd: string): string {
+  const root = process.env['CLAUDE_CONFIG_DIR'] ?? join(homedir(), '.claude');
+  return join(root, 'projects', cwd.replace(/[^A-Za-z0-9]/g, '-'));
+}
+
+/** Puts the gate before and after every tool call. A fault in the gate refuses the call. */
+export function gateHooks(gate: BrowserGate, seen: Set<string>) {
+  const inputOf = (value: unknown): Record<string, unknown> =>
+    value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  const before: HookCallback = (event) => {
+    if (event.hook_event_name !== 'PreToolUse') {
+      return Promise.resolve({});
+    }
+    let verdict: ReturnType<BrowserGate['before']>;
+    try {
+      verdict = gate.before(event.tool_name, inputOf(event.tool_input), event.tool_use_id);
+    } catch {
+      verdict = { allow: false, reason: 'This step could not be checked, so it was not done.' };
+    }
+    seen.add(event.tool_use_id);
+    return Promise.resolve({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: verdict.allow ? 'allow' : 'deny',
+        ...(verdict.allow ? {} : { permissionDecisionReason: verdict.reason }),
+        ...(verdict.allow && verdict.input ? { updatedInput: verdict.input } : {}),
+      },
+    });
+  };
+  const after: HookCallback = (event) => {
+    if (event.hook_event_name === 'PostToolUse') {
+      const { tool_name, tool_input, tool_response, tool_use_id } = event;
+      gate.after(tool_name, inputOf(tool_input), tool_response, tool_use_id);
+    } else if (event.hook_event_name === 'PostToolUseFailure') {
+      const { tool_name, tool_input, error, tool_use_id } = event;
+      gate.after(tool_name, inputOf(tool_input), error, tool_use_id, true);
+    }
+    return Promise.resolve({});
+  };
+  return {
+    PreToolUse: [{ hooks: [before] }],
+    PostToolUse: [{ hooks: [after] }],
+    PostToolUseFailure: [{ hooks: [after] }],
+  };
+}
+
+/** True when a tool ran although the gate was never asked about it. */
+export function ranUnchecked(message: SDKMessage, seen: ReadonlySet<string>): boolean {
+  return (
+    message.type === 'user' &&
+    Array.isArray(message.message.content) &&
+    message.message.content.some(
+      (b) => b.type === 'tool_result' && b.is_error !== true && !seen.has(b.tool_use_id),
+    )
+  );
 }
 
 /** Real session: Claude Agent SDK driving the owner's browser through Playwright MCP. */
@@ -174,14 +280,34 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
       },
     );
 
+    // Page files of this session live here and are deleted with it: they hold private content.
+    const workDir = mkdtempSync(join(tmpdir(), 'alter-ego-browser-'));
+    const pages = join(workDir, 'pages');
+    mkdirSync(pages);
+    const seen = new Set<string>();
+    const longOutput = longOutputDir(workDir);
+    const gate = new BrowserGate(
+      request.guard,
+      workDir,
+      [longOutput],
+      layOut(workDir, request.files ?? []),
+    );
+
     input.push(request.prompt);
     const q = query({
       prompt: input.iterate(),
       options: {
         pathToClaudeCodeExecutable: options.claudePath,
+        env: subscriptionEnv(),
         model: options.model,
-        cwd: options.cwd,
+        cwd: workDir,
+        persistSession: false,
         settingSources: [],
+        // Only the servers listed here: the owner's personal connectors stay out.
+        strictMcpConfig: true,
+        // Long page files are read in parts. The gate limits reading to this session's files.
+        tools: ['Read', 'Grep'],
+        hooks: gateHooks(gate, seen),
         // Neither server carries secrets (no env or headers), so passing them on the
         // command line exposes nothing and works with older Claude Code builds.
         mcpServersDelivery: 'argv',
@@ -189,22 +315,30 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
         allowedTools: ['mcp__playwright__*', `mcp__alterego__${REPORT_TOOL}`],
         mcpServers: {
           playwright: {
-            command: 'npx',
-            args: ['-y', '@playwright/mcp@latest', '--cdp-endpoint', options.cdpEndpoint],
+            command: process.execPath,
+            args: [browserToolPath(), '--cdp-endpoint', options.cdpEndpoint, '--output-dir', pages],
           },
           alterego: createSdkMcpServer({ name: 'alterego', tools: [report] }),
         },
-        maxTurns: 200,
+        maxTurns: 400,
       },
     });
 
     async function* events(): AsyncGenerator<SessionEvent> {
       try {
         for await (const message of q) {
+          if (ranUnchecked(message, seen)) {
+            q.close();
+            yield {
+              kind: 'error',
+              message: 'A step ran without its check. The session was ended.',
+            };
+            return;
+          }
           for (const event of translate(message)) {
             yield event;
-            // One task per session: stop feeding input once the turn has a result.
-            if (event.kind === 'result') {
+            // One task per session: it ends with the turn, unless there is something more to say to it.
+            if (event.kind === 'result' && (!event.ok || input.empty)) {
               input.close();
             }
           }
@@ -213,6 +347,9 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
         yield { kind: 'error', message: error instanceof Error ? error.message : String(error) };
       } finally {
         input.close();
+        for (const folder of [workDir, longOutput]) {
+          rmSync(folder, { recursive: true, force: true });
+        }
       }
     }
 
