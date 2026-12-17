@@ -260,6 +260,17 @@ restart does not block the queue. If it had already pressed a final button, its 
 unclear and is not repeated. A task whose agent session ends
 without reporting a result is also marked failed.
 
+### Where problems are written down
+
+- `logs/problems.jsonl` in the data directory (readable by the owner only) gets faults of the server, warnings of its
+  parts, crashes, also before the app is up, and what the page in the browser reports. It is a file and not a
+  table, so it works when the database does not. At 1 MB it becomes `problems.jsonl.old`.
+- Email addresses, long keys, the home folder and everything after `?` in an address are taken out before
+  writing. Requests that the caller got wrong (4xx) are not problems and are not written.
+- Control, Problems shows these together with the errors of the experts from `agent_event`: the last 14 days, the same
+  problem once, with how often and when. "Copy" gives a text to pass on. The chat agent reads the same list
+  with `list_problems`.
+
 ### Where events and audit rows are stored
 
 - Every agent step and every owner chat message is one row in the `agent_event`

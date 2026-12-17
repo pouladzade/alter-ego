@@ -56,6 +56,14 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 - **Planned work made safer (2026-12-17, branch `feat/safe-checks`, local):** the clock uses `AgentRunner.startOnly`, so
   only its own tasks run; Start during such a run widens it to the whole queue (`onlyPlanned` in the runner status).
   Reports of planned work carry `source: schedule` and the task id; `earlier-talk.ts` gives the chat agent the id and not the text.
+- **Long pages (2026-12-17, branch `feat/safe-checks`, local):** the model's client replaces an answer over 25k tokens with a
+  note, so the gate never saw the page and refused every new button; two real applications failed. The gate now turns every
+  `browser_snapshot` into `{filename: '<auto>'}`. Reproduced 3 of 3 with the real agent on a made-up huge page, then 2 of 2 applied.
+- **Problems page (2026-12-17, branch `feat/error-log`, local):** `apps/api/src/problems/`, a JSON-lines file plus the errors of
+  `agent_event`. Nest's own logger was off before, so faults left no trace.
+- **Reports and next steps (2026-12-17, branch `feat/reports-back`, local):** `apps/api/src/reports/`, migration 019, tool
+  `when_done`. Checked with the real chat model and pretend work (`assistant.live.spec.ts`, opt-in `ALTER_EGO_CHAT_TEST=1`).
+- **OCR planned** for phase 4 ([05](../05-documents-retrieval.md)), not built.
 - **Checks and connectors designed, not built:** [29](../29-checks-and-connectors.md). First slice: memory of what was seen.
   To test first: whether a Gmail page gives a stable address per message. The Gmail API for reading waits for the owner.
 - **Not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,

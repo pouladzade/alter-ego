@@ -46,6 +46,13 @@ flowchart TD
   their designated working directory.
 - OCR is used only when a page yields no text layer; OCR output is a candidate
   text, hash-marked so re-extraction is detectable.
+- **OCR is planned, not built** (owner, 2026-12-17; phase 4, because the tax expert needs it). It runs on this
+  computer, because tax papers must not go to an online service for this. First candidate: the small PP-OCRv5 models
+  for Latin letters, in ONNX, which the embedding model's runtime can also run. Community listings give about 5 MB to find
+  the lines and 8 MB to read them; size, licence and checksum are verified before one is pinned. Tesseract is the
+  comparison. A PDF page without text is first drawn as a picture. The gate: a made-up set of German
+  payslips, receipts and letters, scanned and photographed, with every amount and date compared. An amount
+  that was read by OCR is marked so, and the tax expert shows the picture beside it.
 - Every passage keeps a text hash. Embedding bytes may be deduplicated by
   (text hash, embedder, model version), but a passage row is never reused
   across document versions: each `vault_file_version` has its own independent

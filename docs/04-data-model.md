@@ -144,32 +144,33 @@ The FTS index is a separate FTS5 virtual table (external content over
 
 ### Planned for experts, limits, and files
 
-Designed 2026-12-17. Built so far (migrations 014 to 018): `expert`, `expert_version`,
+Designed 2026-12-17. Built so far (migrations 014 to 019): `expert`, `expert_version`,
 `expert_setting`, `expert_role`, `expert_package`, `topic_rule`, `limit_rule`, `effect_ledger` and `schedule`; the rest is not built. The numbers of the one
 total stay in `agent_settings` and are read from there. The rules are in [28](28-expert-specification.md) for experts,
 limits and the ledger, and in [26](26-file-system.md) for files.
 
-| Table                       | Purpose                                                                                         |
-| --------------------------- | ----------------------------------------------------------------------------------------------- |
-| expert, expert_version      | Installed experts, reviewed content hash, active version                                        |
-| expert_setting              | The owner's preferences per expert; never a permission                                          |
-| expert_role                 | Experts the owner made on the screen or in the chat                                             |
-| expert_package              | The `.expert` files the owner installed or changed, the last 10 of each expert                  |
-| topic_rule                  | Topic rules: followed, not guaranteed                                                           |
-| schedule                    | What an expert does by itself: task, form, when, next time, and how the last time went          |
-| site_trust                  | Which site is trusted for which expert, and how it was earned                                   |
-| limit_rule                  | Owner limits per expert and effect, versioned                                                   |
-| effect_ledger               | Reservation and outcome of every effect; unique duplicate key                                   |
-| vault_section               | Name and wrapped key; its items are sealed outside this database                                |
-| document_group              | Name and sharing rule                                                                           |
-| media_rule                  | Owner rules for photos and videos                                                               |
-| document_record             | Type, holder, issuer, dates, period, fields, review state; replaces one table per document type |
-| doc_type, doc_set           | Schemas and checklists, from the core or an expert                                              |
-| task_pass                   | One-task permission for named vault items                                                       |
-| catalog_root, catalog_entry | The owner's own folders and files, left in place                                                |
-| undo_journal                | File changes, written before they happen                                                        |
-| memory_item                 | One search index over all memory ([03](03-memory-knowledge-graph.md))                           |
-| forgotten                   | Ids of deleted records, so an old export cannot restore them                                    |
+| Table                       | Purpose                                                                                          |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| expert, expert_version      | Installed experts, reviewed content hash, active version                                         |
+| expert_setting              | The owner's preferences per expert; never a permission                                           |
+| expert_role                 | Experts the owner made on the screen or in the chat                                              |
+| expert_package              | The `.expert` files the owner installed or changed, the last 10 of each expert                   |
+| topic_rule                  | Topic rules: followed, not guaranteed                                                            |
+| schedule                    | What an expert does by itself: task, form, when, next time, and how the last time went           |
+| follow_up                   | What the clone does once named tasks have ended; `agent_task.told` says what the owner has heard |
+| site_trust                  | Which site is trusted for which expert, and how it was earned                                    |
+| limit_rule                  | Owner limits per expert and effect, versioned                                                    |
+| effect_ledger               | Reservation and outcome of every effect; unique duplicate key                                    |
+| vault_section               | Name and wrapped key; its items are sealed outside this database                                 |
+| document_group              | Name and sharing rule                                                                            |
+| media_rule                  | Owner rules for photos and videos                                                                |
+| document_record             | Type, holder, issuer, dates, period, fields, review state; replaces one table per document type  |
+| doc_type, doc_set           | Schemas and checklists, from the core or an expert                                               |
+| task_pass                   | One-task permission for named vault items                                                        |
+| catalog_root, catalog_entry | The owner's own folders and files, left in place                                                 |
+| undo_journal                | File changes, written before they happen                                                         |
+| memory_item                 | One search index over all memory ([03](03-memory-knowledge-graph.md))                            |
+| forgotten                   | Ids of deleted records, so an old export cannot restore them                                     |
 
 Changes to existing tables: `agent_task.kind` is no longer a fixed list (migration 016); new experts use
 `expert_task` and name expert and task in the payload. Later it becomes an expert, version, and task id; `disclosure_record` may refer to a limit or task pass as

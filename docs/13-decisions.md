@@ -59,20 +59,21 @@ routine ones allowed once by kind (owner agreed 2026-12-17); no merging of two c
 
 **Considered and rejected:**
 
-| Idea                                | Why not                                                                                          |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------ |
-| A private binary format             | Locks the owner out of their own data without the app                                            |
-| Files and database both live        | Two truths drift apart                                                                           |
-| Several vaults on two levels        | One vault for secrets is simpler; other documents need rules                                     |
-| Photos and videos in a vault        | They are not secrets; rules and gatekeepers fit them better                                      |
-| Meaning search in the vault         | Secrets are found by name                                                                        |
-| YAML                                | Another parser, and it guesses types                                                             |
-| A short summary as the `.ego`       | Loses where facts came from and what they replaced                                               |
-| `.vault` for a tax advisor          | They do not have the app; a share package uses ordinary PDFs                                     |
-| A separate vector server            | One person on one laptop does not need it                                                        |
-| Webhooks                            | The app accepts connections from this computer only                                              |
-| Connectors that rate their own risk | The core or the owner classifies; unknown counts as outgoing ([29](29-checks-and-connectors.md)) |
-| Program code inside experts         | Installing a skill would mean running unknown code                                               |
+| Idea                                | Why not                                                                                                                                                                                   |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A private binary format             | Locks the owner out of their own data without the app                                                                                                                                     |
+| Files and database both live        | Two truths drift apart                                                                                                                                                                    |
+| Several vaults on two levels        | One vault for secrets is simpler; other documents need rules                                                                                                                              |
+| Photos and videos in a vault        | They are not secrets; rules and gatekeepers fit them better                                                                                                                               |
+| Meaning search in the vault         | Secrets are found by name                                                                                                                                                                 |
+| YAML                                | Another parser, and it guesses types                                                                                                                                                      |
+| A short summary as the `.ego`       | Loses where facts came from and what they replaced                                                                                                                                        |
+| `.vault` for a tax advisor          | They do not have the app; a share package uses ordinary PDFs                                                                                                                              |
+| A separate vector server            | One person on one laptop does not need it                                                                                                                                                 |
+| A Chromium inside the app           | The clone already has its own Chrome window and profile. Another 150 MB or more and our own security updates, for no gain the owner would see; `ALTER_EGO_CHROME_PATH` allows another one |
+| Webhooks                            | The app accepts connections from this computer only                                                                                                                                       |
+| Connectors that rate their own risk | The core or the owner classifies; unknown counts as outgoing ([29](29-checks-and-connectors.md))                                                                                          |
+| Program code inside experts         | Installing a skill would mean running unknown code                                                                                                                                        |
 
 ## Foundations decisions (resolved 2026-12-13)
 

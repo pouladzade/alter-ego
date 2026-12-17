@@ -166,6 +166,21 @@ one. Every tool that changes data or acts writes an `assistant.tool.<name>`
 entry to the audit log before it runs; reads write none. It cannot yet change
 goals, cases, drafts or approvals: those still need the manual screens.
 
+## How the owner hears about it
+
+Built 2026-12-17 (`apps/api/src/reports/`).
+
+- **In the conversation,** when work has ended: one message for everything that belongs together, with what worked,
+  what did not and why, and what still waits. If other work goes on, after ten minutes at the latest. Code
+  writes it, not the model. After Stop there is none.
+- **On the desktop,** a short note without names or content, also when the page is closed, when work has ended or
+  something needs an OK. Settings has a switch. The browser tab shows how many messages are new.
+- **Going on by itself.** A turn of the chat agent ends with its answer. With `when_done` it writes down what to do
+  once named tasks have ended ("apply to five of the jobs it found"), in the table `follow_up`. Then it gets one more
+  turn, marked as coming from the app. At most five such steps follow one message of the owner. Stop ends them;
+  while autopilot is off they wait.
+- Text in a report can come from a website or an email. The chat agent gets the ids of the tasks, not the text.
+
 ## Routes
 
 All routes are owner-session protected; unsafe methods also need the CSRF token. The one
@@ -177,6 +192,8 @@ exception is Stop, which accepts any request from this app's own page.
 | `POST /api/agent/tasks/:id/approve`                   | The owner allows one task that a limit holds                     |
 | `POST /api/agent/tasks/:id/settle`                    | The owner says whether an unclear one was sent                   |
 | `GET/PATCH /api/agent/settings`                       | Autopilot switch, limits, profile                                |
+| `GET/POST /api/problems`, `POST .../seen`             | What went wrong, and what the page reports                       |
+| `GET/PUT /api/reports/desktop`                        | Whether a note appears on the desktop when work has ended        |
 | `GET/POST /api/schedules`, `PATCH/DELETE .../:id`     | What happens by itself at set times                              |
 | `GET /api/agent/runner`, `POST .../start`, `.../stop` | Runner status, start, stop                                       |
 | `GET /api/agent/events`, `GET .../events/stream`      | Event log (filters `afterId`, `taskId`, `limit`) and live stream |

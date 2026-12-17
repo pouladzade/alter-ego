@@ -132,9 +132,8 @@ new jobs") or with "At set times" in the start form of an expert. A clock in the
 - **Missed times** (computer off, or autopilot off) are made up for once, unless the next time is less than an hour away.
 - **Stop** stays stop: what the clock queued earlier does not start again by itself before its next time. After a
   break it tries again every five minutes. With the count of today used up it waits for its next time.
-- **Afterwards** the app says in the conversation how it went. That text can quote emails and websites, so it is
-  shown to the owner but never given to the chat agent as its own words; the agent gets the task id and reads the
-  result with a tool, as data.
+- **Afterwards** the app says in the conversation how it went, as for all work ([20](20-browser-agent.md), How the owner
+  hears about it).
 - A task whose file leaves `schedule` out of `can_start` cannot be repeated, such as applying to one job.
 
 Not built: checks that remember what they have seen ([29](29-checks-and-connectors.md)), budgets per goal, and

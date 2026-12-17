@@ -8,6 +8,12 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- The clone tells you when work is done: one message in the conversation with what worked and what did not, a
+  short note on the desktop, and a number in the browser tab.
+- The clone goes on by itself. Ask it to apply to five jobs, and it searches, chooses, applies and reports,
+  without you asking again.
+- Problems page: everything that went wrong in the server, the page and the work of the experts, with a text to
+  copy. A fault in one screen no longer empties the whole page.
 - Schedules: tell the clone what to do regularly, such as "every morning at 9, look for new jobs", or choose
   "At set times" when you start a task. Control has a Schedule page with the next times. Afterwards the clone
   says in the conversation how it went. Planned work does only its own task; what you left in the queue waits for
