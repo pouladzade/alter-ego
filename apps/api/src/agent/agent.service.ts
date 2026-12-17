@@ -207,9 +207,10 @@ export class AgentService {
 
   /**
    * Hands the agent the oldest queued task it may run right now. Reads
-   * (search/read mail) are never rate limited here; submissions are.
+   * (search/read mail) are never rate limited here; submissions are. With `only`
+   * the other tasks are left alone.
    */
-  claim(): AgentClaimResult {
+  claim(only: ReadonlySet<string> | null = null): AgentClaimResult {
     const settings = this.tasks.getSettings();
     if (settings.paused) {
       return blocked('paused', null);
@@ -217,7 +218,7 @@ export class AgentService {
     if (this.tasks.hasRunning()) {
       return blocked('busy', null);
     }
-    const queued = this.tasks.queued();
+    const queued = this.tasks.queued().filter((task) => only?.has(task.id) ?? true);
     if (queued.length === 0) {
       return blocked('empty', null);
     }

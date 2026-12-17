@@ -310,6 +310,49 @@ describe('AgentRunner', () => {
     expect(guards[0]?.permit().ok).toBe(false);
   });
 
+  it('does only what was planned and leaves the rest of the queue alone', async () => {
+    const { service, runner } = setup((onReport) => {
+      return scripted(() => onReport({ ok: true, summary: 'Read.', warning: false, details: {} }))
+        .session;
+    });
+    const apply = service.create(OWNER, APPLY);
+    const planned = service.create(OWNER, READ);
+    expect(runner.startOnly(OWNER, [planned.id]).onlyPlanned).toBe(true);
+    await until(() => runner.status(OWNER).state === 'idle');
+    const status = (id: string) => service.list(OWNER).find((t) => t.id === id)?.status;
+    expect(status(planned.id)).toBe('succeeded');
+    expect(status(apply.id)).toBe('queued');
+    expect(runner.status(OWNER).onlyPlanned).toBeUndefined();
+  });
+
+  it('takes more planned work on the way, and everything once the owner presses Start', async () => {
+    const reports: (() => void)[] = [];
+    const { service, runner } = setup((onReport) => {
+      return scripted(
+        () =>
+          new Promise<void>((done) => {
+            reports.push(() => {
+              onReport({ ok: true, summary: 'Read.', warning: false, details: {} });
+              done();
+            });
+          }),
+      ).session;
+    });
+    const [first, second, other] = [1, 2, 3].map(() => service.create(OWNER, READ).id);
+    runner.startOnly(OWNER, [first ?? '']);
+    await until(() => reports.length === 1);
+    runner.startOnly(OWNER, [second ?? '']);
+    reports[0]?.();
+    await until(() => reports.length === 2);
+    expect(runner.status(OWNER)).toEqual({ state: 'running', taskId: second, onlyPlanned: true });
+    expect(runner.start(OWNER)).toEqual({ state: 'running', taskId: second });
+    reports[1]?.();
+    await until(() => reports.length === 3);
+    expect(runner.status(OWNER).taskId).toBe(other);
+    reports[2]?.();
+    await until(() => runner.status(OWNER).state === 'idle');
+  });
+
   it('refuses to start twice and rejects non-owners', async () => {
     const { service, runner } = setup(
       () => scripted(() => new Promise<void>(() => undefined)).session,

@@ -44,7 +44,8 @@ export class SchedulesService implements OnApplicationBootstrap, BeforeApplicati
       'canStart' | 'check' | 'list' | 'page' | 'start'
     >,
     @Inject(AgentService) private readonly agent: AgentService,
-    @Inject(AgentRunner) private readonly runner: Pick<AgentRunner, 'start' | 'status' | 'stops'>,
+    @Inject(AgentRunner)
+    private readonly runner: Pick<AgentRunner, 'startOnly' | 'status' | 'stops'>,
     @Inject(AuditRepository) private readonly audit: AuditRepository,
     @Inject(AGENT_CLOCK) private readonly clock: () => Date,
   ) {}
@@ -176,27 +177,35 @@ export class SchedulesService implements OnApplicationBootstrap, BeforeApplicati
     }
   }
 
-  /** Gets the runner going for what the clock queued, unless the owner pressed Stop since. */
+  /**
+   * Gets the runner going for what the clock queued and for nothing else, unless
+   * the owner pressed Stop since.
+   */
   private startWork(): void {
     const ctx = standingOrderContext('clock');
     if (this.runner.stops !== this.stopsSeen) {
       this.stopsSeen = this.runner.stops;
       this.waiting.clear();
     }
-    let ready = false;
+    const ready: string[] = [];
     for (const id of this.waiting) {
       const task = this.agent.find(ctx, id);
       // With the count of today used up it waits for its next time, not for midnight.
       if (task?.status !== 'queued' || (task.held && task.held.kind !== 'ask')) {
         this.waiting.delete(id);
       } else if (!task.held) {
-        ready = true;
+        ready.push(id);
       }
     }
     const now = this.clock().getTime();
-    if (ready && now >= this.retryAfter && this.runner.status(ctx).state === 'idle') {
+    if (ready.length === 0) {
+      return;
+    }
+    if (this.runner.status(ctx).state !== 'idle') {
+      this.runner.startOnly(ctx, ready);
+    } else if (now >= this.retryAfter) {
       this.retryAfter = now + RETRY_MS;
-      this.runner.start(ctx);
+      this.runner.startOnly(ctx, ready);
     }
   }
 
@@ -210,7 +219,8 @@ export class SchedulesService implements OnApplicationBootstrap, BeforeApplicati
       if (!task || task.status === 'cancelled') continue;
       const title = this.titles(ctx, schedule).taskTitle;
       this.agent.recordEvent('assistant', `**${title}**, as planned. ${outcome(task)}`, {
-        data: { source: 'schedule' },
+        // The words come from a website or an email, so the chat agent gets the id, not the text.
+        data: { source: 'schedule', taskId: task.id },
       });
     }
   }

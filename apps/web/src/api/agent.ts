@@ -56,6 +56,8 @@ export function sendAgentChat(message: string, via?: 'typed' | 'voice'): Promise
 export interface RunnerStatus {
   state: 'idle' | 'running' | 'stopping';
   taskId: string | null;
+  /** It does only what a schedule planned; everything else in the queue keeps waiting. */
+  onlyPlanned?: true;
 }
 
 export function fetchRunner(): Promise<RunnerStatus> {

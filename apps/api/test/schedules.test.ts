@@ -115,9 +115,11 @@ function setup() {
     state: 'idle' as 'idle' | 'running',
     stops: 0,
     starts: 0,
+    asked: [] as string[],
     status: () => ({ state: runner.state, taskId: null }),
-    start: () => {
+    startOnly: (_ctx: unknown, ids: readonly string[]) => {
       runner.starts += 1;
+      runner.asked = [...ids];
       return { state: 'running' as const, taskId: null };
     },
   };
@@ -170,6 +172,14 @@ describe('schedules', () => {
     });
   });
 
+  it('starts its own task only, not what the owner left in the queue', () => {
+    const t = setup();
+    t.agent.create(OWNER, { kind: 'gmail_read', payload: { query: 'invoice', maxResults: 5 } });
+    t.people();
+    t.tick(at(17, 9));
+    expect(t.runner.asked).toEqual([t.only()?.lastTask?.id]);
+  });
+
   it('says in the chat how it went, once', () => {
     const t = setup();
     t.people();
@@ -184,6 +194,7 @@ describe('schedules', () => {
     expect(said().map((e) => e.text)).toEqual([
       '**Connect with people**, as planned. Five invitations are out.',
     ]);
+    expect(said()[0]?.data).toEqual({ source: 'schedule', taskId: task?.id });
   });
 
   it('does not pile up while the last one is open, but gets it going again', () => {

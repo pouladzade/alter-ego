@@ -18,6 +18,8 @@ export type RunnerState = 'idle' | 'running' | 'stopping';
 export interface RunnerStatus {
   state: RunnerState;
   taskId: string | null;
+  /** Set while it does only what a schedule planned; everything else in the queue keeps waiting. */
+  onlyPlanned?: true;
 }
 
 const CHAT_POLL_MS = 500;
@@ -42,6 +44,8 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
   private state: RunnerState = 'idle';
   private current: { task: AgentTask; session: AgentSession } | null = null;
   private stopRequested = false;
+  /** The only tasks this run may take; null for the whole queue. */
+  private only: Set<string> | null = null;
   /** Goes up each time work is stopped, so nothing that was waiting starts by itself afterwards. */
   private stopCount = 0;
 
@@ -65,7 +69,11 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
 
   status(ctx: AuthorizationContext): RunnerStatus {
     requireOwner(ctx);
-    return { state: this.state, taskId: this.current?.task.id ?? null };
+    return {
+      state: this.state,
+      taskId: this.current?.task.id ?? null,
+      ...(this.only ? { onlyPlanned: true as const } : {}),
+    };
   }
 
   get stops(): number {
@@ -75,14 +83,39 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
   /** Starts working through the queue. Returns immediately; the loop runs on. */
   start(ctx: AuthorizationContext): RunnerStatus {
     requireOwner(ctx);
+    if (this.state === 'running' && this.only) {
+      this.only = null;
+      this.agent.recordEvent('status', 'Runner goes on with the whole queue.');
+      return this.status(ctx);
+    }
     if (this.state !== 'idle') {
       throw conflict(`runner is already ${this.state}`);
     }
+    return this.begin(null, 'Runner started.');
+  }
+
+  /**
+   * Does these tasks and leaves the rest of the queue alone. A run of the whole
+   * queue takes them anyway; a planned run that is under way takes them as well.
+   */
+  startOnly(ctx: AuthorizationContext, taskIds: readonly string[]): RunnerStatus {
+    requireOwner(ctx);
+    if (this.state === 'idle') {
+      return this.begin(new Set(taskIds), 'Runner started for what is planned now.');
+    }
+    if (this.state === 'running') {
+      taskIds.forEach((id) => this.only?.add(id));
+    }
+    return this.status(ctx);
+  }
+
+  private begin(only: Set<string> | null, note: string): RunnerStatus {
+    this.only = only;
     this.state = 'running';
     this.stopRequested = false;
-    this.agent.recordEvent('status', 'Runner started.');
+    this.agent.recordEvent('status', note);
     void this.loop();
-    return { state: this.state, taskId: null };
+    return { state: this.state, taskId: null, ...(only ? { onlyPlanned: true as const } : {}) };
   }
 
   /** Stops after interrupting the current task, which is marked failed. */
@@ -110,7 +143,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
   private async loop(): Promise<void> {
     try {
       while (!this.stopRequested) {
-        const claim = this.agent.claim();
+        const claim = this.agent.claim(this.only);
         if (claim.task) {
           await this.runTask(claim.task);
           continue;
@@ -129,6 +162,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
       this.agent.recordEvent('error', `Runner crashed: ${this.describe(error)}`);
     } finally {
       this.current = null;
+      this.only = null;
       this.state = 'idle';
       this.agent.recordEvent('status', 'Runner stopped.');
     }
@@ -137,7 +171,9 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
   private blockedMessage(reason: string, wait: number | null): string {
     switch (reason) {
       case 'empty':
-        return 'Queue is empty. Runner finished.';
+        return this.only
+          ? 'What was planned is done. Runner finished.'
+          : 'Queue is empty. Runner finished.';
       case 'paused':
         return 'Autopilot is off. Turn it on to continue.';
       case 'daily_cap':
