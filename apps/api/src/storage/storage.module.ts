@@ -32,6 +32,7 @@ import {
   MailDispatchRepository,
   AgentTaskRepository,
   AgentEventRepository,
+  FollowUpRepository,
   EffectLedgerRepository,
   JobSourceRepository,
   ProviderRepository,
@@ -195,6 +196,11 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       inject: [DATABASE],
     },
     {
+      provide: FollowUpRepository,
+      useFactory: (db: DatabaseConnection): FollowUpRepository => new FollowUpRepository(db),
+      inject: [DATABASE],
+    },
+    {
       provide: AgentEventRepository,
       useFactory: (db: DatabaseConnection): AgentEventRepository => new AgentEventRepository(db),
       inject: [DATABASE],
@@ -249,6 +255,7 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     MailDispatchRepository,
     AgentTaskRepository,
     AgentEventRepository,
+    FollowUpRepository,
     EffectLedgerRepository,
     JobSourceRepository,
     ProviderRepository,

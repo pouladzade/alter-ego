@@ -13,6 +13,8 @@ import { AppModule } from './app.module';
 import { BootstrapSecretService } from './auth/bootstrap-secret';
 import { ProblemLog } from './problems/problem-log';
 import { ProblemLogger } from './problems/server-problems';
+import { linuxNote } from './reports/desktop-note';
+import { ReportsService } from './reports/reports.service';
 
 /**
  * Held for the entire API process lifetime so a concurrent restore can never
@@ -92,6 +94,7 @@ async function bootstrap(): Promise<void> {
 
   const host = resolveHost(process.env.HOST);
   const port = Number(process.env.PORT ?? 3000);
+  app.get(ReportsService).connectDesktop(linuxNote);
   await app.listen(port, host);
   console.log(`alter-ego API listening on http://${host}:${port}`);
 

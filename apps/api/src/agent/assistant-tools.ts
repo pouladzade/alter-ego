@@ -13,6 +13,8 @@ import type { DomainsService } from '../domains/domains.service';
 import type { KnowledgeService } from '../knowledge/knowledge.service';
 import type { ExpertsForChat } from './expert-tools';
 import { buildExpertTools } from './expert-tools';
+import type { AddFollowUp } from './follow-up-tools';
+import { followUpTool } from './follow-up-tools';
 import { buildScheduleTools } from './schedule-tools';
 import type { SchedulesForChat } from './schedule-tools';
 import type { ProblemsService } from '../problems/problems.service';
@@ -43,6 +45,8 @@ export interface AssistantDeps {
   experts?: ExpertsForChat | null;
   schedules?: SchedulesForChat | null;
   problems?: Pick<ProblemsService, 'list'> | null;
+  /** Absent when the clone has gone on by itself often enough. */
+  addFollowUp?: AddFollowUp | null;
 }
 
 function withoutProfile(settings: object): Record<string, unknown> {
@@ -121,6 +125,7 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
   return [
     ...(deps.experts ? buildExpertTools(ctx, deps.experts) : []),
     ...(deps.schedules ? buildScheduleTools(ctx, deps.schedules) : []),
+    ...(deps.addFollowUp ? [followUpTool(ctx, agent, deps.addFollowUp)] : []),
     ...(deps.problems ? [problemsTool(ctx, deps.problems)] : []),
     {
       name: 'get_profile',

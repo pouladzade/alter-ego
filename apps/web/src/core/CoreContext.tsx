@@ -9,6 +9,7 @@ import { listApprovals } from '../api/authority';
 import { coreState } from '../components/cortexState';
 import type { CoreSnapshot } from '../components/cortexState';
 import { useAgentEvents } from '../components/useAgentEvents';
+import { useUnreadTitle } from './unread';
 import { getVoiceMode, subscribeVoice } from './voiceActivity';
 
 const POLL_MS = 3000;
@@ -40,6 +41,7 @@ const CoreContext = createContext<CoreContextValue | null>(null);
  */
 export function CoreProvider({ children }: { children: ReactNode }): JSX.Element {
   const feed = useAgentEvents();
+  useUnreadTitle(feed.events);
   const [runner, setRunner] = useState<RunnerStatus | null>(null);
   const [tasks, setTasks] = useState<AgentTask[] | null>(null);
   const [settings, setSettings] = useState<AgentSettings | null>(null);

@@ -16,6 +16,7 @@ import { expertsMigration } from './015-experts';
 import { expertTasksMigration } from './016-expert-tasks';
 import { expertPackagesMigration } from './017-expert-packages';
 import { schedulesMigration } from './018-schedules';
+import { reportsMigration } from './019-reports';
 import type { Migration } from '../migrate';
 
 /** All migrations in the order they must apply. */
@@ -38,4 +39,5 @@ export const allMigrations: Migration[] = [
   expertTasksMigration,
   expertPackagesMigration,
   schedulesMigration,
+  reportsMigration,
 ];

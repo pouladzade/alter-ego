@@ -38,5 +38,6 @@ const turnRunner: TurnRunner = (input) => {
   ],
   controllers: [AssistantController],
   providers: [AssistantService, { provide: TURN_RUNNER, useValue: turnRunner }],
+  exports: [AssistantService],
 })
 export class AssistantModule {}

@@ -43,6 +43,8 @@ const TOOL_DOMAINS: Readonly<Record<string, Domain>> = {
   get_settings: 'tasks',
   update_settings: 'tasks',
   recent_events: 'tasks',
+  list_problems: 'tasks',
+  when_done: 'tasks',
   tell_browser_agent: 'tasks',
 };
 
@@ -79,6 +81,8 @@ const TOOL_WORDS: Readonly<Record<string, string>> = {
   get_settings: 'Checking the settings',
   update_settings: 'Changing the settings',
   recent_events: 'Reading recent activity',
+  list_problems: 'Looking for problems',
+  when_done: 'Planning the next step',
   tell_browser_agent: 'Passing on a message',
 };
 

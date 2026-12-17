@@ -63,6 +63,14 @@ export function patchJson<T>(path: string, body: unknown): Promise<T> {
   });
 }
 
+export function putJson<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
 export function deleteJson<T>(path: string): Promise<T> {
   return request<T>(path, { method: 'DELETE' });
 }

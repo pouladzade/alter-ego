@@ -96,7 +96,7 @@ export function ProblemsView(): JSX.Element {
       </section>
       <p className="muted">
         This stays on your computer. Email addresses, keys and the ends of web addresses are taken
-        out before something is written down.
+        out, so you can pass it on.
       </p>
     </div>
   );

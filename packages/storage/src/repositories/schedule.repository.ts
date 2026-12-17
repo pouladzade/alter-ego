@@ -137,19 +137,15 @@ export class ScheduleRepository {
   }
 
   noteStarted(id: string, taskId: string): void {
-    this.db.prepare('UPDATE schedule SET last_task_id = ?, told = 0 WHERE id = ?').run(taskId, id);
+    this.db.prepare('UPDATE schedule SET last_task_id = ? WHERE id = ?').run(taskId, id);
   }
 
-  /** Schedules whose last task the owner has not heard about yet. */
-  untold(): StoredSchedule[] {
-    const rows = this.db
-      .prepare('SELECT * FROM schedule WHERE told = 0 AND last_task_id IS NOT NULL ORDER BY id')
-      .all() as ScheduleRow[];
-    return rows.map(toSchedule);
-  }
-
-  markTold(id: string): void {
-    this.db.prepare('UPDATE schedule SET told = 1 WHERE id = ?').run(id);
+  /** Whether a schedule started this task. */
+  isPlanned(taskId: string): boolean {
+    return (
+      this.db.prepare('SELECT 1 FROM schedule WHERE last_task_id = ? LIMIT 1').get(taskId) !==
+      undefined
+    );
   }
 
   remove(id: string): boolean {

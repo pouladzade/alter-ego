@@ -180,23 +180,6 @@ describe('schedules', () => {
     expect(t.runner.asked).toEqual([t.only()?.lastTask?.id]);
   });
 
-  it('says in the chat how it went, once', () => {
-    const t = setup();
-    t.people();
-    t.tick(at(17, 9));
-    const task = t.agent.claim().task;
-    t.tick(at(17, 9, 5));
-    const said = () => t.agent.listEvents(OWNER).filter((e) => e.type === 'assistant');
-    expect(said()).toHaveLength(0);
-    t.agent.complete(task?.id ?? '', { summary: 'Five invitations are out.' });
-    t.tick(at(17, 9, 10));
-    t.tick(at(17, 9, 11));
-    expect(said().map((e) => e.text)).toEqual([
-      '**Connect with people**, as planned. Five invitations are out.',
-    ]);
-    expect(said()[0]?.data).toEqual({ source: 'schedule', taskId: task?.id });
-  });
-
   it('does not pile up while the last one is open, but gets it going again', () => {
     const t = setup();
     t.people();

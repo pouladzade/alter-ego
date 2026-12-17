@@ -11,31 +11,10 @@ import type {
   RoleDefinition,
   TaskCheck,
 } from '@alter-ego/shared';
-import { csrfHeaders, deleteJson, getJson, patchJson, postJson } from './client';
+import { deleteJson, getJson, patchJson, postJson, putJson } from './client';
 
 const base = '/api/experts';
 const seg = encodeURIComponent;
-
-/** The shared client has no PUT helper; this one sends the same headers. */
-async function putJson<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method: 'PUT',
-    headers: csrfHeaders({ 'Content-Type': 'application/json' }),
-    credentials: 'same-origin',
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    let detail = '';
-    try {
-      const data = (await res.json()) as { message?: string };
-      if (data.message) detail = `: ${data.message}`;
-    } catch {
-      // no readable body
-    }
-    throw new Error(`request failed (${res.status})${detail}`);
-  }
-  return (await res.json()) as T;
-}
 
 export function fetchExperts(): Promise<ExpertSummary[]> {
   return getJson<ExpertSummary[]>(base);

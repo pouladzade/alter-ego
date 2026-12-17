@@ -151,6 +151,22 @@ export class AgentTaskRepository {
     return info.changes === 1;
   }
 
+  /** Tasks that ended and that the owner has not heard about, oldest first. */
+  untold(): AgentTask[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM agent_task WHERE told = 0 AND status IN ('succeeded', 'failed')
+         ORDER BY finished_at, id`,
+      )
+      .all() as TaskRow[];
+    return rows.map(toTask);
+  }
+
+  markTold(ids: readonly string[]): void {
+    const tell = this.db.prepare('UPDATE agent_task SET told = 1 WHERE id = ?');
+    this.db.transaction(() => ids.forEach((id) => tell.run(id)))();
+  }
+
   /** Cancels a task that has not started; false if already running or done. */
   cancel(id: string): boolean {
     const info = this.db

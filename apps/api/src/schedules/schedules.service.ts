@@ -1,7 +1,6 @@
 import type { BeforeApplicationShutdown, OnApplicationBootstrap } from '@nestjs/common';
 import { Inject, Injectable } from '@nestjs/common';
 import type {
-  AgentTask,
   ChangeScheduleInput,
   CreateScheduleInput,
   ScheduleView,
@@ -16,6 +15,7 @@ import type { AuthorizationContext } from '../authorization/authorization-contex
 import { requireOwner, standingOrderContext } from '../authorization/authorization-context';
 import { AppException, conflict, notFound, validation } from '../errors';
 import { ExpertsService } from '../experts/experts.service';
+import { sentence } from '../reports/report-text';
 import { nextTime, tooLate, whenInWords } from './schedule-time';
 
 const TICK_MS = 20_000;
@@ -118,7 +118,6 @@ export class SchedulesService implements OnApplicationBootstrap, BeforeApplicati
   /** Looks at the clock once. Nothing here may end the app. */
   tick(): void {
     this.guarded(() => {
-      this.tellResults();
       // While autopilot is off nothing is due; it happens once when the owner turns it on again.
       if (this.agent.getSettings(standingOrderContext('clock')).paused) {
         return;
@@ -209,22 +208,6 @@ export class SchedulesService implements OnApplicationBootstrap, BeforeApplicati
     }
   }
 
-  /** Nobody watched it, so the clone says in the chat how it went. */
-  private tellResults(): void {
-    for (const schedule of this.schedules.untold()) {
-      const ctx = standingOrderContext(schedule.id);
-      const task = schedule.lastTaskId ? this.agent.find(ctx, schedule.lastTaskId) : null;
-      if (task && (task.status === 'queued' || task.status === 'running')) continue;
-      this.schedules.markTold(schedule.id);
-      if (!task || task.status === 'cancelled') continue;
-      const title = this.titles(ctx, schedule).taskTitle;
-      this.agent.recordEvent('assistant', `**${title}**, as planned. ${outcome(task)}`, {
-        // The words come from a website or an email, so the chat agent gets the id, not the text.
-        data: { source: 'schedule', taskId: task.id },
-      });
-    }
-  }
-
   /* ------------------------------- internals ------------------------------- */
 
   private require(id: string): StoredSchedule {
@@ -301,19 +284,6 @@ export class SchedulesService implements OnApplicationBootstrap, BeforeApplicati
   }
 }
 
-function outcome(task: AgentTask): string {
-  if (task.status === 'failed') {
-    return `It did not work: ${sentence(task.error ?? 'no reason given')}`;
-  }
-  const summary = task.result?.['summary'];
-  return typeof summary === 'string' && summary !== '' ? summary : 'Done.';
-}
-
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function sentence(text: string): string {
-  const upper = text.charAt(0).toUpperCase() + text.slice(1);
-  return /[.!?]$/.test(upper) ? upper : `${upper}.`;
 }
