@@ -26,7 +26,16 @@ import {
 import { LimitsTab } from './LimitsTab';
 import { NewRole, RoleTab } from './RoleForm';
 import { RulesEditor } from './RulesEditor';
-import { NEW_ROLE, expertHash, parseExpertHash, type ExpertRoute, type ExpertTab } from './route';
+import { ExpertFileTab } from './ExpertFileTab';
+import { InstallExpert } from './InstallExpert';
+import {
+  INSTALL,
+  NEW_ROLE,
+  expertHash,
+  parseExpertHash,
+  type ExpertRoute,
+  type ExpertTab,
+} from './route';
 import { SitesContext } from './sites';
 import { errorText, useLoad } from './useLoad';
 import { whenText } from './taskInfo';
@@ -46,6 +55,8 @@ export function ExpertsView(): JSX.Element {
         <ExpertList />
       ) : route.id === NEW_ROLE ? (
         <NewRole />
+      ) : route.id === INSTALL ? (
+        <InstallExpert />
       ) : (
         <ExpertDetail key={route.id} id={route.id} tab={route.tab} />
       )}
@@ -105,10 +116,16 @@ function ExpertList(): JSX.Element {
             <h1 className="screen-title">Experts</h1>
             <p className="screen-lede">One clone. Each expert is something it can do.</p>
           </div>
-          <a className="btn primary" href={expertHash(NEW_ROLE)}>
-            <Icon name="add" size="sm" />
-            New role
-          </a>
+          <div className="xp-head-buttons">
+            <a className="btn" href={expertHash(INSTALL)}>
+              <Icon name="upload" size="sm" />
+              Install expert
+            </a>
+            <a className="btn primary" href={expertHash(NEW_ROLE)}>
+              <Icon name="add" size="sm" />
+              New role
+            </a>
+          </div>
         </div>
       </header>
       {problem ? <Failure message={problem} /> : null}
@@ -172,6 +189,7 @@ const TAB_LABEL: Record<ExpertTab, string> = {
   reports: 'Reports',
   permissions: 'Permissions',
   activity: 'Activity',
+  file: 'File',
 };
 
 function hasSettings(page: ExpertPage): boolean {
@@ -189,7 +207,7 @@ export function availableTabs(page: ExpertPage): ExpertTab[] {
   if (page.limits.length > 0) tabs.push('limits');
   if (hasSettings(page) || page.permissions.facts.length > 0) tabs.push('settings');
   if (page.reports.length > 0) tabs.push('reports');
-  tabs.push('permissions', 'activity');
+  tabs.push('permissions', 'activity', 'file');
   return tabs;
 }
 
@@ -310,6 +328,7 @@ function ExpertDetail(props: { id: string; tab: ExpertTab }): JSX.Element {
         {tab === 'reports' ? <ReportsTab expertId={id} reports={page.reports} /> : null}
         {tab === 'permissions' ? <PermissionsTab permissions={page.permissions} /> : null}
         {tab === 'activity' ? <ActivityTab expertId={id} tasks={page.tasks} /> : null}
+        {tab === 'file' ? <ExpertFileTab id={id} name={expert.name} onPage={set} /> : null}
       </section>
     </SitesContext.Provider>
   );

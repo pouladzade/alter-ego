@@ -8,11 +8,14 @@ export const EXPERT_TABS = [
   'reports',
   'permissions',
   'activity',
+  'file',
 ] as const;
 export type ExpertTab = (typeof EXPERT_TABS)[number];
 
 /** The page for a new role; no expert can have this id. */
 export const NEW_ROLE = 'new';
+/** The page for installing an expert file; no expert can have this id. */
+export const INSTALL = 'install';
 
 export interface ExpertRoute {
   /** Null shows the list. */

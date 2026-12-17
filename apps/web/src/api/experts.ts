@@ -1,4 +1,7 @@
 import type {
+  ExpertCheck,
+  ExpertFiles,
+  ExpertSourceInput,
   ExpertTaskItem,
   ExpertPage,
   ExpertSummary,
@@ -116,4 +119,47 @@ export function fetchGeneralRules(): Promise<GeneralRules> {
 
 export function saveGeneralRules(rules: string[]): Promise<GeneralRules> {
   return putJson<GeneralRules>('/api/rules', { rules });
+}
+
+/* ------------------------------ the expert file ---------------------------- */
+
+export function fetchExpertFiles(id: string): Promise<ExpertFiles> {
+  return getJson<ExpertFiles>(`${base}/${seg(id)}/files`);
+}
+
+/** What is in it and what is wrong with it; changes nothing. */
+export function checkExpertFile(source: ExpertSourceInput, id?: string): Promise<ExpertCheck> {
+  return postJson<ExpertCheck>(
+    `${base}/files/check`,
+    id === undefined ? { source } : { source, id },
+  );
+}
+
+export function installExpert(source: ExpertSourceInput, accept: boolean): Promise<ExpertPage> {
+  return postJson<ExpertPage>(`${base}/files`, { source, accept });
+}
+
+export function saveExpertFiles(
+  id: string,
+  source: ExpertSourceInput,
+  accept: boolean,
+): Promise<ExpertPage> {
+  return putJson<ExpertPage>(`${base}/${seg(id)}/files`, { source, accept });
+}
+
+export function goBackExpert(id: string): Promise<ExpertPage> {
+  return postJson<ExpertPage>(`${base}/${seg(id)}/back`, {});
+}
+
+export function copyExpert(id: string, name: string): Promise<ExpertPage> {
+  return postJson<ExpertPage>(`${base}/${seg(id)}/copy`, { name });
+}
+
+export function removeExpert(id: string): Promise<ExpertSummary[]> {
+  return deleteJson<ExpertSummary[]>(`${base}/${seg(id)}/files`);
+}
+
+/** The address of the packed `.expert` file. */
+export function expertFileUrl(id: string): string {
+  return `${base}/${seg(id)}/download`;
 }
