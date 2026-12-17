@@ -5,6 +5,7 @@ import { fetchAuthStatus, refreshCsrf } from './api/auth';
 import { AuthView, performSignOut } from './components/AuthView';
 import { HomeView } from './components/HomeView';
 import { LimitsView } from './components/LimitsView';
+import { RulesView } from './components/RulesView';
 import { ProfileView } from './components/ProfileView';
 import { TasksView } from './components/TasksView';
 import { MemoryView } from './components/MemoryView';
@@ -149,6 +150,7 @@ function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
           {active === 'cases' && <CasesView />}
           {active === 'chat' && <ChatView />}
           {active === 'limits' && <LimitsView />}
+          {active === 'rules' && <RulesView />}
           {active === 'tasks' && <TasksView />}
           {active === 'activity' && <ActivityView />}
           {active === 'grants' && <GrantsView />}

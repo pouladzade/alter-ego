@@ -3,7 +3,7 @@ import type { Approval, Draft } from '@alter-ego/shared';
 import { listApprovals } from '../api/authority';
 import { useCore } from '../core/CoreContext';
 import { askingTasks } from './taskAttention';
-import { KIND_LABEL, taskTitle } from './taskDetail';
+import { taskKindName, taskTitle } from './taskDetail';
 import { TaskAttention } from './TaskAttention';
 import { decideApproval, listDrafts, revokeApproval } from '../api/domains';
 
@@ -85,7 +85,7 @@ export function ApprovalsView() {
           <ul className="list">
             {needYou.map((task) => (
               <li key={task.id} className="list-row needs-task">
-                <span className="row-title">{taskTitle(task) || KIND_LABEL[task.kind].name}</span>
+                <span className="row-title">{taskTitle(task) || taskKindName(task)}</span>
                 <TaskAttention task={task} />
               </li>
             ))}

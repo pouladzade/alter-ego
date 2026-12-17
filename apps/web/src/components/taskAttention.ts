@@ -79,6 +79,11 @@ function text(value: unknown): string {
  * company and answers.
  */
 export function payloadLines(task: AgentTask): PayloadLine[] {
+  if (task.about) {
+    return task.about.input
+      .map((line) => ({ label: line.label, value: text(line.value) }))
+      .filter((line) => line.value !== '');
+  }
   const keys = Object.keys(task.payload);
   const sorted = [
     ...ORDER.filter((k) => keys.includes(k)),

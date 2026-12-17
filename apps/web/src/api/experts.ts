@@ -2,8 +2,10 @@ import type {
   ExpertTaskItem,
   ExpertPage,
   ExpertSummary,
+  GeneralRules,
   LimitValues,
   ReportData,
+  RoleDefinition,
   TaskCheck,
 } from '@alter-ego/shared';
 import { csrfHeaders, deleteJson, getJson, patchJson, postJson } from './client';
@@ -88,4 +90,30 @@ export function fetchExpertReport(id: string, report: string, month: string): Pr
   return getJson<ReportData>(
     `${base}/${seg(id)}/reports/${seg(report)}?month=${encodeURIComponent(month)}`,
   );
+}
+
+/* ----------------------------- roles and rules ---------------------------- */
+
+export function createRole(role: RoleDefinition): Promise<ExpertPage> {
+  return postJson<ExpertPage>(base, role);
+}
+
+export function changeRole(id: string, role: RoleDefinition): Promise<ExpertPage> {
+  return putJson<ExpertPage>(`${base}/${seg(id)}/role`, role);
+}
+
+export function removeRole(id: string): Promise<ExpertSummary[]> {
+  return deleteJson<ExpertSummary[]>(`${base}/${seg(id)}/role`);
+}
+
+export function saveExpertRules(id: string, rules: string[]): Promise<ExpertPage> {
+  return putJson<ExpertPage>(`${base}/${seg(id)}/rules`, { rules });
+}
+
+export function fetchGeneralRules(): Promise<GeneralRules> {
+  return getJson<GeneralRules>('/api/rules');
+}
+
+export function saveGeneralRules(rules: string[]): Promise<GeneralRules> {
+  return putJson<GeneralRules>('/api/rules', { rules });
 }

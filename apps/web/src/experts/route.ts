@@ -1,6 +1,8 @@
 export const EXPERT_TABS = [
   'start',
   'results',
+  'role',
+  'rules',
   'limits',
   'settings',
   'reports',
@@ -8,6 +10,9 @@ export const EXPERT_TABS = [
   'activity',
 ] as const;
 export type ExpertTab = (typeof EXPERT_TABS)[number];
+
+/** The page for a new role; no expert can have this id. */
+export const NEW_ROLE = 'new';
 
 export interface ExpertRoute {
   /** Null shows the list. */

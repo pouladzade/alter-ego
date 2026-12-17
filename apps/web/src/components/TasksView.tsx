@@ -6,7 +6,7 @@ import { ActivityLog } from './ActivityLog';
 import { Icon, type IconName } from './Icon';
 import { TaskAttention } from './TaskAttention';
 import { TaskDetail } from './TaskDetail';
-import { KIND_LABEL, taskSubtitle, taskTitle } from './taskDetail';
+import { taskIcon, taskKindName, taskSubtitle, taskTitle } from './taskDetail';
 import './agent.css';
 
 function relative(iso: string | null, now: number): string {
@@ -117,13 +117,6 @@ function Bay({
   );
 }
 
-const KIND_ICONS: Record<AgentTask['kind'], IconName> = {
-  linkedin_apply: 'apply',
-  linkedin_search: 'search',
-  gmail_send: 'mail-send',
-  gmail_read: 'mail-read',
-};
-
 const STATUS_CHIP: Record<AgentTask['status'], { icon: IconName; label: string }> = {
   queued: { icon: 'queue', label: 'Queued' },
   running: { icon: 'running', label: 'Running' },
@@ -198,7 +191,7 @@ function Strip({
   now: number;
   onOpen: (id: string) => void;
 }) {
-  const label = KIND_LABEL[task.kind];
+  const label = taskKindName(task);
   const when = task.finishedAt ?? task.startedAt ?? task.createdAt;
   const chip = STATUS_CHIP[task.status];
   return (
@@ -208,9 +201,9 @@ function Strip({
       data-task-strip={task.id}
       onClick={() => onOpen(task.id)}
     >
-      <Icon name={KIND_ICONS[task.kind]} />
+      <Icon name={taskIcon(task)} />
       <span className="task-strip-main">
-        <strong>{taskTitle(task) || label.name}</strong>
+        <strong>{taskTitle(task) || label}</strong>
         <span className="subject">
           {taskSubtitle(task)} · {relative(when, now)}
         </span>

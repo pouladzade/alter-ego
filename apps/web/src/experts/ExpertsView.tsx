@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import type { ExpertPage, ExpertSummary } from '@alter-ego/shared';
-import { fetchExpertPage, fetchExperts, switchExpert } from '../api/experts';
+import { fetchExpertPage, fetchExperts, saveExpertRules, switchExpert } from '../api/experts';
 import { Icon } from '../components/Icon';
 import { hashFor } from '../core/navigation';
 import { useHash } from '../core/useRoute';
@@ -24,7 +24,9 @@ import {
   StartTab,
 } from './ExpertTabs';
 import { LimitsTab } from './LimitsTab';
-import { expertHash, parseExpertHash, type ExpertRoute, type ExpertTab } from './route';
+import { NewRole, RoleTab } from './RoleForm';
+import { RulesEditor } from './RulesEditor';
+import { NEW_ROLE, expertHash, parseExpertHash, type ExpertRoute, type ExpertTab } from './route';
 import { SitesContext } from './sites';
 import { errorText, useLoad } from './useLoad';
 import { whenText } from './taskInfo';
@@ -42,6 +44,8 @@ export function ExpertsView(): JSX.Element {
     <div className="view xp">
       {route.id === null ? (
         <ExpertList />
+      ) : route.id === NEW_ROLE ? (
+        <NewRole />
       ) : (
         <ExpertDetail key={route.id} id={route.id} tab={route.tab} />
       )}
@@ -96,8 +100,16 @@ function ExpertList(): JSX.Element {
   return (
     <>
       <header className="screen-head">
-        <h1 className="screen-title">Experts</h1>
-        <p className="screen-lede">One clone. Each expert is something it can do.</p>
+        <div className="xp-head-action">
+          <div>
+            <h1 className="screen-title">Experts</h1>
+            <p className="screen-lede">One clone. Each expert is something it can do.</p>
+          </div>
+          <a className="btn primary" href={expertHash(NEW_ROLE)}>
+            <Icon name="add" size="sm" />
+            New role
+          </a>
+        </div>
       </header>
       {problem ? <Failure message={problem} /> : null}
       {result.state === 'loading' ? <Loading what="experts" /> : null}
@@ -153,6 +165,8 @@ function ExpertList(): JSX.Element {
 const TAB_LABEL: Record<ExpertTab, string> = {
   start: 'Start',
   results: 'Results',
+  role: 'Role',
+  rules: 'Rules',
   limits: 'Limits',
   settings: 'Settings',
   reports: 'Reports',
@@ -170,6 +184,8 @@ export function availableTabs(page: ExpertPage): ExpertTab[] {
   if (page.tasks.length > 0) tabs.push('start');
   if (page.tasks.some((t) => Object.keys(t.result.properties ?? {}).length > 0))
     tabs.push('results');
+  if (page.role !== null) tabs.push('role');
+  tabs.push('rules');
   if (page.limits.length > 0) tabs.push('limits');
   if (hasSettings(page) || page.permissions.facts.length > 0) tabs.push('settings');
   if (page.reports.length > 0) tabs.push('reports');
@@ -243,6 +259,32 @@ function ExpertDetail(props: { id: string; tab: ExpertTab }): JSX.Element {
       <section id="xp-panel" aria-labelledby={`xp-tab-${tab}`} className="xp-panel">
         {tab === 'start' ? <StartTab expertId={id} tasks={page.tasks} onStarted={reload} /> : null}
         {tab === 'results' ? <ResultsTab expertId={id} tasks={page.tasks} /> : null}
+        {tab === 'role' && page.role ? <RoleTab id={id} role={page.role} onPage={set} /> : null}
+        {tab === 'rules' ? (
+          <>
+            <RulesEditor
+              rules={page.rules.own}
+              placeholder="Never contact my current employer"
+              empty={`No rules for ${expert.name} yet.`}
+              save={async (rules) => set(await saveExpertRules(id, rules))}
+            />
+            <p className="muted">
+              {expert.name} reads these before everything it writes and does. It follows them, but
+              unlike limits the app cannot enforce them.
+            </p>
+            <a className="xp-about" href={hashFor('rules')}>
+              <Icon name="shield" />
+              <span>
+                <strong>Rules for all experts</strong>
+                <span className="muted">
+                  {page.rules.general.length === 0
+                    ? 'None yet. You find them in Control, Rules.'
+                    : `${page.rules.general.length} more, also for ${expert.name}.`}
+                </span>
+              </span>
+            </a>
+          </>
+        ) : null}
         {tab === 'limits' ? (
           <>
             <LimitsTab
