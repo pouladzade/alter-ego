@@ -305,6 +305,18 @@ before starting the app. Keep the engine outside the repository (for example
 under `~/.alter-ego/voice/`). A test: transcribe the repository's sample clip with
 `whisper-cli --model <model> --language en --file samples/jfk.wav`.
 
+## Project tracking (Jira)
+
+Work is tracked in a Jira Cloud Scrum project. The API credential lives in a local
+file at the repository root, `jira-api-key.secret`. It is listed in `.gitignore`, so it
+is never committed, and it must stay that way.
+
+- Format: two lines. Line 1 is the Atlassian account email, line 2 is the API token.
+- Create or rotate the token at the Atlassian account security page (API tokens).
+- Never paste the file's contents into chat, logs, docs, issues or commits. To check
+  the file without showing it, count lines (`wc -l`), do not print it.
+- If the token is ever shown or committed, revoke it and create a new one at once.
+
 ## Diagnostics and honest capability status
 
 `GET /api/health` reports real status: database, full-text search, vector

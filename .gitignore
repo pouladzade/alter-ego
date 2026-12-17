@@ -53,3 +53,4 @@ test-results/
 
 # OS and editor noise
 .DS_Store
+jira-api-key.secret
