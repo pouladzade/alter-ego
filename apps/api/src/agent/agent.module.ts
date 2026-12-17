@@ -17,7 +17,7 @@ import { createSdkProfileExtractor, PROFILE_EXTRACTOR } from './profile-extracto
 import type { ProfileExtractor } from './profile-extractor';
 import { browserConfig, cdpEndpoint, ensureBrowser } from './browser';
 
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
 /** Finds the installed Claude Code executable: env override first, then PATH. */
 export function resolveClaudePath(env: NodeJS.ProcessEnv = process.env): string | null {

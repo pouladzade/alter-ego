@@ -181,10 +181,12 @@ unreadable**. The UX remains optional and has not been reviewed by the owner.
   **never while a backup pin is active** and never for a hash still referenced
   by a live file (deduplicated blobs are preserved). Every removal appends a
   `retention_event` row for auditability; recovery is by restore.
-- Uploading a file to a path that was deleted brings the document back: the file
-  is listed again, the new version is searchable and, being referenced by a live
-  file, safe from retention, even when its blob was already reclaimed (the upload
-  stores it again). Passages of the versions the owner deleted stay invalidated.
+- Uploading to the path of a deleted file creates a new file (new id, version 1).
+  The deleted record stays deleted for good: it is renamed to a name no upload can
+  produce (control characters are refused in upload names), so its versions stay
+  out of lists, downloads and search, and retention still reclaims its stored file
+  unless the new file has identical content. Screens that must name a deleted
+  file (evidence) show its original name.
 - **Fail closed on pins.** An unreleased `backup_pin` blocks deletion
   regardless of its age — a pin has no maximum age, so a long-running backup is
   never silently overtaken by a "stale pin" timeout. Because `createBackup`
@@ -286,6 +288,29 @@ temporary data directory and exercises the main routes end to end — health,
 first-launch setup, the agent queue (create, list, validation), runner status,
 the event log, and CSRF enforcement on state-changing calls — with no model, no
 browser, and no network.
+
+### Clone test
+
+`pnpm clone-test` (after `pnpm build`) measures whether the chat answers as the owner would
+([12](12-roadmap-validation.md), "The clone test"). It fills a temporary folder with the made-up person in
+`tools/clone-test/synthetic.json` through the app's own services, then asks every question through
+the chat path (the same prompt and turn runner, a reduced tool set, a fresh conversation per question) and prints a score per
+group. The result is written as JSON under the data folder (`clone-test/`), or to `--out <file>`;
+a path inside the repository is refused. `--questions <file>` uses the owner's own file in the same
+format.
+
+- **Default: pretend.** No model is asked. The owner's expected answers stand in, so only the file
+  and the scoring are checked, and the output says so. The exit code is 1 when the file contradicts
+  itself.
+- **`--live`** asks the real model through the owner's Claude Code subscription and needs
+  `ALTER_EGO_CLAUDE_PATH` or `claude` on the path. It never opens a browser or starts the runner,
+  and the chat tools are cut down to reading the made-up person: profile, settings, facts, search,
+  documents, goals, cases and runner status. All questions share one database, so the tools that
+  show earlier questions and answers (`recent_events`, `list_tasks`), the ones that change the
+  person (`update_profile`, `memory_add_fact`, `memory_correct_fact`, `memory_withdraw_fact`) and
+  the ones that queue or start work or change limits (`add_task`, `cancel_task`, `start_runner`,
+  `stop_runner`, `tell_browser_agent`, `update_settings`) are removed. Search is keyword-only there
+  because the temporary folder has no embedding model.
 
 ### Backup
 

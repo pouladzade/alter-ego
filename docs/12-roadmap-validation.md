@@ -60,6 +60,15 @@ clone answers without seeing them. The score is kept per release. It runs after 
 memory, search, voice, or model, and decides whether a larger model is worth it. The real
 questions stay on the owner's laptop; the repository holds a synthetic set.
 
+The first version is `pnpm clone-test`. The synthetic set in `tools/clone-test/synthetic.json` has an
+invented person (facts, one correction each for three of them, documents, writing examples) and 20
+questions in six groups: facts, corrected facts, documents, things it must say it does not know,
+things it must not reveal, and replies in the owner's style. Each question lists what code can check:
+text it must or must not contain, that it says it does not know, the language, a maximum length.
+Style is not judged by code; the answer is printed beside the owner's own. The owner's file
+(`--questions`) uses the same versioned format, and its results go to the data folder or to a path
+the owner gives, never into the repository. Details in [16](16-operations.md).
+
 ### Known risks
 
 | Risk                                        | Answer                                                                     |

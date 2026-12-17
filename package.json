@@ -23,6 +23,7 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm format:check && pnpm docs:check",
     "prepare": "husky",
     "smoke": "node tools/smoke.mjs",
+    "clone-test": "node tools/clone-test/run.mjs",
     "versions:check": "node tools/version.mjs check"
   },
   "lint-staged": {
