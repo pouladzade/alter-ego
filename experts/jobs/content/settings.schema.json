@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "properties": {
+    "work_model": {
+      "type": "string",
+      "enum": ["Remote", "Hybrid", "On site"],
+      "title": "Preferred way of working",
+      "default": "Hybrid"
+    },
+    "avoid": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "title": "Companies to leave out",
+      "description": "The expert skips them in search results."
+    },
+    "note": {
+      "type": "string",
+      "view": "long_text",
+      "title": "What a good job looks like",
+      "maxLength": 600
+    }
+  }
+}

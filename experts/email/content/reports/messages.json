@@ -1,0 +1,31 @@
+{
+  "id": "messages",
+  "title": "Messages",
+  "period": "month",
+  "blocks": [
+    {
+      "type": "number",
+      "label": "Messages sent",
+      "source": "ledger",
+      "task": "send"
+    },
+    {
+      "type": "limit",
+      "effect": "communicate"
+    },
+    {
+      "type": "chart",
+      "kind": "line",
+      "title": "Messages per day",
+      "source": "ledger",
+      "by": "day"
+    },
+    {
+      "type": "table",
+      "title": "Who you wrote to",
+      "source": "results",
+      "task": "send",
+      "columns": ["to", "subject"]
+    }
+  ]
+}

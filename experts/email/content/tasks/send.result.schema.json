@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "properties": {
+    "to": {
+      "type": "string",
+      "title": "To"
+    },
+    "subject": {
+      "type": "string",
+      "title": "Subject"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "format": "alter-ego/expert",
+  "format_version": 1,
+  "expert": {
+    "id": "shopping",
+    "version": "0.1.0",
+    "name": "Shopping",
+    "summary": "Compares products and buys inside your budget.",
+    "capabilities": ["browser", "message"],
+    "sites": ["shop.example"],
+    "needs": {
+      "facts": ["delivery_address"]
+    },
+    "tasks": [
+      {
+        "id": "buy",
+        "title": "Buy a product",
+        "input": "tasks/buy.input.schema.json",
+        "result": "tasks/buy.result.schema.json",
+        "effects": ["observe", "pay"],
+        "target": "{input.product_url}#{today}",
+        "exact": ["input.product_url", "input.quantity"],
+        "confirm": "The order is listed in the order history."
+      },
+      {
+        "id": "compare",
+        "title": "Compare products",
+        "input": "tasks/compare.input.schema.json",
+        "result": "tasks/compare.result.schema.json",
+        "effects": ["observe"],
+        "confirm": "The result lists products with price and link."
+      }
+    ],
+    "settings": "settings.schema.json",
+    "reports": ["reports/spending.json"]
+  }
+}

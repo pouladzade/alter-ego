@@ -7,5 +7,6 @@ export * from './mail';
 export * from './provider';
 export * from './agent';
 export * from './effect';
+export * from './expert';
 export * from './voice';
 export * from './embeddings';

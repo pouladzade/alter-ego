@@ -1,0 +1,41 @@
+{
+  "id": "spending",
+  "title": "Spending",
+  "period": "month",
+  "blocks": [
+    {
+      "type": "number",
+      "label": "Spent",
+      "source": "ledger",
+      "sum": "amount"
+    },
+    {
+      "type": "limit",
+      "effect": "pay"
+    },
+    {
+      "type": "chart",
+      "kind": "bar",
+      "title": "Spending per month",
+      "source": "ledger",
+      "sum": "amount",
+      "by": "month"
+    },
+    {
+      "type": "table",
+      "title": "What you bought",
+      "source": "results",
+      "task": "buy",
+      "columns": ["product", "price", "order_number"]
+    },
+    {
+      "type": "cards",
+      "title": "Products compared",
+      "source": "results",
+      "task": "compare",
+      "heading": "product",
+      "details": ["price", "reason"],
+      "link": "link"
+    }
+  ]
+}

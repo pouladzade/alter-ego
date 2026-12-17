@@ -1,0 +1,38 @@
+{
+  "format": "alter-ego/expert",
+  "format_version": 1,
+  "expert": {
+    "id": "jobs",
+    "version": "0.1.0",
+    "name": "Jobs",
+    "summary": "Finds jobs on LinkedIn and applies with your CV.",
+    "capabilities": ["browser", "documents.read", "message"],
+    "sites": ["www.linkedin.com"],
+    "needs": {
+      "facts": ["work_permit", "notice_period", "salary_expectation", "languages", "location"],
+      "documents": ["work"]
+    },
+    "tasks": [
+      {
+        "id": "apply",
+        "title": "Apply to a job",
+        "input": "tasks/apply.input.schema.json",
+        "result": "tasks/apply.result.schema.json",
+        "effects": ["observe", "submit", "disclose"],
+        "target": "{input.job_url}",
+        "exact": ["input.job_url"],
+        "confirm": "The job is in LinkedIn's Applied list."
+      },
+      {
+        "id": "search",
+        "title": "Search jobs",
+        "input": "tasks/search.input.schema.json",
+        "result": "tasks/search.result.schema.json",
+        "effects": ["observe"],
+        "confirm": "The result lists jobs with title, company and link."
+      }
+    ],
+    "settings": "settings.schema.json",
+    "reports": ["reports/applications.json"]
+  }
+}

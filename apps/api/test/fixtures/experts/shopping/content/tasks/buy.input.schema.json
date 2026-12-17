@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "required": ["product_url", "quantity"],
+  "properties": {
+    "product_url": {
+      "type": "string",
+      "format": "uri",
+      "title": "Link to the product"
+    },
+    "quantity": {
+      "type": "integer",
+      "title": "How many",
+      "minimum": 1,
+      "maximum": 10,
+      "default": 1
+    },
+    "highest_price": {
+      "type": "integer",
+      "view": "money",
+      "currency": "EUR",
+      "title": "Pay at most",
+      "description": "For this purchase only. Your budget still applies."
+    }
+  }
+}

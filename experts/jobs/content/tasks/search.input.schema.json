@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "required": ["keywords"],
+  "properties": {
+    "keywords": {
+      "type": "string",
+      "title": "Search for",
+      "maxLength": 200
+    },
+    "location": {
+      "type": "string",
+      "title": "Place"
+    },
+    "easy_apply": {
+      "type": "boolean",
+      "title": "Only jobs with Easy Apply",
+      "default": true
+    },
+    "count": {
+      "type": "integer",
+      "title": "How many",
+      "minimum": 1,
+      "maximum": 25,
+      "default": 10
+    }
+  }
+}

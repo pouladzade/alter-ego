@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "required": ["what"],
+  "properties": {
+    "what": {
+      "type": "string",
+      "title": "What you need"
+    },
+    "highest_price": {
+      "type": "integer",
+      "view": "money",
+      "currency": "EUR",
+      "title": "Up to"
+    },
+    "speed": {
+      "type": "string",
+      "enum": ["Any time", "This week", "Tomorrow"],
+      "title": "Delivery",
+      "default": "Any time"
+    }
+  }
+}
