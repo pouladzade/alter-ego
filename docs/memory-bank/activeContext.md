@@ -5,6 +5,9 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-17)
 
+- **Memory page rebuilt (branch `feat/memory-page`, local):** plain words instead of fields and types. Deciding
+  about a replaced fact gave a 500; now the server answers 409 and the page does not offer it. Documents, Cases and
+  Access still have their old content.
 - **Model and account in Settings (branch `feat/model-settings`, local):** `apps/api/src/models/`. The login stays
   the one of Claude Code; API keys in the environment are kept away from it ([20](../20-browser-agent.md)).
 - **New direction from the owner:** digital clone, installable experts, full autonomy within

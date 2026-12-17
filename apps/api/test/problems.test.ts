@@ -87,9 +87,11 @@ describe('the problem log', () => {
 });
 
 describe('the list of problems', () => {
-  it('shows the same problem once, from every source, newest first', () => {
+  it('shows the same problem once, from every source, newest first', async () => {
     const { log, service, failed } = setup();
     log.addError(new Error('disk full'), 'GET /api/x');
+    // Times are in milliseconds; in the same one there is no newest.
+    await new Promise((resolve) => setTimeout(resolve, 5));
     failed('hook error: e5009 is not in the latest snapshot.', 't1');
     failed('hook error: e7 is not in the latest snapshot.', 't2');
     failed('Task failed: stopped by the owner.', 't2');

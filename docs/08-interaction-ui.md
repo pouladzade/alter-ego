@@ -10,7 +10,7 @@ twice.
 
 | Place         | What it contains                                                                                     |
 | ------------- | ---------------------------------------------------------------------------------------------------- |
-| **Home**      | The living core, the installed experts around it, and one conversation                               |
+| **Home**      | The living core and one conversation                                                                 |
 | **Experts**   | One space per installed expert: start, results, limits, settings, reports, access                    |
 | **Knowledge** | Memory, About you, documents, cases, and the earlier chats                                           |
 | **Control**   | The total of all experts, rules for all of them, the schedule, all tasks, activity, access, settings |
@@ -32,7 +32,7 @@ Rules for new screens:
 
 - Home never gets forms, lists, limits, or logs. Work of one kind belongs to its expert.
 - An expert's space is built from its file ([28](28-expert-specification.md), section 9). A new
-  expert needs no new screen and appears around the core by itself.
+  expert needs no new screen and appears on the Experts page by itself.
 - What several experts use (About you, the total limit) has one page; the experts link to it.
 - Technical details stay folded at the end of Settings.
 - A form shows an error only after the owner typed something wrong or tried to send it.
@@ -41,8 +41,7 @@ Rules for new screens:
 
 **Sign in** — the core, one field, one button, and Stop, which works without signing in.
 
-**Home** — the state of the clone in words, a pathway that lights only while that expert really
-uses a tool, the conversation, and the message box with the microphone.
+**Home** — the core, the state of the clone in words with the expert that works now, the conversation, and the message box with the microphone.
 With something to read, the core gets smaller and the answer gets the room; the message box never covers it.
 The whole conversation stays, with a line between two days; it opens at the newest answer, and a long task
 never pushes it away. After a restart the clone reads the last messages again, so it remembers them too.
@@ -92,10 +91,9 @@ and expiry. Actions: approve, reject, or edit (an edit creates a new snapshot
 and requires a fresh decision). Expired or revoked approvals are visibly
 invalid, not silently retried.
 
-**Memory** — claims browsable by subject with review state filters
-(proposed, accepted, disputed, superseded, withdrawn). The owner can accept,
-dispute, or correct claims; corrections show supersession history and list the
-summaries and drafts that will be invalidated or revalidated as a result
+**Memory** — what the clone knows, one fact per row in plain words, with Change and Forget. A fact from a
+document or a page waits under "Is this right?" until the owner says yes. What the owner adds counts at once.
+Values from before stay behind the newer one, and forgotten facts can be used again
 ([03](03-memory-knowledge-graph.md)).
 
 **Activity** — a timeline of runs, actions, disclosures, and questions, plus

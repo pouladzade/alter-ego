@@ -48,7 +48,7 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
-- Home holds only the core, the experts around it, and one conversation. Forms, results and limits are
+- Home holds only the core and one conversation. Forms, results and limits are
   on the page of their expert; the queue and the log are in Control; "About you" is in Knowledge.
   The mixed "Mail & Jobs" screen is gone.
 - A new sign-in page. Forms show an error only after something was typed wrong or sent.
@@ -70,6 +70,8 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- Memory: a fact that was replaced by a newer one no longer gives an error, and a fact you add counts at once. The
+  page shows facts in plain words, with Change and Forget.
 - Applications no longer stop on very long pages with "not in the latest snapshot". The check now always knows
   the whole page.
 - Home keeps the whole conversation instead of only the last question. Long tasks no longer push messages
