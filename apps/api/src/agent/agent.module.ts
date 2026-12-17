@@ -3,6 +3,7 @@ import { delimiter, join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { DocumentsModule } from '../documents/documents.module';
 import { DomainsModule } from '../domains/domains.module';
+import { ExpertLimitsModule } from '../experts/expert-limits.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { RetrievalModule } from '../retrieval/retrieval.module';
 import { SESSION_FACTORY, createSdkSessionFactory } from './agent-session';
@@ -76,7 +77,7 @@ const turnRunner: TurnRunner = (input) => {
 
 /** Browser-first agent: task queue, limits, event log and the session runner. */
 @Module({
-  imports: [KnowledgeModule, RetrievalModule, DocumentsModule, DomainsModule],
+  imports: [KnowledgeModule, RetrievalModule, DocumentsModule, DomainsModule, ExpertLimitsModule],
   controllers: [AgentController],
   providers: [
     AgentService,

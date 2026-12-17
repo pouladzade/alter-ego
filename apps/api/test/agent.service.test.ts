@@ -11,6 +11,7 @@ import {
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { AgentService } from '../src/agent/agent.service';
+import { createExpertLimits } from '../src/experts/expert-limits';
 import type { ProfileExtractor } from '../src/agent/profile-extractor';
 import { buildExtractionPrompt } from '../src/agent/profile-extractor';
 
@@ -46,6 +47,7 @@ function fixture(start = '2026-12-15T10:00:00.000Z') {
     events,
     audit,
     new EffectLedgerRepository(db),
+    createExpertLimits(db, () => clock.now),
     () => clock.now,
   );
   const advance = (seconds: number): void => {
@@ -282,6 +284,7 @@ describe('AgentService event log', () => {
         new AgentEventRepository(db),
         audit,
         new EffectLedgerRepository(db),
+        createExpertLimits(db, () => new Date('2026-12-16T10:00:00.000Z')),
         () => new Date('2026-12-16T10:00:00.000Z'),
         extractor,
       );

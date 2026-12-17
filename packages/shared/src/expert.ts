@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AgentTask } from './agent';
 
 /* -------------------------------------------------------------------------- */
 /* Expert contract                                                            */
@@ -254,11 +255,15 @@ export interface ExpertSummary {
   summary: string;
   on: boolean;
   running: number;
+  /** Tasks that a rule holds until the owner says OK. */
   waiting: number;
   /** Outgoing actions with an unclear result that the owner must check. */
   unclear: number;
   lastActivityAt: string | null;
 }
+
+/** GET /api/experts/:id/tasks: a task of the agent, with the expert task it belongs to. */
+export type ExpertTaskItem = AgentTask & { task: string };
 
 export interface ExpertTaskView {
   id: string;

@@ -21,6 +21,7 @@ import {
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
 import { AppException, notFound } from '../errors';
+import { ExpertLimits } from '../experts/expert-limits';
 import type { ProfileExtractor } from './profile-extractor';
 import { PROFILE_EXTRACTOR } from './profile-extractor';
 
@@ -43,12 +44,29 @@ function blocked(reason: AgentClaimBlock, retryAfterSeconds: number | null): Age
   return { task: null, blocked: reason, retryAfterSeconds };
 }
 
+/** Why a task may not go ahead now. */
+interface Hold {
+  block: 'daily_cap' | 'pacing' | 'break' | 'needs_owner' | 'blocked';
+  seconds: number | null;
+  sentence: string;
+}
+
+/** What the runner should hear when several tasks are held: the one that ends soonest by itself. */
+const HOLD_ORDER: readonly Hold['block'][] = [
+  'pacing',
+  'break',
+  'daily_cap',
+  'needs_owner',
+  'blocked',
+];
+
 /**
  * Control plane for the browser agent. The owner queues tasks and sets
  * limits; the agent claims one task at a time, performs it in the owner's
  * logged-in browser, and reports back. Limits apply to *submissions*
  * (LinkedIn applications and sent emails): a daily cap, a minimum pause
- * between submissions, and a break after a run of them. They are checked when a
+ * between submissions, and a break after a run of them. On top of that come the
+ * owner's rules for each expert (`ExpertLimits`). They are checked when a
  * task starts and again at the moment of sending (`permit`), where the action is
  * written to the ledger before it happens. Any site warning reported by the
  * agent pauses everything until the owner resumes.
@@ -60,6 +78,7 @@ export class AgentService {
     @Inject(AgentEventRepository) private readonly events: AgentEventRepository,
     @Inject(AuditRepository) private readonly audit: AuditRepository,
     @Inject(EffectLedgerRepository) private readonly ledger: EffectLedgerRepository,
+    @Inject(ExpertLimits) private readonly limits: Pick<ExpertLimits, 'judge'>,
     @Inject(AGENT_CLOCK) private readonly clock: Clock,
     @Optional()
     @Inject(PROFILE_EXTRACTOR)
@@ -81,7 +100,24 @@ export class AgentService {
 
   list(ctx: AuthorizationContext): AgentTask[] {
     requireOwner(ctx);
-    return this.tasks.list().map((task) => this.withEffect(task));
+    return this.tasks.list().map((task) => this.withHold(this.withEffect(task)));
+  }
+
+  /**
+   * The owner allows this one task although a limit asks first or is used up. It
+   * never overrides a block, the pause or the break.
+   */
+  approve(ctx: AuthorizationContext, id: string): AgentTask {
+    requireOwner(ctx);
+    const task = this.tasks.get(id);
+    if (!task) {
+      throw notFound('agent task', id);
+    }
+    if (!this.tasks.approve(id, this.clock().toISOString())) {
+      throw conflict(`task is ${task.status}; only queued tasks can be allowed`);
+    }
+    this.record('owner', 'agent_task.approved', task, this.withHold(task).held?.sentence ?? null);
+    return this.withHold(this.tasks.get(id) as AgentTask);
   }
 
   cancel(ctx: AuthorizationContext, id: string): AgentTask {
@@ -152,7 +188,7 @@ export class AgentService {
       return blocked('empty', null);
     }
 
-    let firstBlock: AgentClaimResult | null = null;
+    const holds: Hold[] = [];
     for (const task of queued) {
       const done = this.ledgerBlock(task);
       if (done !== null) {
@@ -161,9 +197,9 @@ export class AgentService {
         this.recordEvent('status', `Skipped a queued task: ${done}`, { taskId: task.id });
         continue;
       }
-      const gate = SUBMISSION_KINDS.includes(task.kind) ? this.submissionGate(settings) : null;
-      if (gate) {
-        firstBlock ??= gate;
+      const hold = this.holdOf(task, settings);
+      if (hold) {
+        holds.push(hold);
         continue;
       }
       if (!this.tasks.markRunning(task.id)) {
@@ -173,7 +209,11 @@ export class AgentService {
       this.record('agent', 'agent_task.started', running, null);
       return { task: running, blocked: null, retryAfterSeconds: null };
     }
-    return firstBlock ?? blocked('empty', null);
+    for (const block of HOLD_ORDER) {
+      const hold = holds.find((h) => h.block === block);
+      if (hold) return blocked(hold.block, hold.seconds);
+    }
+    return blocked('empty', null);
   }
 
   complete(id: string, result: Record<string, unknown>): AgentTask {
@@ -221,6 +261,10 @@ export class AgentService {
       if (settings.paused) {
         return { ok: false, reason: 'Autopilot is off. Stop and report ok=false.' };
       }
+      const hold = this.holdOf(task, settings);
+      if (hold?.block === 'blocked') {
+        return { ok: false, reason: `${hold.sentence} Report ok=false.` };
+      }
       const before = this.ledger.blocking(target.key);
       if (before) {
         if (before.taskId !== taskId || before.state !== 'reserved') {
@@ -232,14 +276,13 @@ export class AgentService {
         this.ledger.countAttempt(before.id);
         return { ok: true };
       }
-      const limit = this.submissionGate(settings);
-      if (limit) {
+      if (hold) {
         return {
           ok: false,
           reason:
-            limit.blocked === 'pacing'
-              ? `Too soon after the last one. Wait ${limit.retryAfterSeconds} seconds, then click again.`
-              : `The owner's limit is reached (${limit.blocked}). Report ok=false.`,
+            hold.block === 'pacing'
+              ? `Too soon after the last one. Wait ${hold.seconds} seconds, then click again.`
+              : `The owner's limit does not allow this now (${hold.block}). Report ok=false.`,
         };
       }
       this.ledger.insert(taskId, target, 'reserved', this.clock().toISOString());
@@ -437,15 +480,68 @@ export class AgentService {
 
   /* -------------------------------- limits -------------------------------- */
 
-  /** Returns a block when a submission may not start now; null when allowed. */
-  private submissionGate(settings: AgentSettings): AgentClaimResult | null {
+  /**
+   * Why this task may not go ahead now, or null. The strictest answer counts.
+   * With `ignorePace`, pauses and breaks are left out: they end by themselves.
+   */
+  private holdOf(task: AgentTask, settings: AgentSettings, ignorePace = false): Hold | null {
+    const approved = task.approvedAt !== undefined;
+    const verdict = this.limits.judge(task.kind, task.payload, this.clock(), ignorePace);
+    const { sentence } = verdict;
+    if (verdict.decision === 'refuse') {
+      return { block: 'blocked', seconds: null, sentence };
+    }
+    const total = SUBMISSION_KINDS.includes(task.kind)
+      ? this.submissionGate(settings, approved)
+      : null;
+    if (total && total.block !== 'daily_cap' && !ignorePace) {
+      return total;
+    }
+    if (verdict.decision === 'wait') {
+      return { block: 'pacing', seconds: verdict.waitSeconds, sentence };
+    }
+    if (verdict.decision === 'ask' && !approved && !verdict.countOnly) {
+      return { block: 'needs_owner', seconds: null, sentence };
+    }
+    if (total?.block === 'daily_cap') {
+      return total;
+    }
+    return verdict.decision === 'ask' && !approved
+      ? { block: 'daily_cap', seconds: null, sentence }
+      : null;
+  }
+
+  /** Tells the owner why a queued task does not start by itself. Pauses are not worth a word. */
+  private withHold(task: AgentTask): AgentTask {
+    if (task.status !== 'queued') {
+      return task;
+    }
+    const hold = this.holdOf(task, this.tasks.getSettings(), true);
+    switch (hold?.block) {
+      case 'needs_owner':
+        return { ...task, held: { kind: 'ask', sentence: hold.sentence } };
+      case 'daily_cap':
+        return { ...task, held: { kind: 'limit', sentence: hold.sentence } };
+      case 'blocked':
+        return { ...task, held: { kind: 'blocked', sentence: hold.sentence } };
+      default:
+        return task;
+    }
+  }
+
+  /** The one total over everything that goes out. An approved task may pass the count, never the pace. */
+  private submissionGate(settings: AgentSettings, approved: boolean): Hold | null {
     const now = this.clock();
     const nowMs = now.getTime();
 
     const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const today = this.ledger.timesSince(dayStart.toISOString());
-    if (today.length >= settings.dailyCap) {
-      return blocked('daily_cap', Math.ceil((dayStart.getTime() + DAY_MS - nowMs) / 1000));
+    if (today.length >= settings.dailyCap && !approved) {
+      return {
+        block: 'daily_cap',
+        seconds: Math.ceil((dayStart.getTime() + DAY_MS - nowMs) / 1000),
+        sentence: `Today's total of ${settings.dailyCap} is used up.`,
+      };
     }
 
     // Newest first, looking back far enough to see a full break window.
@@ -458,7 +554,11 @@ export class AgentService {
 
     const sincePause = (nowMs - lastMs) / 1000;
     if (sincePause < settings.pacingSeconds) {
-      return blocked('pacing', Math.ceil(settings.pacingSeconds - sincePause));
+      return {
+        block: 'pacing',
+        seconds: Math.ceil(settings.pacingSeconds - sincePause),
+        sentence: 'The pause after the last one is not over.',
+      };
     }
 
     // A "batch" is a run of submissions with gaps shorter than the break length.
@@ -474,7 +574,11 @@ export class AgentService {
     }
     const sinceBreakMs = nowMs - lastMs;
     if (batch >= settings.breakAfter && sinceBreakMs < gapLimitMs) {
-      return blocked('break', Math.ceil((gapLimitMs - sinceBreakMs) / 1000));
+      return {
+        block: 'break',
+        seconds: Math.ceil((gapLimitMs - sinceBreakMs) / 1000),
+        sentence: `The break after ${settings.breakAfter} in a row is not over.`,
+      };
     }
     return null;
   }

@@ -18,6 +18,7 @@ import {
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { AgentService } from '../src/agent/agent.service';
+import { createExpertLimits } from '../src/experts/expert-limits';
 import { AgentRunner } from '../src/agent/agent.runner';
 import { AssistantService } from '../src/agent/assistant.service';
 import type { DocumentsService } from '../src/documents/documents.service';
@@ -42,6 +43,7 @@ function setup(turn: TurnRunner = async function* () {}) {
     new AgentEventRepository(db),
     new AuditRepository(db),
     new EffectLedgerRepository(db),
+    createExpertLimits(db, () => new Date('2026-12-16T10:00:00.000Z')),
     () => new Date('2026-12-16T10:00:00.000Z'),
   );
   const runner = new AgentRunner(agent, () => {

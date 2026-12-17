@@ -13,9 +13,9 @@ import { EFFECT_VERB } from './limit-text';
  * The limit evaluator: docs/28 section 5, as one pure function.
  *
  * It answers one question: may this step go ahead alone? It reads nothing and
- * writes nothing, and it is NOT connected to the gate yet. Whoever connects it
- * must pass in the facts below; a fact that is missing is never assumed, and
- * the answer is then "ask".
+ * writes nothing. `ExpertLimits` passes in the facts below, when a task starts
+ * and again at the moment of sending; a fact that is missing is never assumed,
+ * and the answer is then "ask".
  *
  * The rules, in the order of the specification:
  *  1. For each effect, the owner's rule for this expert, else the owner's rule
@@ -37,6 +37,8 @@ export interface Verdict {
   sentence: string;
   /** Only for `wait`: how long. */
   waitSeconds: number | null;
+  /** Only a used-up count stands in the way, so it can go later without a question. */
+  countOnly: boolean;
 }
 
 /** The starting mode of each effect, when the owner has set no rule. */
@@ -113,6 +115,8 @@ export interface EvaluateInput {
   usages: Usages;
   now: Date;
   starting?: Readonly<Record<ExpertEffect, LimitMode>>;
+  /** Leave out pauses and breaks: what would still hold the step once they are over? */
+  ignorePace?: boolean;
 }
 
 type Severity = 'ask' | 'wait' | 'refuse';
@@ -122,6 +126,8 @@ interface Finding {
   severity: Severity;
   sentence: string;
   seconds: number;
+  /** A count is used up: the only thing that passes by itself. */
+  count?: boolean;
 }
 
 interface RuleSet {
@@ -137,6 +143,8 @@ const finding = (severity: Severity, sentence: string, seconds = 0): Finding => 
   sentence,
   seconds,
 });
+
+const usedUp = (sentence: string): Finding => ({ ...finding('ask', sentence), count: true });
 
 const lower = (list: readonly string[]): string[] => list.map((item) => item.toLowerCase());
 
@@ -200,10 +208,10 @@ function checkPace(set: RuleSet, now: Date): Finding | null {
 function checkCounts(set: RuleSet): Finding | null {
   const { perDay, perMonth } = set.values;
   if (perDay !== undefined && set.usage.today >= perDay) {
-    return finding('ask', `${set.name}: today's limit of ${perDay} is used up.`);
+    return usedUp(`${set.name}: today's limit of ${perDay} is used up.`);
   }
   if (perMonth !== undefined && set.usage.month >= perMonth) {
-    return finding('ask', `${set.name}: this month's limit of ${perMonth} is used up.`);
+    return usedUp(`${set.name}: this month's limit of ${perMonth} is used up.`);
   }
   return null;
 }
@@ -270,11 +278,15 @@ function checkPlaces(set: RuleSet, step: Step): Finding | null {
 }
 
 /** The first thing that stops one rule from letting the step go ahead alone, in the order of docs/28. */
-function judge(set: RuleSet, step: Step, now: Date, needs: () => string | null): Finding | null {
+function judge(
+  set: RuleSet,
+  { step, now, ignorePace }: EvaluateInput,
+  needs: () => string | null,
+): Finding | null {
   if (set.values.mode === 'blocked') {
     return finding('refuse', `${set.name}: blocked.`);
   }
-  const pace = checkPace(set, now);
+  const pace = ignorePace === true ? null : checkPace(set, now);
   if (pace) {
     return pace;
   }
@@ -288,7 +300,8 @@ function judge(set: RuleSet, step: Step, now: Date, needs: () => string | null):
   if (missing !== null) {
     return finding('ask', `${set.name}: ${missing}`);
   }
-  return checkCounts(set) ?? checkMoney(set, step) ?? checkPlaces(set, step);
+  // Counts last: anything else asks the owner, a count also passes by itself.
+  return checkMoney(set, step) ?? checkPlaces(set, step) ?? checkCounts(set);
 }
 
 /**
@@ -393,41 +406,56 @@ function ruleSetsFor(effect: ExpertEffect, input: EvaluateInput): [RuleSet, () =
   return sets;
 }
 
+/** A used-up count gives way to any other reason to ask. */
+const weight = (found: Finding): number => RANK[found.severity] - (found.count === true ? 0.5 : 0);
+
 /** May this step go ahead alone? Missing information always means "ask". */
 export function evaluateLimits(input: EvaluateInput): Verdict {
-  const { step, now } = input;
+  const { step } = input;
   if (step.effects.length === 0) {
     return {
       decision: 'ask',
       sentence: 'The step names no effect, so it asks.',
       waitSeconds: null,
+      countOnly: false,
     };
   }
   let worst: Finding | null = null;
   let waitSeconds = 0;
   for (const effect of step.effects) {
     for (const [set, needs] of ruleSetsFor(effect, input)) {
-      const found = judge(set, step, now, needs);
+      const found = judge(set, input, needs);
       if (found === null) {
         continue;
       }
       if (found.severity === 'wait') {
         waitSeconds = Math.max(waitSeconds, found.seconds);
       }
-      if (worst === null || RANK[found.severity] > RANK[worst.severity]) {
+      if (worst === null || weight(found) > weight(worst)) {
         worst = found;
       }
     }
   }
   if (worst === null) {
-    return { decision: 'alone', sentence: 'It can go ahead without asking.', waitSeconds: null };
+    return {
+      decision: 'alone',
+      sentence: 'It can go ahead without asking.',
+      waitSeconds: null,
+      countOnly: false,
+    };
   }
   if (worst.severity === 'wait') {
     return {
       decision: 'wait',
       sentence: worst.sentence,
-      waitSeconds: waitSeconds,
+      waitSeconds,
+      countOnly: false,
     };
   }
-  return { decision: worst.severity, sentence: worst.sentence, waitSeconds: null };
+  return {
+    decision: worst.severity,
+    sentence: worst.sentence,
+    waitSeconds: null,
+    countOnly: worst.count === true,
+  };
 }

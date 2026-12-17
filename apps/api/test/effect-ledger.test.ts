@@ -11,6 +11,7 @@ import {
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { AgentService } from '../src/agent/agent.service';
+import { createExpertLimits } from '../src/experts/expert-limits';
 
 const OWNER: AuthorizationContext = {
   principal: 'owner',
@@ -36,6 +37,7 @@ function setup() {
     new AgentEventRepository(db),
     new AuditRepository(db),
     ledger,
+    createExpertLimits(db, () => clock.now),
     () => clock.now,
   );
   const advance = (seconds: number): void => {

@@ -15,13 +15,6 @@
       "type": "boolean",
       "title": "Only jobs with Easy Apply",
       "default": true
-    },
-    "count": {
-      "type": "integer",
-      "title": "How many",
-      "minimum": 1,
-      "maximum": 25,
-      "default": 10
     }
   }
 }

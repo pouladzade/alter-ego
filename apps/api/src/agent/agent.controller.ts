@@ -99,6 +99,11 @@ export class AgentController {
     return this.agent.cancel(ownerContextFor(req, 'agent.cancel'), id);
   }
 
+  @Post('tasks/:id/approve')
+  approve(@Req() req: AuthenticatedRequest, @Param('id') id: string): AgentTask {
+    return this.agent.approve(ownerContextFor(req, 'agent.approve'), id);
+  }
+
   @Post('tasks/:id/settle')
   settle(
     @Req() req: AuthenticatedRequest,

@@ -18,6 +18,7 @@ interface TaskRow {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  approved_at: string | null;
 }
 
 interface SettingsRow {
@@ -42,6 +43,7 @@ function toTask(row: TaskRow): AgentTask {
     createdAt: row.created_at,
     startedAt: row.started_at,
     finishedAt: row.finished_at,
+    ...(row.approved_at === null ? {} : { approvedAt: row.approved_at }),
   };
 }
 
@@ -157,6 +159,15 @@ export class AgentTaskRepository {
       )
       .run(new Date().toISOString(), id);
     return info.changes === 1;
+  }
+
+  /** The owner's OK for this one task; false if it is not waiting any more. */
+  approve(id: string, at: string): boolean {
+    return (
+      this.db
+        .prepare(`UPDATE agent_task SET approved_at = ? WHERE id = ? AND status = 'queued'`)
+        .run(at, id).changes === 1
+    );
   }
 
   /** Tasks of one kind that are waiting or running. */

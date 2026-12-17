@@ -85,6 +85,16 @@ export const agentTaskSchema = z.object({
   /** What the ledger says about the task's outgoing action; absent when there was none. */
   effectState: effectStateSchema.optional(),
   effectAt: z.string().optional(),
+  /** When the owner allowed this one task although a limit asks first. */
+  approvedAt: z.string().optional(),
+  /** Why a queued task does not start on its own; absent when nothing holds it. */
+  held: z
+    .object({
+      /** `ask`: a rule asks first. `limit`: a count is used up. `blocked`: never, an OK cannot help. */
+      kind: z.enum(['ask', 'limit', 'blocked']),
+      sentence: z.string(),
+    })
+    .optional(),
 });
 export type AgentTask = z.infer<typeof agentTaskSchema>;
 
@@ -124,6 +134,8 @@ export const agentClaimBlockSchema = z.enum([
   'daily_cap',
   'pacing',
   'break',
+  'needs_owner',
+  'blocked',
 ]);
 export type AgentClaimBlock = z.infer<typeof agentClaimBlockSchema>;
 

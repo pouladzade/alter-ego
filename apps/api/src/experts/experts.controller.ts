@@ -3,6 +3,7 @@ import type {
   AgentTask,
   ExpertPage,
   ExpertSummary,
+  ExpertTaskItem,
   ReportData,
   TaskCheck,
 } from '@alter-ego/shared';
@@ -104,7 +105,7 @@ export class ExpertsController {
   }
 
   @Get(':id/tasks')
-  tasks(@Req() req: AuthenticatedRequest, @Param('id') id: string): AgentTask[] {
+  tasks(@Req() req: AuthenticatedRequest, @Param('id') id: string): ExpertTaskItem[] {
     return this.experts.tasks(ownerContextFor(req, 'experts.tasks'), id);
   }
 

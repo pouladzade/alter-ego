@@ -19,6 +19,7 @@ import { resolveClaudePath } from '../src/agent/agent.module';
 import { createSdkTurnRunner } from '../src/agent/assistant-turn';
 import { AgentRunner } from '../src/agent/agent.runner';
 import { AgentService } from '../src/agent/agent.service';
+import { createExpertLimits } from '../src/experts/expert-limits';
 import { browserToolPath, createSdkSessionFactory } from '../src/agent/agent-session';
 import { BrowserGate } from '../src/agent/browser-gate/browser-gate';
 import type { FakeSites } from './fake-sites';
@@ -56,6 +57,7 @@ function newService(): AgentService {
     new AgentEventRepository(db),
     new AuditRepository(db),
     new EffectLedgerRepository(db),
+    createExpertLimits(db, () => new Date()),
     () => new Date(),
   );
 }

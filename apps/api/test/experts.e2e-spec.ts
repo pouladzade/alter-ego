@@ -11,6 +11,7 @@ import type {
   AgentTask,
   ExpertPage,
   ExpertSummary,
+  ExpertTaskItem,
   ReportData,
   TaskCheck,
 } from '@alter-ego/shared';
@@ -254,7 +255,23 @@ describe('experts routes', () => {
     const summary = ((await get('/experts').expect(200)).body as ExpertSummary[]).find(
       (e) => e.id === 'jobs',
     );
-    expect(summary?.waiting).toBe(4);
+    // Waiting means: waiting for the owner. Tasks that go by themselves do not count.
+    expect(summary?.waiting).toBe(0);
+    await send('put', '/experts/jobs/limits/submit', { mode: 'ask' }).expect(200);
+    const asks = ((await get('/experts/jobs/tasks').expect(200)).body as ExpertTaskItem[]).filter(
+      (t) => t.held?.kind === 'ask',
+    );
+    expect(asks.length).toBeGreaterThan(0);
+    expect(asks.every((t) => t.task === 'apply')).toBe(true);
+    const page = (await get('/experts/jobs').expect(200)).body as ExpertPage;
+    expect(page.expert.waiting).toBe(asks.length);
+    const allowed = await send('post', `/agent/tasks/${asks[0]?.id}/approve`).expect(201);
+    expect((allowed.body as AgentTask).held).toBeUndefined();
+    await owner.agent
+      .post(`/api/agent/tasks/${asks[0]?.id}/approve`)
+      .set('Origin', origin)
+      .expect(403);
+    await send('delete', '/experts/jobs/limits/submit').expect(200);
   });
 
   it('refuses new starts while an expert is off', async () => {
@@ -287,6 +304,7 @@ describe('experts routes', () => {
 
   describe('limits', () => {
     it('saves the owner’s rule, repeats it as a sentence and audits it', async () => {
+      const before = audits('expert.limit.set');
       const money = {
         mode: 'alone',
         money: { currency: 'EUR', perAction: 3000, perMonth: 10000 },
@@ -301,15 +319,16 @@ describe('experts routes', () => {
         'Spends money alone, up to 30.00 EUR each time, at most 100.00 EUR a month, only on shop.example. Otherwise it asks.',
       );
       expect(row?.used.money).toEqual({ today: 0, month: 0 });
-      expect(audits('expert.limit.set')).toBe(1);
+      expect(audits('expert.limit.set')).toBe(before + 1);
     });
 
     it('goes back to the start', async () => {
+      const before = audits('expert.limit.reset');
       const page = (await send('delete', '/experts/shopping/limits/pay').expect(200))
         .body as ExpertPage;
       const row = page.limits.find((l) => l.effect === 'pay');
       expect(row).toMatchObject({ from: 'start', rule: { mode: 'ask' } });
-      expect(audits('expert.limit.reset')).toBe(1);
+      expect(audits('expert.limit.reset')).toBe(before + 1);
     });
 
     it('refuses a control the effect does not have', async () => {
@@ -342,8 +361,28 @@ describe('experts routes', () => {
     });
 
     it('edits the one total for all experts through the row `outgoing`', async () => {
-      const total = { mode: 'alone', perDay: 5, minSecondsBetween: 30 };
+      const total = {
+        mode: 'alone',
+        perDay: 5,
+        minSecondsBetween: 30,
+        breakAfter: { count: 4, minutes: 10 },
+      };
+      await send('put', '/experts/shopping/limits/outgoing', { mode: 'alone', perDay: 5 }).expect(
+        400,
+      );
+      await send('put', '/experts/shopping/limits/outgoing', { ...total, perDay: 501 }).expect(400);
       await send('put', '/experts/shopping/limits/outgoing', total).expect(200);
+      // The Agent board shows the same numbers, and a change there shows up here.
+      expect((await get('/agent/settings').expect(200)).body).toMatchObject({
+        dailyCap: 5,
+        pacingSeconds: 30,
+        breakAfter: 4,
+        breakMinutes: 10,
+      });
+      await send('patch', '/agent/settings', { dailyCap: 7 }).expect(200);
+      const changed = (await get('/experts/email').expect(200)).body as ExpertPage;
+      expect(changed.limits.find((l) => l.effect === 'outgoing')?.rule.perDay).toBe(7);
+      await send('patch', '/agent/settings', { dailyCap: 5 }).expect(200);
       const jobs = (await get('/experts/jobs').expect(200)).body as ExpertPage;
       const row = jobs.limits.find((l) => l.effect === 'outgoing');
       expect(row).toMatchObject({ from: 'all', rule: total });

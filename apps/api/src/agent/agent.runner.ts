@@ -135,6 +135,12 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
         return 'Daily limit reached. Runner stopped until tomorrow (00:00 UTC).';
       case 'break':
         return `On a scheduled break${wait === null ? '' : ` (${Math.ceil(wait / 60)} min left)`}. Start the runner again afterwards.`;
+      case 'pacing':
+        return `The next one may start in ${Math.ceil((wait ?? 60) / 60)} min. Start the runner again then.`;
+      case 'needs_owner':
+        return 'The tasks left in the queue need your OK. Allow them, then start the runner again.';
+      case 'blocked':
+        return 'The tasks left in the queue are blocked by your limits, or their expert is switched off.';
       default:
         return `Runner stopped: ${reason}.`;
     }

@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   AgentTask,
-  ExpertEffect,
   ExpertPage,
   ExpertSummary,
+  ExpertTaskItem,
   ExpertTaskView,
   LimitRule,
   LimitTarget,
@@ -17,6 +17,7 @@ import {
   createAgentTaskInputSchema,
   expertEffectSchema,
   limitValuesSchema,
+  updateAgentSettingsInputSchema,
 } from '@alter-ego/shared';
 import {
   AuditRepository,
@@ -24,7 +25,7 @@ import {
   ExpertRepository,
   LimitRuleRepository,
 } from '@alter-ego/storage';
-import type { ActivityLedgerRow } from '@alter-ego/storage';
+import type { OutgoingTotal } from '@alter-ego/storage';
 import { AgentService } from '../agent/agent.service';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
@@ -33,21 +34,21 @@ import { checkObject } from './field-validator';
 import { EXPERT_CLOCK, ExpertRegistry } from './expert-registry';
 import type { LoadedExpert } from './expert-loader';
 import { controlsFor } from './limit-controls';
-import { evaluateLimits, NO_USAGE, STARTING_MODE } from './limit-evaluator';
-import type { Suggestion, Usage, Usages } from './limit-evaluator';
+import { ExpertLimits } from './expert-limits';
+import { STARTING_MODE } from './limit-evaluator';
+import type { Suggestion } from './limit-evaluator';
 import { EFFECT_LABEL, limitSentence } from './limit-text';
 import { buildReport, isMonth, reportRange, standardReport } from './reports';
 import { inputFieldOf, kindsOf, taskOfKind, toCandidate } from './task-map';
 
 /** What the one total over all outgoing actions starts as: the values the app has always used. */
-export const STARTING_OUTGOING: LimitValues = {
+export const STARTING_OUTGOING: OutgoingTotal = {
   mode: 'alone',
   perDay: 20,
   minSecondsBetween: 60,
   breakAfter: { count: 10, minutes: 15 },
 };
 
-const DAY_MS = 86_400_000;
 const EFFECT_ORDER = expertEffectSchema.options;
 
 function conflict(message: string): AppException {
@@ -98,33 +99,6 @@ export function isStricter(suggestion: LimitValues, base: LimitValues): boolean 
   return false;
 }
 
-/** The effect that counts a ledger row: the first outgoing one, `disclose` only when alone. */
-function mainEffect(effects: readonly ExpertEffect[]): ExpertEffect | null {
-  const outgoing = effects.filter((e) => OUTGOING_EFFECTS.includes(e));
-  return outgoing.find((e) => e !== 'disclose') ?? outgoing[0] ?? null;
-}
-
-function usageOf(rows: readonly ActivityLedgerRow[], now: Date): Usage {
-  const dayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
-  const usage = { today: 0, month: 0, money: {} as Usage['money'], recent: [] as Date[] };
-  const money: Record<string, { today: number; month: number }> = {};
-  for (const row of [...rows].reverse()) {
-    const at = new Date(row.createdAt);
-    usage.recent.push(at);
-    const inDay = at.getTime() >= dayStart;
-    const inMonth = at.getTime() >= monthStart;
-    usage.today += inDay ? 1 : 0;
-    usage.month += inMonth ? 1 : 0;
-    if (row.state !== 'failed' && row.amountMinor !== null && row.currency !== null) {
-      const held = (money[row.currency] ??= { today: 0, month: 0 });
-      held.today += inDay ? row.amountMinor : 0;
-      held.month += inMonth ? row.amountMinor : 0;
-    }
-  }
-  return { ...usage, money };
-}
-
 @Injectable()
 export class ExpertsService {
   constructor(
@@ -132,6 +106,7 @@ export class ExpertsService {
     @Inject(ExpertRepository) private readonly records: ExpertRepository,
     @Inject(LimitRuleRepository) private readonly rules: LimitRuleRepository,
     @Inject(ExpertActivityRepository) private readonly activity: ExpertActivityRepository,
+    @Inject(ExpertLimits) private readonly limits: ExpertLimits,
     @Inject(AuditRepository) private readonly audit: AuditRepository,
     @Inject(AgentService) private readonly agent: AgentService,
     @Inject(EXPERT_CLOCK) private readonly clock: () => Date,
@@ -141,19 +116,21 @@ export class ExpertsService {
 
   list(ctx: AuthorizationContext): ExpertSummary[] {
     requireOwner(ctx);
-    return this.registry.all().map((e) => this.summary(e));
+    return this.registry.all().map((e) => this.summary(ctx, e));
   }
 
   page(ctx: AuthorizationContext, id: string): ExpertPage {
     requireOwner(ctx);
-    return this.buildPage(this.require(id));
+    return this.buildPage(ctx, this.require(id));
   }
 
-  tasks(ctx: AuthorizationContext, id: string): AgentTask[] {
+  tasks(ctx: AuthorizationContext, id: string): ExpertTaskItem[] {
     requireOwner(ctx);
     this.require(id);
-    const kinds = kindsOf(id);
-    return this.agent.list(ctx).filter((task) => kinds.includes(task.kind));
+    return this.agent.list(ctx).flatMap((item) => {
+      const { expert, task } = taskOfKind(item.kind);
+      return expert === id ? [{ ...item, task }] : [];
+    });
   }
 
   report(ctx: AuthorizationContext, id: string, reportId: string, month?: string): ReportData {
@@ -195,7 +172,7 @@ export class ExpertsService {
     const expert = this.require(id);
     this.records.setOn(id, on, this.clock().toISOString());
     this.record('expert.switched', id, on ? 'on' : 'off');
-    return this.buildPage(expert);
+    return this.buildPage(ctx, expert);
   }
 
   saveSettings(ctx: AuthorizationContext, id: string, values: Record<string, unknown>): ExpertPage {
@@ -210,7 +187,7 @@ export class ExpertsService {
     }
     this.records.saveSettings(id, checked.value, this.clock().toISOString());
     this.record('expert.settings', id, JSON.stringify(checked.value));
-    return this.buildPage(expert);
+    return this.buildPage(ctx, expert);
   }
 
   putLimit(ctx: AuthorizationContext, id: string, effect: string, body: unknown): ExpertPage {
@@ -230,10 +207,14 @@ export class ExpertsService {
     if (target === 'commit' && values.mode === 'alone') {
       throw validation('signing or accepting can never be done alone');
     }
-    const holder = target === 'outgoing' ? '*' : id;
-    this.rules.put(holder, target, values, 'owner', this.clock().toISOString());
+    const at = this.clock().toISOString();
+    if (target === 'outgoing') {
+      this.rules.putTotal(completeTotal(values), 'owner', at);
+    } else {
+      this.rules.put(id, target, values, 'owner', at);
+    }
     this.record('expert.limit.set', id, `${target}: ${JSON.stringify(values)}`);
-    return this.buildPage(expert);
+    return this.buildPage(ctx, expert);
   }
 
   deleteLimit(ctx: AuthorizationContext, id: string, effect: string): ExpertPage {
@@ -241,12 +222,12 @@ export class ExpertsService {
     const expert = this.require(id);
     const target = this.limitTarget(expert, effect);
     if (target === 'outgoing') {
-      this.rules.put('*', 'outgoing', STARTING_OUTGOING, 'start', this.clock().toISOString());
+      this.rules.putTotal(STARTING_OUTGOING, 'start', this.clock().toISOString());
     } else {
       this.rules.remove(id, target);
     }
     this.record('expert.limit.reset', id, target);
-    return this.buildPage(expert);
+    return this.buildPage(ctx, expert);
   }
 
   /* --------------------------------- tasks --------------------------------- */
@@ -260,7 +241,7 @@ export class ExpertsService {
   ): TaskCheck {
     requireOwner(ctx);
     const expert = this.require(id);
-    const task = this.requireTask(expert, taskId);
+    this.requireTask(expert, taskId);
     const refuse = (sentence: string): TaskCheck => ({ decision: 'refuse', sentence, errors: {} });
     const checked = this.validate(expert, taskId, input);
     if (!checked.ok) {
@@ -286,21 +267,7 @@ export class ExpertsService {
       }
       return { decision: 'invalid', sentence: 'Some fields need attention.', errors };
     }
-    const now = this.clock();
-    const sites = expert.manifest.sites;
-    const verdict = evaluateLimits({
-      step: {
-        expert: id,
-        effects: task.effects,
-        site: sites.length === 1 ? (sites[0] ?? null) : null,
-        recipients: null,
-        amount: null,
-      },
-      rules: this.rules.forExpert(id).map((r) => r.rule),
-      suggestions: suggestionsOf(expert),
-      usages: this.usages(expert, now),
-      now,
-    });
+    const verdict = this.limits.judge(parsed.data.kind, parsed.data.payload, this.clock());
     return { decision: verdict.decision, sentence: verdict.sentence, errors: {} };
   }
 
@@ -390,7 +357,7 @@ export class ExpertsService {
     });
   }
 
-  private summary(expert: LoadedExpert): ExpertSummary {
+  private summary(ctx: AuthorizationContext, expert: LoadedExpert): ExpertSummary {
     const { manifest } = expert;
     const counts = this.activity.counts(kindsOf(manifest.id));
     return {
@@ -400,38 +367,15 @@ export class ExpertsService {
       summary: manifest.summary,
       on: this.records.get(manifest.id)?.on ?? false,
       running: counts.running,
-      waiting: counts.waiting,
+      waiting: this.tasks(ctx, manifest.id).filter((t) => t.held?.kind === 'ask').length,
       unclear: counts.unclear,
       lastActivityAt: counts.lastActivityAt,
     };
   }
 
-  /** Use so far: this expert per effect, and all outgoing actions of all experts together. */
-  private usages(expert: LoadedExpert, now: Date): Usages {
-    const from = new Date(
-      Math.min(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1), now.getTime() - DAY_MS),
-    );
-    const rows = this.activity.ledgerRows(from.toISOString(), '9999-12-31T00:00:00.000Z');
-    const effectRows = new Map<ExpertEffect, ActivityLedgerRow[]>();
-    for (const row of rows) {
-      const owner = taskOfKind(row.kind);
-      if (owner.expert !== expert.manifest.id) continue;
-      const task = expert.manifest.tasks.find((t) => t.id === owner.task);
-      const effect = task ? mainEffect(task.effects) : null;
-      if (effect) effectRows.set(effect, [...(effectRows.get(effect) ?? []), row]);
-    }
-    const effects = Object.fromEntries(
-      EFFECT_ORDER.map((e) => [
-        e,
-        effectRows.has(e) ? usageOf(effectRows.get(e) ?? [], now) : NO_USAGE,
-      ]),
-    ) as Record<ExpertEffect, Usage>;
-    return { effects, outgoing: usageOf(rows, now) };
-  }
-
   private limitViewer(expert: LoadedExpert, now: Date): (target: LimitTarget) => LimitView {
     const stored = this.rules.forExpert(expert.manifest.id);
-    const usages = this.usages(expert, now);
+    const usages = this.limits.usages(expert, now);
     const suggestions = suggestionsOf(expert);
     return (target) => {
       const id = expert.manifest.id;
@@ -464,7 +408,7 @@ export class ExpertsService {
     };
   }
 
-  private buildPage(expert: LoadedExpert): ExpertPage {
+  private buildPage(ctx: AuthorizationContext, expert: LoadedExpert): ExpertPage {
     const { manifest } = expert;
     const view = this.limitViewer(expert, this.clock());
     const effects = new Set(manifest.tasks.flatMap((t) => t.effects));
@@ -494,7 +438,7 @@ export class ExpertsService {
       settings = { schema: expert.settings, values: checked.ok ? checked.value : {} };
     }
     return {
-      expert: this.summary(expert),
+      expert: this.summary(ctx, expert),
       tasks,
       limits: targets.map((t) => view(t)),
       settings,
@@ -511,6 +455,26 @@ export class ExpertsService {
       },
     };
   }
+}
+
+/** The total always has a count, a pause and a break, inside what the Agent board allows. */
+function completeTotal(values: LimitValues): OutgoingTotal {
+  const { perDay, minSecondsBetween, breakAfter } = values;
+  if (perDay === undefined || minSecondsBetween === undefined || breakAfter === undefined) {
+    throw validation('the total needs a count per day, a pause and a break');
+  }
+  const numbers = updateAgentSettingsInputSchema.safeParse({
+    dailyCap: perDay,
+    pacingSeconds: minSecondsBetween,
+    breakAfter: breakAfter.count,
+    breakMinutes: breakAfter.minutes,
+  });
+  if (!numbers.success) {
+    throw validation(
+      'the total allows at most 500 a day, an hour of pause, and a break of 4 hours after at most 100',
+    );
+  }
+  return { ...values, perDay, minSecondsBetween, breakAfter };
 }
 
 function valuesOf(rule: LimitRule | Suggestion): LimitValues {

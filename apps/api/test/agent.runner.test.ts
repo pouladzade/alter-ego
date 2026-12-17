@@ -11,6 +11,7 @@ import {
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { AgentService } from '../src/agent/agent.service';
+import { createExpertLimits } from '../src/experts/expert-limits';
 import { AgentRunner } from '../src/agent/agent.runner';
 import { buildTaskPrompt } from '../src/agent/agent-prompt';
 import type {
@@ -87,6 +88,7 @@ function setup(factory: (onReport: (r: ReportArg) => void, prompt: string) => Ag
     new AgentEventRepository(db),
     new AuditRepository(db),
     new EffectLedgerRepository(db),
+    createExpertLimits(db, () => new Date()),
     () => new Date(),
   );
   const prompts: string[] = [];

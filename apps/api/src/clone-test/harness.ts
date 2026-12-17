@@ -24,6 +24,7 @@ import type { DatabaseConnection } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { AgentRunner } from '../agent/agent.runner';
 import { AgentService } from '../agent/agent.service';
+import { createExpertLimits } from '../experts/expert-limits';
 import { AssistantService } from '../agent/assistant.service';
 import type { TurnRunner } from '../agent/assistant-turn';
 import { DocumentsService } from '../documents/documents.service';
@@ -93,6 +94,7 @@ export function createHarness(workDir: string, turn: TurnRunner): Harness {
     new AgentEventRepository(db),
     new AuditRepository(db),
     new EffectLedgerRepository(db),
+    createExpertLimits(db, () => new Date()),
     () => new Date(),
   );
   const runner = new AgentRunner(agent, () => {

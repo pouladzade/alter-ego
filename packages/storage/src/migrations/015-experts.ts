@@ -11,7 +11,8 @@ interface StoredLimits {
 /**
  * Experts and their limits. The one rule `*` / `outgoing` starts from the
  * numbers stored today (daily cap, pause, break), so nothing changes for the
- * owner. The ledger also learns to hold an amount, for experts that spend money.
+ * owner. The ledger also learns to hold an amount, for experts that spend money,
+ * and a task the owner's OK for this one time.
  */
 export const expertsMigration: Migration = {
   version: 15,
@@ -46,6 +47,7 @@ export const expertsMigration: Migration = {
       );
       ALTER TABLE effect_ledger ADD COLUMN amount_minor INTEGER;
       ALTER TABLE effect_ledger ADD COLUMN currency TEXT;
+      ALTER TABLE agent_task ADD COLUMN approved_at TEXT;
     `);
 
     const stored = db

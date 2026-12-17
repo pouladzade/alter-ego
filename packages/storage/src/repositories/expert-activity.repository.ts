@@ -21,7 +21,6 @@ export interface ActivityResult {
 
 export interface ActivityCounts {
   running: number;
-  waiting: number;
   unclear: number;
   lastActivityAt: string | null;
 }
@@ -93,15 +92,15 @@ export class ExpertActivityRepository {
 
   counts(kinds: readonly AgentTaskKind[]): ActivityCounts {
     if (kinds.length === 0) {
-      return { running: 0, waiting: 0, unclear: 0, lastActivityAt: null };
+      return { running: 0, unclear: 0, lastActivityAt: null };
     }
     const task = this.db
       .prepare(
-        `SELECT SUM(status = 'running') AS running, SUM(status = 'queued') AS waiting,
+        `SELECT SUM(status = 'running') AS running,
                 MAX(COALESCE(finished_at, started_at, created_at)) AS last
          FROM agent_task WHERE kind IN (${placeholders(kinds)})`,
       )
-      .get(...kinds) as { running: number | null; waiting: number | null; last: string | null };
+      .get(...kinds) as { running: number | null; last: string | null };
     const unclear = this.db
       .prepare(
         `SELECT COUNT(*) AS n FROM effect_ledger l JOIN agent_task t ON t.id = l.task_id
@@ -110,7 +109,6 @@ export class ExpertActivityRepository {
       .get(...kinds) as { n: number };
     return {
       running: task.running ?? 0,
-      waiting: task.waiting ?? 0,
       unclear: unclear.n,
       lastActivityAt: task.last,
     };

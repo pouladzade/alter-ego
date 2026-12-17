@@ -60,6 +60,7 @@ function brief(task: AgentTask): Record<string, unknown> {
     result: task.result,
     error: task.error,
     effect: task.effectState,
+    held: task.held?.sentence,
     createdAt: task.createdAt,
     finishedAt: task.finishedAt,
   };
