@@ -13,14 +13,14 @@ export type CortexStateKind =
 
 export interface CortexSnapshot {
   kind: CortexStateKind;
-  /** The orbit destination a pathway points at, when one exists. */
+  /** The screen the tool belongs to, when one exists. */
   domain: Domain | null;
   /** The last significant event text (tool name / result / error). */
   detail: string;
 }
 
 /**
- * Tool names to orbit domains. Only the central assistant's tools and the
+ * Tool names to screens. Only the central assistant's tools and the
  * browser agent's Playwright tools are known; anything else lights nothing.
  */
 const TOOL_DOMAINS: Readonly<Record<string, Domain>> = {
@@ -101,7 +101,7 @@ export function toolWords(name: string): string {
   return 'Using a tool';
 }
 
-/** Maps a recorded tool name to its orbit domain, or null when unknown. */
+/** Maps a recorded tool name to its screen, or null when unknown. */
 export function domainForTool(name: string): Domain | null {
   const trimmed = name.trim();
   if (trimmed === '') {
