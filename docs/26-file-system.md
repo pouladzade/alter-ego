@@ -36,7 +36,7 @@ because they do not have alter-ego. It is a [share package](#share-packages).
 ├── objects/ab/<object id>  original files, encrypted, never edited in place
 ├── sealed/<section>.records  names and values in the vault, encrypted
 ├── sealed/<section>.index    its keyword index, encrypted, can be rebuilt
-├── experts/<id>/<version>/ installed experts, read-only
+├── experts/<id>/<version>/ installed experts, read-only (today in the database)
 ├── staging/<id>/           quarantine for imports and uploads
 ├── derived/                thumbnails and text-recognition cache, can be deleted
 ├── models/                 local AI models
@@ -290,6 +290,9 @@ Ordinary documents can be sent to the provider when a task needs them. For the t
 includes tax papers, with IBAN and tax number still held back where they are recognised.
 
 ## The container
+
+The `.expert` kind is built in a simpler form: all text, no list of entries ([28](28-expert-specification.md),
+section 2). The rest of this section is the design for `.ego` and `.vault`.
 
 All three kinds have the same shape, in an uncompressed `tar` archive (pax profile, which
 allows very large files). `manifest.json` is always the first entry, the order matches its list,

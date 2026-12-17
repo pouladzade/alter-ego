@@ -13,6 +13,9 @@ All notable changes are recorded here. The format follows
 - New roles: give the clone a new responsibility on the Experts page or in the conversation. Each
   role has its own page, limits, and switch.
 - Rules in your own words, for one expert or for all of them.
+- See the real file of every expert in an editor, download it, copy it, and change your own. Mistakes are
+  shown while you type, and you can go back to the version before.
+- Install an `.expert` file or a folder. You see what it asks for first, and it starts switched off.
 - New experts run from their files alone. The conversation can start the tasks of every expert.
 - Experts: jobs and email now run from files in `experts/`. Each has a page drawn from its own
   JSON with a start form, results, limits, settings, reports, permissions and activity, and can be

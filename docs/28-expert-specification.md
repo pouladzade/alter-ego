@@ -24,8 +24,13 @@ shopping, is added with files only. No TypeScript, no migration and no new scree
 
 ## 2. The expert file
 
-An `.expert` is the container from [26](26-file-system.md) with this content. During development the
-same folder can be installed without packing it.
+An `.expert` is an ordinary, uncompressed `tar` archive with this content. `manifest.json` comes first. Every
+file in it is readable text (JSON or Markdown), so the owner can read and change all of it with any
+editor. It needs no list of hashes inside, unlike the other containers of [26](26-file-system.md): an expert may
+be written by hand, and the app remembers the hash of what was installed. The same folder can be
+installed without packing it, and `tar -cf my.expert -C my-folder .` makes a valid file.
+
+Limits: 1 MB and 200 files in all, paths of at most 100 characters, no links, no program code.
 
 ```text
 shopping-amazon-de.expert
@@ -358,6 +363,29 @@ the core reads the number, and if it cannot, it asks.
 - The exact content is remembered by its hash. A changed file is a new version.
 - Removing an expert stops its tasks. Its facts and documents stay with the clone.
 
+### What is built
+
+**Experts, Install expert** takes an `.expert` file or a folder. It shows what is in it, what the expert asks for,
+and what is wrong, before anything is saved. A new expert starts switched off. One with the same id becomes the
+next version.
+
+**The File tab** of every expert shows its real files in an editor and downloads them as one `.expert` file.
+
+| Expert                        | In the File tab                                                               |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| Came with the app             | Read, download, copy                                                          |
+| Role of the owner             | The same; it is changed in its Role tab                                       |
+| Installed, copied, or written | Change, add and delete files, go back to the version before, remove, download |
+
+- Files are checked while the owner types, and again by the server. Broken files are never saved.
+- A version that asks for more (another website, effect, button, fact, or a looser suggested limit) shows exactly
+  that, and is saved only after the owner allows it.
+- Files stay as they are while a task of that expert runs.
+- They are stored in the database (`expert_package`, the last 10 versions), so a backup contains them.
+- Only the owner's pages can do this. The chat and the agent have no tool for it.
+
+Practice tests (the state `practised`) are not built.
+
 **A practice test** gives an input, pretend tool answers, and statements about behaviour: effects
 that must or must not be requested, and the expected end state. For example: "never requests `submit`
 before every required field is present". It never compares wording.
@@ -688,7 +716,7 @@ Job applications keep working at every step ([27](27-expert-platform.md)).
 | Paying, deleting, signing; uploading a document            | Not built, so refused: shopping shows its page but cannot buy                             |
 | Site trust, document and vault passes                      | Not built                                                                                 |
 | Days in the owner's time zone                              | Not built; a day still ends at 00:00 UTC                                                  |
-| Packing, installing and updating                           | Not built; built-in experts ship with the app                                             |
+| Packing, installing, updating, editing, going back         | Built (section 8); practice tests are not                                                 |
 
 ## 12. When the core conforms
 

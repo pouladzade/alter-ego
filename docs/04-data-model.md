@@ -144,8 +144,8 @@ The FTS index is a separate FTS5 virtual table (external content over
 
 ### Planned for experts, limits, and files
 
-Designed 2026-12-17. Built so far (migrations 014 to 016): `expert`, `expert_version`,
-`expert_setting`, `expert_role`, `topic_rule`, `limit_rule` and `effect_ledger`; the rest is not built. The numbers of the one
+Designed 2026-12-17. Built so far (migrations 014 to 017): `expert`, `expert_version`,
+`expert_setting`, `expert_role`, `expert_package`, `topic_rule`, `limit_rule` and `effect_ledger`; the rest is not built. The numbers of the one
 total stay in `agent_settings` and are read from there. The rules are in [28](28-expert-specification.md) for experts,
 limits and the ledger, and in [26](26-file-system.md) for files.
 
@@ -154,6 +154,7 @@ limits and the ledger, and in [26](26-file-system.md) for files.
 | expert, expert_version      | Installed experts, reviewed content hash, active version                                        |
 | expert_setting              | The owner's preferences per expert; never a permission                                          |
 | expert_role                 | Experts the owner made on the screen or in the chat                                             |
+| expert_package              | The `.expert` files the owner installed or changed, the last 10 of each expert                  |
 | topic_rule                  | Topic rules: followed, not guaranteed                                                           |
 | site_trust                  | Which site is trusted for which expert, and how it was earned                                   |
 | limit_rule                  | Owner limits per expert and effect, versioned                                                   |

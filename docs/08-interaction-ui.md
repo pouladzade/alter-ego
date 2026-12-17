@@ -52,6 +52,12 @@ the header of every page.
 **New role** (Experts) — one short form: name, responsibilities, websites, what it may do, and how often a
 day. The role then has its own space like every expert, with a **Role** tab to change or remove it.
 
+**File** (a tab of every expert) — the real files of the expert in an editor, with what each one is for. Own
+experts can be changed, taken back, and removed; every expert can be copied and downloaded.
+
+**Install expert** (Experts) — choose or drop an `.expert` file, see what it asks for and what is in it, then
+install ([28](28-expert-specification.md), section 8).
+
 **Rules** (Control, and a tab of every expert) — sentences the clone follows, for all experts or for one,
 marked "followed, not guaranteed" ([28](28-expert-specification.md), section 8).
 
@@ -87,8 +93,7 @@ Designed 2026-12-17, not built. Generated pages are specified in [28](28-expert-
 the vault, documents, and files in [26](26-file-system.md).
 
 **Experts** — installed experts with on and off, version, last activity, and test result.
-Installing shows in plain words what an expert asks for, then its limits, then a practice
-run. Task forms are generated from the expert's schema, so a new expert needs no new screen.
+Installing is built, without the practice run. Task forms are generated from the expert's schema, so a new expert needs no new screen.
 Each expert gets its own page: start a task, results, limits, settings, reports, and activity, all
 built from its file ([28](28-expert-specification.md), section 9).
 

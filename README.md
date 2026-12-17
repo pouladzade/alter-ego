@@ -9,8 +9,8 @@ Start with the [project documentation](docs/README.md), above all the
 [file system](docs/26-file-system.md), and the [roadmap](docs/12-roadmap-validation.md).
 
 **Direction:** skills are installable `.expert` files instead of fixed code, each with a page
-built from its own JSON. Jobs and email already run this way. Designed but not built: installing an
-expert from the screen, a sealed vault for secrets, and exporting the whole clone as one `.ego` file.
+built from its own JSON. Jobs and email already run this way. You can read every
+expert's file in an editor, install one, and change your own. Designed but not built: a sealed vault for secrets, and exporting the whole clone as one `.ego` file.
 
 **What works today:** the foundations, memory core, authority, conversations, domains,
 operations and provider layers are implemented, and Gmail and LinkedIn now run

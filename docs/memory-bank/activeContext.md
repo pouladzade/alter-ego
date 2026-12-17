@@ -38,6 +38,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   database and the vault only. The chat moved to its own `AssistantModule` (it needs agent and experts). Verified with
   the real browser tool and agent on made-up pages; not yet on the real site. Found on the way: the agent
   returned a list as one text until the brief described the shape of the result.
+- **The expert file in the owner's hands (2026-12-17, branch `feat/expert-files`, local):** File tab with an
+  editor (CodeMirror, loaded only when opened), Install page, copy, download, go back, remove. `.expert` is a
+  plain tar of text files (`expert-archive.ts`, own small reader, nothing is unpacked to disk); stored in
+  `expert_package` (migration 017). `ExpertFilesService` is used only by the owner's routes. Walked through in
+  a throwaway copy with made-up data.
 - **Not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,
   `.vault`, `.expert`), [27](../27-expert-platform.md) (experts, effects, limits), [28](../28-expert-specification.md) (the expert contract), and a new
   seven-phase roadmap ([12](../12-roadmap-validation.md)). All affected documents were updated

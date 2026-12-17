@@ -1,8 +1,9 @@
 # 27 — Expert platform
 
 Status: **designed 2026-12-17, partly built.** Jobs and email load and run from files, every expert
-has its own limits, and its page is drawn from its JSON. Not built: installing and updating an
-expert from the screen, trusted sites, topic rules, and any further expert. The owner decided that new agents are added by
+has its own limits, and its page is drawn from its JSON. Network is the first further expert.
+The owner can install an expert, read and change its file, make roles, and write rules. Not built: paying,
+trusted sites, and practice tests. The owner decided that new agents are added by
 installing an expert file, not by changing code, and that the owner defines the limits. This
 replaces "domains are reviewed code" ([13](13-decisions.md)).
 
