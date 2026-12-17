@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentEvent } from '@alter-ego/shared';
-import { conversationOf, latestExchange } from './conversation';
+import { conversationOf, dayLabel } from './conversation';
 import { MAX_SPOTS, spotsFor, STAGE_H, STAGE_W } from './orbit';
 
 let id = 0;
@@ -36,16 +36,12 @@ describe('conversationOf', () => {
   });
 });
 
-describe('latestExchange', () => {
-  it('starts at the newest question', () => {
-    const talk = [
-      event({ type: 'owner', text: 'a' }),
-      event({ type: 'assistant', text: 'b' }),
-      event({ type: 'owner', text: 'c' }),
-      event({ type: 'assistant', text: 'd' }),
-    ];
-    expect(latestExchange(talk).map((e) => e.text)).toEqual(['c', 'd']);
-    expect(latestExchange([])).toEqual([]);
+describe('dayLabel', () => {
+  it('names today, yesterday and older days', () => {
+    const now = new Date(2026, 11, 17, 9);
+    expect(dayLabel(new Date(2026, 11, 17, 0, 5).toISOString(), now)).toBe('Today');
+    expect(dayLabel(new Date(2026, 11, 16, 23, 55).toISOString(), now)).toBe('Yesterday');
+    expect(dayLabel(new Date(2026, 11, 14, 12).toISOString(), now)).toContain('14');
   });
 });
 

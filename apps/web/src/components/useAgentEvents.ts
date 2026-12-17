@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import type { AgentEvent } from '@alter-ego/shared';
 import { agentEventSchema } from '@alter-ego/shared';
 import { fetchAgentEvents } from '../api/agent';
+import { isTalk } from './conversation';
 
-/** Upper bound for events held in memory; the oldest rows are dropped first. */
+/** Upper bound for steps held in memory, and for messages; the oldest are dropped first. */
 export const MAX_EVENTS = 500;
 
 /** Poll cadence used when the live stream is unavailable. */
@@ -37,12 +38,20 @@ export interface AgentEventFeedState {
   error: string | null;
 }
 
-/** Keeps at most `max` events, dropping the oldest. */
+/**
+ * Keeps at most `max` steps and `max` messages, dropping the oldest. They are counted apart, so
+ * a long task never pushes the conversation off the page.
+ */
 export function trimEvents(events: readonly AgentEvent[], max: number): AgentEvent[] {
   if (events.length <= max) {
     return [...events];
   }
-  return events.slice(events.length - max);
+  const room = { talk: max, work: max };
+  return events
+    .slice()
+    .reverse()
+    .filter((event) => (isTalk(event) ? room.talk-- : room.work--) > 0)
+    .reverse();
 }
 
 /** True when the scrolled element is at (or near) its bottom edge. */
@@ -84,7 +93,7 @@ function streamErrorMessage(data: string): string {
  * Drives the agent event timeline. Opens the live SSE stream first; if the
  * connection fails (or the server reports a stream failure), it closes the
  * stream and falls back to polling `fetchAgentEvents` every two seconds.
- * Events are kept in id order, capped at `MAX_EVENTS` with the oldest dropped.
+ * Events are kept in id order, capped by `trimEvents`.
  * Injectable dependencies make the logic testable without a browser.
  */
 export class AgentEventFeed {

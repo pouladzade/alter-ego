@@ -12,6 +12,8 @@ interface EventRow {
 
 /** Events longer than this are truncated on append (see `capText`). */
 const MAX_TEXT_CHARS = 2000;
+/** What the owner and the clone say to each other is kept whole, up to this. */
+const MAX_TALK_CHARS = 20_000;
 /** Serialized `data` larger than this is replaced with `{"truncated":true}`. */
 const MAX_DATA_BYTES = 16 * 1024;
 
@@ -26,12 +28,12 @@ function toEvent(row: EventRow): AgentEvent {
   };
 }
 
-/** Caps `text` at MAX_TEXT_CHARS characters, truncating and appending an ellipsis. */
-function capText(text: string): string {
-  if (text.length <= MAX_TEXT_CHARS) {
+/** Caps `text` at `max` characters, truncating and appending an ellipsis. */
+function capText(text: string, max: number): string {
+  if (text.length <= max) {
     return text;
   }
-  return `${text.slice(0, MAX_TEXT_CHARS - 1)}…`;
+  return `${text.slice(0, max - 1)}…`;
 }
 
 /** Serializes event data, replacing oversized payloads with a truncation marker. */
@@ -57,9 +59,11 @@ export class AgentEventRepository {
     data?: Record<string, unknown> | null;
     at: string;
   }): AgentEvent {
+    const talk = input.taskId === null && (input.type === 'owner' || input.type === 'assistant');
+    const text = capText(input.text, talk ? MAX_TALK_CHARS : MAX_TEXT_CHARS);
     const info = this.db
       .prepare('INSERT INTO agent_event (task_id, at, type, text, data) VALUES (?, ?, ?, ?, ?)')
-      .run(input.taskId, input.at, input.type, capText(input.text), serializeData(input.data));
+      .run(input.taskId, input.at, input.type, text, serializeData(input.data));
     const row = this.db
       .prepare('SELECT * FROM agent_event WHERE id = ?')
       .get(info.lastInsertRowid) as EventRow;
@@ -87,6 +91,21 @@ export class AgentEventRepository {
       .prepare(`SELECT * FROM agent_event ${where} ORDER BY id ASC LIMIT ?`)
       .all(...params, limit) as EventRow[];
     return rows.map(toEvent);
+  }
+
+  /** The newest messages between the owner and the clone before `beforeId`, oldest first. */
+  talkBefore(beforeId: number, limit: number): AgentEvent[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM agent_event
+         WHERE id < ? AND task_id IS NULL AND type IN ('owner', 'assistant')
+         ORDER BY id DESC LIMIT ?`,
+      )
+      .all(beforeId, limit) as EventRow[];
+    return rows
+      .reverse()
+      .map(toEvent)
+      .filter((event) => event.data?.['relay'] !== true);
   }
 
   /** Highest event id recorded so far; 0 when the log is empty. */

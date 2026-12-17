@@ -181,6 +181,7 @@ export function createHarness(workDir: string, turn: TurnRunner): Harness {
         documents,
         domains,
       );
+      assistant.startFresh();
       const before = agent.latestEventId();
       assistant.send(OWNER, question.ask);
       await assistant.idle();

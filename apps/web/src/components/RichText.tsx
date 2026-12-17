@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { memo } from 'react';
 import Markdown from 'react-markdown';
 import type { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -20,7 +20,7 @@ const components: Components = {
  * What the clone writes, with its lists, tables and links. HTML in the text stays text, and
  * pictures are left out: loading one would tell another computer that the owner read this.
  */
-export function RichText({ text }: { text: string }): JSX.Element {
+export const RichText = memo(function RichText({ text }: { text: string }) {
   return (
     <div className="rich">
       <Markdown remarkPlugins={[remarkGfm]} disallowedElements={['img']} components={components}>
@@ -28,4 +28,4 @@ export function RichText({ text }: { text: string }): JSX.Element {
       </Markdown>
     </div>
   );
-}
+});

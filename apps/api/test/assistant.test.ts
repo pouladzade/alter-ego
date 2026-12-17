@@ -349,6 +349,27 @@ describe('AssistantService', () => {
     expect(rows).toEqual([{ action: 'assistant.tool.update_profile', actor: 'assistant' }]);
   });
 
+  it('remembers the conversation after a restart, and says it only once', async () => {
+    const asked: string[] = [];
+    const { agent, assistant } = setup(async function* (input) {
+      await Promise.resolve();
+      asked.push(input.text);
+      yield { kind: 'session', id: 's1' };
+      yield { kind: 'assistant', text: 'Yes.' };
+    });
+    // Said before the app was started again.
+    agent.chat(OWNER, 'My favourite city is Example Town');
+    agent.recordEvent('assistant', 'I will remember that.');
+    agent.recordEvent('tool', 'memory_add_fact');
+    assistant.send(OWNER, 'Which city?');
+    assistant.send(OWNER, 'Thanks');
+    await assistant.idle();
+    expect(asked[0]).toMatch(/Owner: My favourite city is Example Town\n\nYou: I will remember/);
+    expect(asked[0]).not.toContain('memory_add_fact');
+    expect(asked[0]?.endsWith('The owner says now:\nWhich city?')).toBe(true);
+    expect(asked[1]).toBe('Thanks');
+  });
+
   it('records the owner message, answers from the model and logs tool calls', async () => {
     const turn: TurnRunner = async function* (input: TurnInput): AsyncGenerator<TurnEvent> {
       await Promise.resolve();

@@ -386,6 +386,12 @@ export class AgentService {
     });
   }
 
+  /** What the owner and the clone said last, before this message. */
+  talkBefore(ctx: AuthorizationContext, eventId: number, limit: number): AgentEvent[] {
+    requireOwner(ctx);
+    return this.events.talkBefore(eventId, limit);
+  }
+
   listEvents(
     ctx: AuthorizationContext,
     options: { afterId?: number; taskId?: string; limit?: number } = {},

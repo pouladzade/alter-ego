@@ -1,40 +1,40 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import type { AgentEvent } from '@alter-ego/shared';
 import { sendAgentChat } from '../api/agent';
 import { useSpokenReplies } from '../voice/useSpokenReplies';
 import { VoiceDock } from '../voice/VoiceDock';
-import { conversationOf, latestExchange } from './conversation';
+import { conversationOf, dayLabel } from './conversation';
 import { EventRow } from './EventRow';
 import { Icon } from './Icon';
 
 const REPLY_LIMIT_MS = 90_000;
+/** Messages shown at first, and added with each "Show older messages". */
+const PAGE = 60;
 
-/** The one place to talk to the clone: the last exchange and a message box. */
+/** The one place to talk to the clone: the whole conversation and a message box. */
 export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
+  const [count, setCount] = useState(PAGE);
   const log = useRef<HTMLDivElement | null>(null);
   const eventsRef = useRef(events);
   eventsRef.current = events;
   const spoken = useSpokenReplies();
 
   const talk = useMemo(() => conversationOf(events), [events]);
-  const latest = useMemo(() => latestExchange(talk), [talk]);
-  const shown = all ? talk : latest;
-  const earlier = talk.length - latest.length;
+  const shown = talk.slice(-count);
   const newest = talk[talk.length - 1]?.id;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // The start of the newest message, so a long answer is read from the top.
     const el = log.current;
     const last = el?.lastElementChild;
     if (el && last) {
       el.scrollTop += last.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
     }
-  }, [newest, all]);
+  }, [newest]);
 
   /** The clone answers through the event feed; waits for the reply after `sentId`. */
   const waitForReply = async (sentId: number): Promise<string> => {
@@ -85,16 +85,28 @@ export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element 
 
   return (
     <section className="talk" aria-label="Conversation">
-      {earlier > 0 && (
-        <button type="button" className="btn quiet talk-more" onClick={() => setAll(!all)}>
-          {all ? 'Show only the latest' : 'Show earlier messages'}
-        </button>
-      )}
       {shown.length > 0 && (
-        <div className="talk-log" ref={log} role="log" aria-live="polite">
-          {shown.map((event) => (
-            <EventRow key={event.id} event={event} />
-          ))}
+        <div className="talk-log" ref={log} role="log" aria-live="polite" tabIndex={0}>
+          {talk.length > shown.length && (
+            <button
+              type="button"
+              className="btn quiet talk-more"
+              onClick={() => setCount((n) => n + PAGE)}
+            >
+              Show older messages
+            </button>
+          )}
+          {shown.map((event, i) => {
+            const day = dayLabel(event.at);
+            const before = shown[i - 1];
+            const newDay = before ? dayLabel(before.at) !== day : day !== 'Today';
+            return (
+              <Fragment key={event.id}>
+                {newDay && <p className="talk-day">{day}</p>}
+                <EventRow event={event} />
+              </Fragment>
+            );
+          })}
         </div>
       )}
       <form

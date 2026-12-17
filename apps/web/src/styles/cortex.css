@@ -639,8 +639,16 @@
   z-index: 1;
 }
 
+.talk-day {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
 .talk-more {
-  justify-self: center;
+  align-self: center;
+  flex: none;
   font-size: var(--text-sm);
 }
 
@@ -1150,31 +1158,21 @@ input:-webkit-autofill:focus {
   }
 
   .home[data-talk] .orbit-core {
-    width: 150px;
+    width: 120px;
     margin-block: calc(-1 * var(--space-2));
   }
 
-  /* On a phone the page itself scrolls, and nothing shows around the message box. */
   .home[data-talk] {
-    height: auto;
-    min-height: calc(100dvh - var(--header-h));
+    min-height: 600px;
+    padding-top: var(--space-2);
   }
 
-  .home[data-talk] .talk-log {
-    overflow: visible;
-  }
-
-  .home[data-talk] .talk-form {
-    position: sticky;
-    bottom: 0;
-    margin-inline: calc(-1 * var(--space-3));
-    border-radius: 0;
-    border-width: var(--border-width) 0 0;
-    box-shadow: none;
+  .home[data-talk] .core-readout p {
+    display: none;
   }
 
   .home[data-talk] .talk {
-    padding-bottom: 0;
+    padding-bottom: var(--space-2);
   }
 
   .orbit-nav {

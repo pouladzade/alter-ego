@@ -10,8 +10,12 @@ import { ExpertsService } from '../experts/experts.service';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { RetrievalService } from '../retrieval/retrieval.service';
 import { buildAssistantTools } from './assistant-tools';
+import { withEarlierTalk } from './earlier-talk';
 import type { TurnRunner } from './assistant-turn';
 import { TURN_RUNNER } from './assistant-turn';
+
+/** Messages the clone reads again after a restart. */
+const EARLIER_MESSAGES = 30;
 
 /**
  * The owner's central chat agent. Each owner message is one turn of a resumable
@@ -21,6 +25,8 @@ import { TURN_RUNNER } from './assistant-turn';
 @Injectable()
 export class AssistantService {
   private sessionId: string | null = null;
+  /** Messages up to this one belong to an earlier conversation. */
+  private startedAfter = 0;
   private queue: Promise<void> = Promise.resolve();
 
   constructor(
@@ -40,8 +46,14 @@ export class AssistantService {
   send(ctx: AuthorizationContext, message: string, via: 'typed' | 'voice' = 'typed'): AgentEvent {
     requireOwner(ctx);
     const event = this.agent.chat(ctx, message, via);
-    this.queue = this.queue.then(() => this.answer(ctx, message, via));
+    this.queue = this.queue.then(() => this.answer(ctx, event, via));
     return event;
+  }
+
+  /** Begins a new conversation: nothing said until now carries over. */
+  startFresh(): void {
+    this.sessionId = null;
+    this.startedAfter = this.agent.latestEventId();
   }
 
   /** Resolves when every queued turn has finished (used by tests). */
@@ -51,7 +63,7 @@ export class AssistantService {
 
   private async answer(
     ctx: AuthorizationContext,
-    message: string,
+    { id, text: message }: AgentEvent,
     via: 'typed' | 'voice',
   ): Promise<void> {
     const source = via === 'voice' ? { source: 'assistant', via } : { source: 'assistant' };
@@ -76,7 +88,17 @@ export class AssistantService {
           : spec,
       );
       const rules = this.experts?.generalRules(ctx).rules ?? [];
-      const input = { text: message, sessionId: this.sessionId, tools, rules };
+      // After a restart the model starts anew, but the owner still sees the same conversation.
+      const text =
+        this.sessionId === null
+          ? withEarlierTalk(
+              this.agent
+                .talkBefore(ctx, id, EARLIER_MESSAGES)
+                .filter((said) => said.id > this.startedAfter),
+              message,
+            )
+          : message;
+      const input = { text, sessionId: this.sessionId, tools, rules };
       for await (const event of this.turn(input)) {
         switch (event.kind) {
           case 'session':
