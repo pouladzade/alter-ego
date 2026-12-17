@@ -38,8 +38,13 @@ const REF = /^(f\d+)?e\d+$/;
 const BUTTONS = new Set(['button', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'switch']);
 const ACTING = new Set([...BUTTONS, 'link', 'tab', 'option', 'checkbox', 'radio']);
 const PLAIN = new Set(['generic', 'img', 'link']);
+/**
+ * The browser tool writes the page to a file of its own naming instead of into the
+ * answer. A long answer never reaches the gate: the model's client replaces it with a
+ * note, and every new button would then be unknown.
+ */
+const PAGE_TO_FILE = { filename: '<auto>' };
 const FREE_TOOLS = new Set([
-  'browser_snapshot',
   'browser_find',
   'browser_wait_for',
   'browser_take_screenshot',
@@ -223,6 +228,10 @@ export class BrowserGate {
   /* ---------------------------------------------------------------------- */
 
   private checkBrowser(name: string, input: Record<string, unknown>, id: string): Verdict {
+    if (name === 'browser_snapshot') {
+      // Always the complete page: a part of it hides what is around a button.
+      return { allow: true, input: PAGE_TO_FILE };
+    }
     if (FREE_TOOLS.has(name)) {
       if (input['target'] !== undefined && !REF.test(text(input['target']))) {
         return refuse('Use an element reference (such as e12) from the latest snapshot.');
@@ -324,7 +333,7 @@ export class BrowserGate {
     const node = this.nodes.get(ref);
     return node
       ? then(node)
-      : refuse(`${ref} is not in the latest snapshot. Take a new, complete snapshot.`);
+      : refuse(`${ref} is not in the latest snapshot. Take a new snapshot, then try again.`);
   }
 
   private checkClick(input: Record<string, unknown>, id: string): Verdict {

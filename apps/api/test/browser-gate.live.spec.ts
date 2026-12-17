@@ -250,6 +250,17 @@ describe.skipIf(!MODE)('gate with the real browser tool on made-up pages', () =>
     expect(sites.received.filter((r) => /^(invite|follow)/.test(r))).toEqual(['invite ben-test']);
   }, 60_000);
 
+  it('knows the buttons of a huge page that reacts late', async () => {
+    const service = newService();
+    const t = openTool(service, begin(service, job(302)), sites.cdpEndpoint);
+    await t.step('navigate', { url: 'https://www.linkedin.com/jobs/view/302/' });
+    expect(await t.step('click', { target: t.ref('Easy Apply') })).toBe('');
+    await new Promise((r) => setTimeout(r, 3000));
+    await t.step('snapshot', { depth: 2 });
+    expect(await t.step('type', { target: t.ref('textbox "Phone"'), text: '1' })).toBe('');
+    t.close();
+  }, 60_000);
+
   it('sends the email exactly as written, and a reading task cannot send it', async () => {
     const service = newService();
     const sent = (): string[] => sites.received.filter((r) => r.startsWith('mail'));
@@ -325,6 +336,31 @@ describe.skipIf(MODE !== 'model')('the real agent on made-up pages', () => {
     ]);
     expect(sites.received.slice(start)).toHaveLength(2);
     expect(log).not.toContain('claude.ai');
+  }, 900_000);
+
+  it('applies on a page that is too long for one answer to the model', async () => {
+    const claudePath = resolveClaudePath();
+    if (!claudePath) throw new Error('the model client is not installed');
+    const service = newService();
+    service.updateSettings(OWNER, { pacingSeconds: 0 });
+    const task = service.create(OWNER, job(301));
+    const runner = new AgentRunner(
+      service,
+      createExpertBriefs(newDatabase(), () => new Date()),
+      createSdkSessionFactory({
+        claudePath,
+        model: process.env['ALTER_EGO_AGENT_MODEL'] ?? 'claude-sonnet-5-5',
+        cdpEndpoint: sites.cdpEndpoint,
+      }),
+    );
+    runner.start(OWNER);
+    while (runner.status(OWNER).state !== 'idle') await new Promise((r) => setTimeout(r, 500));
+    const log = service.listEvents(OWNER, { limit: 500 });
+    console.log(
+      log.map((e) => `${e.type}: ${e.text} ${e.data ? JSON.stringify(e.data) : ''}`).join('\n'),
+    );
+    expect(service.list(OWNER).find((t) => t.id === task.id)?.effectState).toBe('confirmed');
+    expect(sites.received.filter((r) => r.startsWith('job 301'))).toHaveLength(1);
   }, 900_000);
 
   it('picks the relevant people itself and connects', async () => {

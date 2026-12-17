@@ -378,6 +378,10 @@ describe('files and tools around the browser', () => {
 
   it('never lets the model choose a file name', () => {
     const f = setup('gmail_read');
+    // The page always goes to a file and is always complete, however long it is.
+    for (const asked of [{}, { filename: 'snap.yml' }, { depth: 2 }, { target: 'e1' }]) {
+      expect(f.use('snapshot', asked)).toEqual({ allow: true, input: { filename: '<auto>' } });
+    }
     expect(f.use('take_screenshot', { filename: '/tmp/x.png', type: 'png' })).toEqual({
       allow: true,
       input: { type: 'png' },

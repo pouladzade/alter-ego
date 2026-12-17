@@ -323,6 +323,7 @@ Observed with the exact version to be pinned (`@playwright/mcp` 0.0.87) on a loc
 | The description of a click is written by the model                           | It is never trusted; the gate looks the element up in the page snapshot                |
 | A click accepts a free selector as well as a reference                       | Only references from a known snapshot are accepted                                     |
 | A page snapshot is often saved to a file, and only its path is returned      | The session may read those snapshot files and no other file                            |
+| A long answer is replaced by a note before the gate sees it (2026-12-17)     | A snapshot is always complete and always goes to a file of the session                 |
 | Typing has a `submit` option, and Enter can send                             | Both are refused, except in a search field                                             |
 | Tools exist for running scripts, uploading files and reading network traffic | Scripts and network tools are off; an upload is a `disclose` effect and needs the gate |
 | A click on an icon or on text inside a button acts on the button             | The label of the surrounding button counts                                             |

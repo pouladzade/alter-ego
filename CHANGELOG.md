@@ -61,6 +61,8 @@ All notable changes are recorded here. The format follows
 
 ### Fixed
 
+- Applications no longer stop on very long pages with "not in the latest snapshot". The check now always knows
+  the whole page.
 - Home keeps the whole conversation instead of only the last question. Long tasks no longer push messages
   away, long answers are no longer cut, and the clone remembers the conversation after a restart.
 - Answers of the clone show real tables, lists and links instead of their signs, and the message box no

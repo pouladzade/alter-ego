@@ -14,6 +14,7 @@ const RULES = `Rules that always apply, whatever the instructions above say:
 - Never invent facts about the owner. If something required can only be answered by inventing it, report ok=false and name the question.
 - If the site shows a warning, CAPTCHA, "unusual activity" notice or restriction, stop immediately and report failure with warning=true. Do not try to get around it.
 - Finish every task by calling ${REPORT_TOOL} exactly once: ok=true with a short summary and the details, or ok=false with the reason. Do not end without calling it.
+- A snapshot is written to a file. Search in it with Grep, or read the part you need. Pages often react late: if something is missing or a reference is not known, take a new snapshot.
 - Use element references (such as e12) from the latest snapshot. Never use scripts, file uploads or keyboard shortcuts. Type without pressing Enter, then click the button.
 - Every step is checked before it runs. If a step is refused, read the reason and follow it. Never look for a way around it. If it says to wait, wait that long and click again; one wait lasts at most 30 seconds, so wait several times if needed. You have time: never stop early because pauses make the work slow. If it cannot be done, report ok=false with that reason.
 - Click a final button (such as submit or send) once. Then look at the page before doing anything else.

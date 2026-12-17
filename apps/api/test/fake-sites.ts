@@ -23,20 +23,28 @@ const WORDS = {
   de: { open: 'Einfach bewerben', next: 'Weiter', submit: 'Bewerbung senden', phone: 'Telefon' },
 };
 
-/** Jobs from 200 up are shown in German. */
+/** So much on one page that its description is too long for one answer to the model. */
+const MANY_JOBS = `<ul>${Array.from(
+  { length: 2500 },
+  (_, n) => `<li><a href="/jobs/view/${n + 9000}/">Other job ${n} at Made Up Company ${n}</a></li>`,
+).join('')}</ul>`;
+
+/** Jobs from 200 up are shown in German; from 300 up in English, on a huge page that reacts late. */
 function jobPage(id: string): string {
-  const w = Number(id) >= 200 ? WORDS.de : WORDS.en;
+  const huge = Number(id) >= 300;
+  const w = Number(id) >= 200 && !huge ? WORDS.de : WORDS.en;
+  const late = (work: string): string => (huge ? `setTimeout(() => { ${work} }, 2500)` : work);
   return `<title>Job ${id}</title><h1>Developer ${id} at Example GmbH</h1>
     <a href="https://other.example/apply">Apply on company website</a>
-    <button aria-label="${w.open} Developer ${id}" onclick="dialog.showModal()"><span>${w.open}</span></button>
+    <button aria-label="${w.open} Developer ${id}" onclick="${late('dialog.showModal()')}"><span>${w.open}</span></button>
     <dialog id="dialog" aria-label="Apply to Example GmbH">
       <form onsubmit="send(); return false">
         <div id="one"><label>${w.phone} <input id="phone" required></label>
-          <button type="button" onclick="if (phone.value) { one.hidden = true; two.hidden = false }">${w.next}</button></div>
+          <button type="button" onclick="${late('if (phone.value) { one.hidden = true; two.hidden = false }')}">${w.next}</button></div>
         <div id="two" hidden><p>Resume: example-resume.pdf</p>
           <label>City <input role="combobox" aria-expanded="false"></label>
           <button><svg width="12" height="12" role="img" aria-label="arrow"></svg><span>${w.submit}</span></button></div>
-      </form></dialog><p id="done" role="status"></p>
+      </form></dialog><p id="done" role="status"></p>${huge ? MANY_JOBS : ''}
     <script>function send() {
       fetch('/sent', { method: 'POST', body: 'job ${id} phone ' + phone.value });
       dialog.close(); done.textContent = 'Application sent';
