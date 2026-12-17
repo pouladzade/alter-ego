@@ -8,13 +8,13 @@ not an implemented product feature.
 The app is one clone with experts, not one tool. Every thing has one place; nothing is shown
 twice.
 
-| Place         | What it contains                                                                  |
-| ------------- | --------------------------------------------------------------------------------- |
-| **Home**      | The living core, the installed experts around it, and one conversation            |
-| **Experts**   | One space per installed expert: start, results, limits, settings, reports, access |
-| **Knowledge** | Memory, About you, documents, cases, and the earlier chats                        |
-| **Control**   | The total of all experts, all tasks with every step, activity, access, settings   |
-| **Needs you** | Only what waits for the owner's decision                                          |
+| Place         | What it contains                                                                       |
+| ------------- | -------------------------------------------------------------------------------------- |
+| **Home**      | The living core, the installed experts around it, and one conversation                 |
+| **Experts**   | One space per installed expert: start, results, limits, settings, reports, access      |
+| **Knowledge** | Memory, About you, documents, cases, and the earlier chats                             |
+| **Control**   | The total of all experts, rules for all of them, all tasks, activity, access, settings |
+| **Needs you** | Only what waits for the owner's decision                                               |
 
 ```mermaid
 flowchart TD
@@ -48,6 +48,12 @@ uses a tool, the last exchange of the conversation, and the message box with the
 and error ([20](20-browser-agent.md)). Clicking a task opens its details with what was asked, the
 result, the answers the agent chose itself, errors, cost, and "Run again". Start and Stop are in
 the header of every page.
+
+**New role** (Experts) — one short form: name, responsibilities, websites, what it may do, and how often a
+day. The role then has its own space like every expert, with a **Role** tab to change or remove it.
+
+**Rules** (Control, and a tab of every expert) — sentences the clone follows, for all experts or for one,
+marked "followed, not guaranteed" ([28](28-expert-specification.md), section 8).
 
 **Earlier chats** (Knowledge) — the older conversations of the Codex connection
 ([17](17-provider-execution.md)). It stays until its content moves into the one conversation.

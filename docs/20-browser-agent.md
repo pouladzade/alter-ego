@@ -7,8 +7,16 @@ The application is the **control plane**; a browser agent does the clicking.
 **Experts.** Jobs and email are two experts in the folder `experts/`. The agent gets its
 instructions, the form, the websites and the result fields of a task from there; the core adds only
 the rules that hold for every expert ([27](27-expert-platform.md)). The four task kinds below are
-still the names in the queue (mapping in [28](28-expert-specification.md), section 11). This
+still the names in the queue (mapping in [28](28-expert-specification.md), section 11). Every other
+expert uses the one kind `expert_task`, and its file tells the gate what it may do. This
 document describes what is built today.
+
+**Network** is the first expert built only from files. "Connect with people" looks for people who
+fit the owner's goals, chooses them itself, and clicks Connect, without a note. It starts with at most 15 a
+day, inside the one total. Every person is written down before the click and never asked twice. Tested with
+the real browser tool and the real agent on made-up pages. The button names on the real site, above all
+the German ones, are not confirmed yet, so the owner should watch the first run. An unknown button is
+refused, not guessed.
 
 ## How it fits together
 
@@ -26,7 +34,8 @@ document describes what is built today.
 
 ## Limits (checked at the moment of sending)
 
-Limits apply to submissions (`linkedin_apply`, `gmail_send`); reads are not rate limited here.
+Limits apply to everything that goes out (`linkedin_apply`, `gmail_send`, and each action of an
+`expert_task`); reads are not rate limited here.
 They are checked twice: when a task starts, so no hopeless task begins, and again right before
 the final button is pressed. The second check decides.
 
@@ -40,7 +49,9 @@ browser session:
 - A sending task gets its own final button only: on the page of its own job, or after exactly
   the recipient, subject and text of the task were typed. Final buttons are recognized in
   English and German.
-- Only pages of LinkedIn or Gmail can be used. Scripts, uploads, network tools, shortcuts, and
+- An `expert_task` gets only the final buttons and effects of its own file, for the item beside the button.
+  It types only what the file allows.
+- Only the websites of the task's expert can be used. Scripts, uploads, network tools, shortcuts, and
   Enter in a form are off.
 - What cannot be checked is refused. If a tool ever runs without its check, the session ends.
 
@@ -61,7 +72,9 @@ carried over; a failed one that had already pressed a final button counts as unc
 work. Closing the app stops the agent too.
 
 **Only the owner loosens a limit,** on the board. The chat can make limits stricter and turn
-autopilot off; it cannot raise them or turn autopilot on.
+autopilot off; it cannot raise them or turn autopilot on. It can start the tasks of every expert, add a
+rule, and create or reword a role; a new role that may act waits until the owner switches it on
+([28](28-expert-specification.md), section 8).
 
 **What stays partial.** The gate sees the page as of the last step. A site can change a button in
 between, or use words for "send" that the list does not know. If a task reports success without

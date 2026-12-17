@@ -22,7 +22,8 @@ a reviewed capability in the core.
 
 ## Today
 
-Jobs and email work through four task kinds fixed in code ([20](20-browser-agent.md)). The
+Jobs and email work through four task kinds fixed in code; network runs from its file alone
+([20](20-browser-agent.md)). The
 older case and draft workflow with exact approvals also exists ([07](07-agents-workflows.md)).
 Both move onto the expert platform. **Jobs and email are the first two experts and the main
 prototype** ([28](28-expert-specification.md), section 10).

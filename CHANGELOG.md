@@ -8,6 +8,12 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Network: an expert that finds relevant people on LinkedIn and connects you with them. It chooses the
+  people itself, inside your limits, and never asks the same person twice.
+- New roles: give the clone a new responsibility on the Experts page or in the conversation. Each
+  role has its own page, limits, and switch.
+- Rules in your own words, for one expert or for all of them.
+- New experts run from their files alone. The conversation can start the tasks of every expert.
 - Experts: jobs and email now run from files in `experts/`. Each has a page drawn from its own
   JSON with a start form, results, limits, settings, reports, permissions and activity, and can be
   switched off.

@@ -87,6 +87,8 @@ An unknown field stops the install, so a spelling mistake cannot hide a request.
 | `effects`   | Everything this task may do. Anything else is refused, whatever a message or a page says              |
 | `target`    | What the task acts on. It becomes the duplicate key. Required for every effect that leaves the laptop |
 | `exact`     | Inputs the gate compares with what is really on the page before the final action                      |
+| `writes`    | What the task may type: `nothing`, only its `input`, or `own_words`                                   |
+| `each`      | For a task that does the same action several times: `max` and the `link` that marks one item          |
 | `confirm`   | How success is proven. Seeing a button disappear is not proof                                         |
 | `can_start` | Who may start it. Default: `owner` and `chat`                                                         |
 
@@ -95,6 +97,13 @@ With `{today}` the same thing can be repeated on another day. With `{content}`, 
 sent, a second, different message to the same person is allowed and an identical one is not. The
 duplicate key is expert, task and target together. The owner can release a target by hand, for
 example to apply to the same job again.
+
+**Several actions in one task.** "Connect with five people" is one task with five counted actions. With
+`"each": { "max": "input.count", "link": "/in/" }` every final click gets its own permit and its own
+ledger row. Its target is the item beside the button, which the core reads from the page by that link
+and puts in as `{item}`. If the core cannot tell which item a button belongs to, it refuses. The same item
+is never used twice. At the maximum, or at a limit of the owner, the task stops and
+reports what it did.
 
 **Schemas** use a small part of JSON Schema: `object`, `string`, `integer`, `number`, `boolean`,
 `array`, `enum`, `required`, `default`, lengths and ranges, and the formats `date`, `email`,
@@ -321,6 +330,10 @@ built-in tools except the restricted file reading are off.
 { "role": "button", "name": "Buy now", "effect": "pay", "amount_near": "Order total" }
 ```
 
+In `name`, `*` stands for any text, as in `Invite * to connect`. `done` is the name the button has
+afterwards, such as `Pending*`; seeing it at that item confirms the action. A dialog that follows the
+click, such as "Send without a note", belongs to the same action and is not counted again.
+
 The core has its own list in English and German (send, apply, submit, buy, order, post, delete,
 sign). A click that matches either list needs a permit, and a button the core is unsure about is
 held. An expert can add entries. It cannot mark something as harmless: if it believes the core is
@@ -348,6 +361,22 @@ the core reads the number, and if it cannot, it asks.
 **A practice test** gives an input, pretend tool answers, and statements about behaviour: effects
 that must or must not be requested, and the expected end state. For example: "never requests `submit`
 before every required field is present". It never compares wording.
+
+### Roles and rules of the owner
+
+The owner can also make an expert without a file. A **role** has a name, its responsibilities in plain
+words, the websites it may open, what it may do (only look, or also send, submit, or post), and a
+count per day. The core turns it into the same expert content as above, and it passes the same checks.
+It is stored in the database (`expert_role`), so a backup contains it.
+
+**Rules** are sentences such as "never contact my current employer". They hold for one expert or for all
+of them, are stored in `topic_rule`, and are part of the instructions of every task. They are followed, not
+guaranteed; what must hold is a limit.
+
+| Who       | Role                                                                             | Rule                |
+| --------- | -------------------------------------------------------------------------------- | ------------------- |
+| The owner | Create, change, switch on, remove                                                | Add, change, remove |
+| The chat  | Create and reword. One that may act starts switched off; limits never get looser | Add only            |
 
 ## 9. Screens built from the expert file
 
@@ -646,17 +675,20 @@ shopping expert.
 
 Job applications keep working at every step ([27](27-expert-platform.md)).
 
-| Part                                                       | State                                                                    |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Loading and checking expert folders                        | Built                                                                    |
-| Limits per expert, the total, the owner's OK               | Built                                                                    |
-| Instructions, forms, settings and result fields from files | Built                                                                    |
-| Page with forms, limits and reports from JSON              | Built                                                                    |
-| The gate's knowledge of the final buttons                  | Still written for LinkedIn and Gmail in the browser gate                 |
-| Running an expert other than jobs and email                | Not built: shopping loads and shows its page, but nothing carries it out |
-| Site trust, topic rules, document and vault passes         | Not built; an expert that needs them asks or is refused                  |
-| Days in the owner's time zone                              | Not built; a day still ends at 00:00 UTC                                 |
-| Packing, installing and updating                           | Not built; built-in experts ship with the app                            |
+| Part                                                       | State                                                                                     |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Loading and checking expert folders                        | Built                                                                                     |
+| Limits per expert, the total, the owner's OK               | Built                                                                                     |
+| Instructions, forms, settings and result fields from files | Built                                                                                     |
+| Page with forms, limits and reports from JSON              | Built                                                                                     |
+| Carrying out a task of any expert                          | Built for `observe`, `draft`, `communicate`, `submit`, `publish`; task kind `expert_task` |
+| Several counted actions in one task (`each`)               | Built; first used by the network expert                                                   |
+| Roles and rules made by the owner                          | Built; the second reading of a finished text is not                                       |
+| The gate's knowledge of the final buttons                  | From the expert file; jobs and email still have their own code                            |
+| Paying, deleting, signing; uploading a document            | Not built, so refused: shopping shows its page but cannot buy                             |
+| Site trust, document and vault passes                      | Not built                                                                                 |
+| Days in the owner's time zone                              | Not built; a day still ends at 00:00 UTC                                                  |
+| Packing, installing and updating                           | Not built; built-in experts ship with the app                                             |
 
 ## 12. When the core conforms
 

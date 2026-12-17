@@ -49,7 +49,11 @@ that capability added to the core once.
 
 Four task kinds (`linkedin_search`, `linkedin_apply`, `gmail_read`, `gmail_send`) are named
 in ten source files: the shared types, a database rule, the agent prompt, the chat tool and
-six dashboard files. A fifth kind would change all of them.
+six dashboard files. A fifth kind would have changed all of them.
+
+Solved for new experts: they share the one kind `expert_task`, and everything else comes from their file. The
+network expert was the first one added this way. What it needed and the contract did not have yet, several
+counted actions in one task, was added to the contract, not to the expert.
 
 ## Full autonomy within limits
 

@@ -32,14 +32,14 @@ flowchart LR
     Hands --> Mem
 ```
 
-| Part         | Today                                     | Target                                                |
-| ------------ | ----------------------------------------- | ----------------------------------------------------- |
-| Skills       | Four task kinds fixed in code             | Experts installed from files                          |
-| Conversation | Two agents: the Chat screen and the board | One agent that survives a restart                     |
-| Context      | Built for case drafts only                | One builder for every chat and task                   |
-| Limits       | Checked when a task starts                | Checked at the moment of each effect                  |
-| Files        | One store, readable on disk, PDF and text | Sealed vault, encrypted documents, catalogued folders |
-| Search       | Documents, one vector per page            | All memory, short passages                            |
+| Part         | Today                                                     | Target                                                |
+| ------------ | --------------------------------------------------------- | ----------------------------------------------------- |
+| Skills       | Files for new experts; jobs and email still have own code | Experts installed from files                          |
+| Conversation | Two agents: the Chat screen and the board                 | One agent that survives a restart                     |
+| Context      | Built for case drafts only                                | One builder for every chat and task                   |
+| Limits       | Checked when a task starts                                | Checked at the moment of each effect                  |
+| Files        | One store, readable on disk, PDF and text                 | Sealed vault, encrypted documents, catalogued folders |
+| Search       | Documents, one vector per page                            | All memory, short passages                            |
 
 ## System view
 

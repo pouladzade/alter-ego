@@ -31,6 +31,13 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   `window.scrollTo(...)` emptied the page in the newest Chrome, because it now returns a promise.
 - **Clone test (2026-12-17, made-up person, real model):** 14 of 20, then 15 of 20 after the search fix.
   What still fails is only length: answers are too chatty. That belongs to voice (phase 5).
+- **Experts carried out from files, roles and rules (2026-12-17, branch `feat/experts-carry-out`, local):** one
+  task kind `expert_task` (migration 016), a `TaskPlan` made from the manifest tells gate and ledger what
+  is allowed, and one task can do several counted actions (`each`). `experts/network` connects the
+  owner with people on LinkedIn. Roles are in the database, not in files, because a backup covers the
+  database and the vault only. The chat moved to its own `AssistantModule` (it needs agent and experts). Verified with
+  the real browser tool and agent on made-up pages; not yet on the real site. Found on the way: the agent
+  returned a list as one text until the brief described the shape of the result.
 - **Not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,
   `.vault`, `.expert`), [27](../27-expert-platform.md) (experts, effects, limits), [28](../28-expert-specification.md) (the expert contract), and a new
   seven-phase roadmap ([12](../12-roadmap-validation.md)). All affected documents were updated
