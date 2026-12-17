@@ -8,6 +8,14 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Experts: jobs and email now run from files in `experts/`. Each has a page drawn from its own
+  JSON with a start form, results, limits, settings, reports, permissions and activity, and can be
+  switched off.
+- Limits for each expert, on top of the one total. When a rule asks first, only that task waits; the
+  owner sees what would go out and allows it, or cancels it.
+- A living core on the Agent board that shows what the agent is doing, and five areas: Work,
+  Experts, Knowledge, Control, and Needs you.
+- `pnpm clone-test`: 20 questions that measure how well the clone knows its owner.
 - Limits are checked at the moment of sending, on the real page, not only when a task starts.
   Reading tasks cannot send or change anything.
 - Every application and email is written down before it is sent. The same job or the identical
@@ -29,10 +37,14 @@ All notable changes are recorded here. The format follows
   vault for secrets, rules for documents and photos, and the `.ego`, `.vault`, and `.expert` file formats, with a seven-phase
   roadmap. Email and LinkedIn job applications are the main prototype. A specification every expert must follow, including pages, limits, and reports built from
   JSON. All documents reviewed together and given one home per topic.
-  Of it, only the limit check and the ledger for jobs and email are built.
+  Each document says which of its parts are built.
 
 ### Fixed
 
+- Questions with a question mark or extra words now find facts and documents. Before, every word had
+  to match.
+- Uploading a deleted document again brings it back instead of hiding it.
+- A stored dark theme no longer flashes light while the page loads.
 - Read replies aloud now also reads the reply to messages typed in Chat and on the
   agent board, not only spoken ones. It picks an installed English or German voice,
   waits for the browser's voice list, and shows why speech failed. New Test voice button.

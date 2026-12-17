@@ -4,9 +4,10 @@ Settled by the owner on 2026-12-15 ([13](13-decisions.md)). Gmail and LinkedIn
 are operated through the owner's logged-in browser instead of OAuth or APIs.
 The application is the **control plane**; a browser agent does the clicking.
 
-**Direction of 2026-12-17.** The four task kinds below become two installed experts, jobs and
-email, and the limits move to the moment of sending ([27](27-expert-platform.md), mapping in
-[28](28-expert-specification.md), section 11). This
+**Experts.** Jobs and email are two experts in the folder `experts/`. The agent gets its
+instructions, the form, the websites and the result fields of a task from there; the core adds only
+the rules that hold for every expert ([27](27-expert-platform.md)). The four task kinds below are
+still the names in the queue (mapping in [28](28-expert-specification.md), section 11). This
 document describes what is built today.
 
 ## How it fits together
@@ -65,6 +66,22 @@ autopilot off; it cannot raise them or turn autopilot on.
 **What stays partial.** The gate sees the page as of the last step. A site can change a button in
 between, or use words for "send" that the list does not know. If a task reports success without
 a permit, it is still counted and written to the audit log ([27](27-expert-platform.md)).
+
+**Two layers of limits.** The table below is the one total for everything that goes out. It has a
+single place in the database, so the Agent board and the Limits page always show the same numbers.
+Each expert can have stricter rules of its own ([28](28-expert-specification.md), sections 5 and
+6). Both are checked when a task starts and again before the final button; the strictest answer
+counts.
+
+| Answer of a rule | What happens to the task                                                    |
+| ---------------- | --------------------------------------------------------------------------- |
+| Ask              | Only this task waits for the owner's OK. Other tasks go on.                 |
+| Count used up    | It goes out on the next day by itself. The owner can allow it earlier.      |
+| Pause or break   | It goes out when the time is over. An OK does not shorten it.               |
+| Blocked, or off  | It does not run. An OK does not help; the owner changes the rule or switch. |
+
+An OK is for one task and its exact content. The chat can see why a task waits, but has no tool to
+give the OK.
 
 | Limit                | Default | Behavior                                              |
 | -------------------- | ------- | ----------------------------------------------------- |
@@ -142,6 +159,7 @@ exception is Stop, which accepts any request from this app's own page.
 | Route                                                 | Purpose                                                          |
 | ----------------------------------------------------- | ---------------------------------------------------------------- |
 | `GET/POST /api/agent/tasks`, `POST .../:id/cancel`    | List, queue, cancel tasks                                        |
+| `POST /api/agent/tasks/:id/approve`                   | The owner allows one task that a limit holds                     |
 | `POST /api/agent/tasks/:id/settle`                    | The owner says whether an unclear one was sent                   |
 | `GET/PATCH /api/agent/settings`                       | Autopilot switch, limits, profile                                |
 | `GET /api/agent/runner`, `POST .../start`, `.../stop` | Runner status, start, stop                                       |

@@ -16,10 +16,16 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   ledger (migration 014), Stop without a session, checked backup before migrations, pinned browser tool
   0.0.87, chat may only tighten limits. Verified with the real browser tool and the real agent on made-up
   pages (opt-in `browser-gate.live.spec.ts`). Not yet run on the real sites: the first real
-  application after the update is the owner's, from the Agent board. Still open in phase 1: the clone
-  test. Found on the way: a button with an icon has no name of its own in the page file, so its
+  application after the update is the owner's, from the Agent board. Found on the way: a button with an icon has no name of its own in the page file, so its
   visible text counts.
-- **Design written, not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,
+- **Experts built (phase 2, same branch, local):** `apps/api/src/experts/` loads `experts/*`, keeps the
+  limits per expert (migration 015) and writes the task brief. `ExpertLimits` is asked when a task
+  starts and before the final button; `AgentService` cannot be built without it. The total lives only
+  in `agent_settings`. The real agent applied and sent an email on made-up pages with the new
+  briefs. The first try failed because the brief did not name the website; the core now adds the sites.
+- **Clone test (2026-12-17, made-up person, real model):** 14 of 20, then 15 of 20 after the search fix.
+  What still fails is only length: answers are too chatty. That belongs to voice (phase 5).
+- **Not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,
   `.vault`, `.expert`), [27](../27-expert-platform.md) (experts, effects, limits), [28](../28-expert-specification.md) (the expert contract), and a new
   seven-phase roadmap ([12](../12-roadmap-validation.md)). All affected documents were updated
   on branch `docs/clone-architecture`. Not merged.
@@ -27,7 +33,7 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   keeps no task list ([25](../25-backlog-practice.md)).
 - **Architecture review findings** about limits, repeats, Stop and backups are closed
   ([20](../20-browser-agent.md)). Still open: text after the first 512 tokens of a page is invisible to
-  search by meaning; re-uploading a deleted document hides it and retention can later delete it.
+  search by meaning.
 - **In use:** the owner's agent already applies to LinkedIn jobs with the CV. No change may
   interrupt that ([20](../20-browser-agent.md), [27](../27-expert-platform.md)).
 - **All documents were reviewed together on 2026-12-17** and made consistent: one home per topic

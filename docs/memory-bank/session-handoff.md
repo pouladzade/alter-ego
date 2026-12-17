@@ -216,9 +216,9 @@ Personal runtime memory never belongs in these files.
   a vault for secrets only, rules (later gatekeepers) for photos and videos; email and LinkedIn job applications are the main prototype, Linux comes after.
 - Design: [26](../26-file-system.md), [27](../27-expert-platform.md), and the contract
   [28](../28-expert-specification.md). Planned experts: [09](../09-domains.md). Roadmap:
-  [12](../12-roadmap-validation.md). Nothing in them is built.
+  [12](../12-roadmap-validation.md). Each says which parts are built.
 - Do not add another hardcoded task kind. Do not design approval for every message.
-- Phase 1 is built on `feat/safe-base` except the clone test ([20](../20-browser-agent.md)). Continue with
-  the board.
+- Phase 1 and most of phase 2 are built on `feat/safe-base`, local, not merged
+  ([20](../20-browser-agent.md), [28](../28-expert-specification.md), section 11). Continue with the board.
 - Earlier parts of this file that describe the private remote, the missing embedder, or "next
   actions" are history.

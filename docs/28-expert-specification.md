@@ -1,6 +1,6 @@
 # 28 — Expert specification
 
-Status: **specified 2026-12-17, not built.** [27](27-expert-platform.md) explains the idea; this
+Status: **specified 2026-12-17, partly built**; section 11 says which parts. [27](27-expert-platform.md) explains the idea; this
 document is the contract. It is the same for every expert. It says nothing about how one
 particular expert does its work: that belongs in the expert's own file. The planned experts are in
 [09](09-domains.md), the container around the file in [26](26-file-system.md).
@@ -643,8 +643,19 @@ shopping expert.
 | Days in UTC               | Days in the owner's time zone                                                          |
 | Finished submissions      | `confirmed` ledger rows                                                                |
 
-The gate and the ledger are built and wrap the four existing kinds ([20](20-browser-agent.md)). The kinds then move into
-two expert folders. Job applications keep working at every step ([27](27-expert-platform.md)).
+Job applications keep working at every step ([27](27-expert-platform.md)).
+
+| Part                                                       | State                                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Loading and checking expert folders                        | Built                                                                    |
+| Limits per expert, the total, the owner's OK               | Built                                                                    |
+| Instructions, forms, settings and result fields from files | Built                                                                    |
+| Page with forms, limits and reports from JSON              | Built                                                                    |
+| The gate's knowledge of the final buttons                  | Still written for LinkedIn and Gmail in the browser gate                 |
+| Running an expert other than jobs and email                | Not built: shopping loads and shows its page, but nothing carries it out |
+| Site trust, topic rules, document and vault passes         | Not built; an expert that needs them asks or is refused                  |
+| Days in the owner's time zone                              | Not built; a day still ends at 00:00 UTC                                 |
+| Packing, installing and updating                           | Not built; built-in experts ship with the app                            |
 
 ## 12. When the core conforms
 

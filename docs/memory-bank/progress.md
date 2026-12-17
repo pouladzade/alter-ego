@@ -22,16 +22,16 @@ not a working feature.
 
 ## Phases of the roadmap from 2026-12-17
 
-| Phase                                                                                                    | Status      | Note                                                                                          |
-| -------------------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------- |
-| Design ([26](../26-file-system.md), [27](../27-expert-platform.md), [28](../28-expert-specification.md)) | Written     | Owner review pending. Building blocks tried on synthetic data ([techContext](techContext.md)) |
-| 1. Safe base                                                                                             | In progress | Built and tested on `feat/safe-base`, not merged; clone test still open                       |
-| 2. Main prototype: jobs and email as experts                                                             | Not started |                                                                                               |
-| 3. Linux expert                                                                                          | Not started |                                                                                               |
-| 4. Files and vault                                                                                       | Not started |                                                                                               |
-| 5. One identity, memory, voice                                                                           | Not started |                                                                                               |
-| 6. Everyday experts                                                                                      | Not started |                                                                                               |
-| 7. High-stakes experts and media                                                                         | Not started |                                                                                               |
+| Phase                                                                                                    | Status      | Note                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Design ([26](../26-file-system.md), [27](../27-expert-platform.md), [28](../28-expert-specification.md)) | Written     | Owner review pending. Building blocks tried on synthetic data ([techContext](techContext.md))                             |
+| 1. Safe base                                                                                             | In progress | Built and tested on `feat/safe-base`, not merged. Open: one watched real application                                      |
+| 2. Main prototype: jobs and email as experts                                                             | In progress | Experts from files, own limits, owner's OK, pages and core built on the same branch. Open: shopping test, install screens |
+| 3. Linux expert                                                                                          | Not started |                                                                                                                           |
+| 4. Files and vault                                                                                       | Not started |                                                                                                                           |
+| 5. One identity, memory, voice                                                                           | Not started |                                                                                                                           |
+| 6. Everyday experts                                                                                      | Not started |                                                                                                                           |
+| 7. High-stakes experts and media                                                                         | Not started |                                                                                                                           |
 
 ## Spec and cleanup
 

@@ -144,7 +144,9 @@ The FTS index is a separate FTS5 virtual table (external content over
 
 ### Planned for experts, limits, and files
 
-Designed 2026-12-17, not built. The rules are in [28](28-expert-specification.md) for experts,
+Designed 2026-12-17. Built so far (migrations 014 and 015): `expert`, `expert_version`,
+`expert_setting`, `limit_rule` and `effect_ledger`; the rest is not built. The numbers of the one
+total stay in `agent_settings` and are read from there. The rules are in [28](28-expert-specification.md) for experts,
 limits and the ledger, and in [26](26-file-system.md) for files.
 
 | Table                       | Purpose                                                                                         |
