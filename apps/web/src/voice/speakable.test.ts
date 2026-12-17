@@ -10,6 +10,10 @@ describe('speakable', () => {
     ).toBe('Report. Sent 3 of 10, all pending. See the list. Done now.');
   });
 
+  it('leaves out pictures', () => {
+    expect(speakable('Sent ✅ 3 of 10 🎉')).toBe('Sent 3 of 10.');
+  });
+
   it('keeps ordinary words as they are', () => {
     expect(speakable('It is 3 * 4 = 12, and snake_case stays.')).toBe(
       'It is 3 * 4 = 12, and snake_case stays.',

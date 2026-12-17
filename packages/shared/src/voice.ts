@@ -45,3 +45,44 @@ export interface SpeechSettings {
   /** The last time the active engine failed and another one stepped in, since the app started. */
   lastFailure: { engine: string; insteadUsed: string | null; reason: string; at: string } | null;
 }
+
+/** Languages a reply can be spoken in. */
+export const spokenLanguageSchema = z.enum(['en', 'de']);
+export type SpokenLanguage = z.infer<typeof spokenLanguageSchema>;
+
+/** The browser's own voice: always there, and it steps in when a local voice fails. */
+export const BROWSER_SPEAKER = 'browser';
+
+/** PUT /api/voice/speaking. `speaker: null` means the first one that is set up. */
+export const speakerChoiceSchema = z.strictObject({
+  speaker: z.string().min(1).max(40).nullable(),
+});
+export type SpeakerChoice = z.infer<typeof speakerChoiceSchema>;
+
+/** POST /api/voice/speak: a sentence or two; long replies come in parts. */
+export const MAX_SPOKEN_CHARS = 600;
+export const speakRequestSchema = z.strictObject({
+  text: z.string().trim().min(1).max(MAX_SPOKEN_CHARS),
+  language: spokenLanguageSchema,
+});
+export type SpeakRequest = z.infer<typeof speakRequestSchema>;
+
+/** One voice that reads replies aloud. */
+export interface SpeakerView {
+  id: string;
+  name: string;
+  about: string;
+  available: boolean;
+  /** Why it cannot be used; null when it can. */
+  reason: string | null;
+}
+
+/** GET /api/voice/speaking */
+export interface SpeakingSettings {
+  speakers: SpeakerView[];
+  chosen: SpeakerChoice;
+  /** The voice that reads the next reply. */
+  active: string;
+  /** The last time the active voice failed and the browser's voice stepped in, since the app started. */
+  lastFailure: { speaker: string; reason: string; at: string } | null;
+}

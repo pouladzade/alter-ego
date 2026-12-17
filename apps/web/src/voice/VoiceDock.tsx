@@ -97,6 +97,7 @@ export function VoiceDock({
       setNote('The agent state could not be read, so hands-free is off.');
       return;
     }
+    spoken.prepare();
     void voice.start();
   }
 
@@ -128,7 +129,14 @@ export function VoiceDock({
           aria-pressed={recording}
           aria-label={recording ? 'Stop recording' : 'Speak a message'}
           title={voice.available ? 'Speak a message' : (voice.reason ?? 'Voice input is off')}
-          onClick={() => (recording ? voice.stop() : void voice.start())}
+          onClick={() => {
+            if (recording) {
+              voice.stop();
+            } else {
+              spoken.prepare();
+              void voice.start();
+            }
+          }}
         >
           <Icon name={recording ? 'stop' : 'mic'} size="sm" />
         </button>
@@ -163,7 +171,11 @@ export function VoiceDock({
           </label>
         )}
         {!compact && spoken.supported && (
-          <button type="button" className="btn" onClick={() => void spoken.test()}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void spoken.say('This is how replies will sound.')}
+          >
             Test voice
           </button>
         )}

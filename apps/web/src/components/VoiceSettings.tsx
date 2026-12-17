@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import type { VoiceStatus } from '@alter-ego/shared';
 import { fetchVoiceStatus } from '../api/voice';
 import { useSpokenReplies } from '../voice/useSpokenReplies';
+import { SpeakerChoice } from './SpeakerChoice';
 import { SpeechEngineChoice } from './SpeechEngineChoice';
 
-/** Settings panel for voice input: whether local transcription is set up. */
+/** Settings for both directions of voice: what listens to the owner and what reads replies aloud. */
 export function VoiceSettings() {
   const [status, setStatus] = useState<VoiceStatus | null>(null);
   const [error, setError] = useState(false);
@@ -21,6 +22,7 @@ export function VoiceSettings() {
       <div className="panel-heading">
         <h2>Voice</h2>
       </div>
+      <h3 className="voice-part">Listening: what you say becomes text</h3>
       {error && <p className="notice">Voice status could not be read.</p>}
       {status?.available && (
         <p>
@@ -37,7 +39,8 @@ export function VoiceSettings() {
       {!status && !error && <p className="notice">Checking voice input…</p>}
       <SpeechEngineChoice />
       {spoken.supported && (
-        <div className="row-actions">
+        <>
+          <h3 className="voice-part">Speaking: replies are read aloud</h3>
           <label>
             <input
               type="checkbox"
@@ -46,15 +49,8 @@ export function VoiceSettings() {
             />{' '}
             Read replies aloud
           </label>
-          <button type="button" className="btn" onClick={() => void spoken.test()}>
-            Test voice
-          </button>
-        </div>
-      )}
-      {spoken.error && (
-        <p className="notice" role="alert">
-          Replies cannot be read aloud: {spoken.error}
-        </p>
+          <SpeakerChoice />
+        </>
       )}
     </section>
   );

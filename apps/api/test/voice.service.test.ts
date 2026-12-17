@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { SpeechSettings, VoiceStatus } from '@alter-ego/shared';
+import type { SpeakingSettings, SpeechSettings, VoiceStatus } from '@alter-ego/shared';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { VoiceService } from '../src/voice/voice.service';
 import { MAX_VOICE_AUDIO_BYTES } from '../src/voice/media';
@@ -39,6 +39,12 @@ function setup() {
     transcriber,
     dir,
     { settings: () => ({}) as SpeechSettings, choose: () => null },
+    {
+      settings: () => ({}) as SpeakingSettings,
+      choose: () => null,
+      prepare: () => Promise.resolve(),
+      speak: () => Promise.resolve(null),
+    },
     { record: () => undefined as never },
   );
   const files = (): string[] => readdirSync(dir);

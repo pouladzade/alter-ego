@@ -1,4 +1,7 @@
 import { useSyncExternalStore } from 'react';
+import { hasBrowserVoice } from './browserVoice';
+import { canPlaySound } from './playSound';
+import { stopReading } from './readAloud';
 
 /*
  * Whether replies are read aloud. One setting for the whole page: the header, the
@@ -9,7 +12,7 @@ const STORAGE_KEY = 'alter-ego.speak-replies';
 const listeners = new Set<() => void>();
 
 export function canSpeak(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window;
+  return canPlaySound() || hasBrowserVoice();
 }
 
 export function soundOn(): boolean {
@@ -19,7 +22,7 @@ export function soundOn(): boolean {
 /** Turning it off also ends what is being read right now. */
 export function setSound(on: boolean): void {
   localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off');
-  if (!on && canSpeak()) window.speechSynthesis.cancel();
+  if (!on) stopReading();
   for (const tell of listeners) tell();
 }
 

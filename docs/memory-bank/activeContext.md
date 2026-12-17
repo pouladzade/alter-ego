@@ -5,9 +5,12 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-17)
 
+- **Speaking voice (branch `feat/speaking-voice`, local):** Chatterbox reads replies aloud, chosen by the owner by
+  ear; the browser's voice is the stand-in. Layer: `speakers.ts`, `local-worker.ts`, `text-to-speech.ts` in
+  `apps/api/src/voice/`, program in `apps/api/workers/`, page side `apps/web/src/voice/readAloud.ts`
+  ([16](../16-operations.md), Voice). Settings separates Listening and Speaking.
 - **Speech engines (branch `feat/speech-engines`, local):** Parakeet v3 and Whisper behind one layer
-  (`apps/api/src/voice/engines.ts`), switch in Settings ([16](../16-operations.md), Voice). Open: a better voice for
-  spoken replies; the owner has not chosen one yet (candidates: Qwen3-TTS, Chatterbox Multilingual).
+  (`apps/api/src/voice/engines.ts`), switch in Settings ([16](../16-operations.md), Voice).
 - **Applications on company websites (branch `feat/company-applications`, local):** task `apply-company` of the jobs
   expert, with two new parts of the contract, `follow` and `uploads` ([28](../28-expert-specification.md), section 3).
   The gate keeps a trail of websites (`trail.ts`). Verified with the real browser tool and the real agent on made-up

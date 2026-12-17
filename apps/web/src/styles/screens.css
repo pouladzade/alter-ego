@@ -484,6 +484,16 @@ section.facts {
   margin-block: var(--space-3);
 }
 
+/* The two directions of voice, Listening and Speaking, below the title of their panel. */
+.voice-part {
+  margin-block: var(--space-5) var(--space-2);
+  font-size: var(--text-base);
+}
+
+.voice-samples {
+  align-items: center;
+}
+
 .speech-engines {
   border: 0;
   margin-block: var(--space-3);

@@ -340,7 +340,7 @@ See "Backup and restore" above. The Chrome profile under
 Local push-to-talk speech to text ([22](22-voice-plan.md)) is implemented: the board's
 message box and the Chat screen have a mic button (press to record; it stops when
 you stop talking; an "I heard" card shows the text and nothing is sent unseen),
-spoken commands (stop, pause autopilot, mute), optional spoken replies and a
+spoken commands (stop, pause autopilot, mute), optional spoken replies (below) and a
 hands-free mode ([22](22-voice-plan.md)), on top of `GET /api/voice/status` (a capability check) and
 `POST /api/voice/transcribe`, which accepts up to 5 MB of raw `audio/webm`,
 `audio/wav` or `audio/ogg` (owner session and CSRF protected) and returns only
@@ -352,16 +352,18 @@ transcription.
 
 ### Configuration (environment variables)
 
-| Variable                     | Default  | Purpose                                                                    |
-| ---------------------------- | -------- | -------------------------------------------------------------------------- |
-| `ALTER_EGO_PARAKEET_PATH`    | _unset_  | `parakeet-cli` program of `whisper.cpp`                                    |
-| `ALTER_EGO_PARAKEET_MODEL`   | _unset_  | Parakeet model file                                                        |
-| `ALTER_EGO_WHISPER_PATH`     | _unset_  | `whisper-cli` program of `whisper.cpp`                                     |
-| `ALTER_EGO_WHISPER_MODEL`    | _unset_  | Whisper model file                                                         |
-| `ALTER_EGO_FFMPEG_PATH`      | `ffmpeg` | Converts WebM/Ogg audio to WAV before transcribing                         |
-| `ALTER_EGO_WHISPER_LANGUAGE` | `auto`   | Language for Whisper until one is chosen in Settings: `auto`, `en` or `de` |
+| Variable                      | Default  | Purpose                                                                    |
+| ----------------------------- | -------- | -------------------------------------------------------------------------- |
+| `ALTER_EGO_PARAKEET_PATH`     | _unset_  | `parakeet-cli` program of `whisper.cpp`                                    |
+| `ALTER_EGO_PARAKEET_MODEL`    | _unset_  | Parakeet model file                                                        |
+| `ALTER_EGO_WHISPER_PATH`      | _unset_  | `whisper-cli` program of `whisper.cpp`                                     |
+| `ALTER_EGO_WHISPER_MODEL`     | _unset_  | Whisper model file                                                         |
+| `ALTER_EGO_CHATTERBOX_PYTHON` | _unset_  | Python of the environment in which Chatterbox is installed                 |
+| `ALTER_EGO_CHATTERBOX_MODEL`  | _unset_  | Folder with the Chatterbox model files                                     |
+| `ALTER_EGO_FFMPEG_PATH`       | `ffmpeg` | Converts WebM/Ogg audio to WAV before transcribing                         |
+| `ALTER_EGO_WHISPER_LANGUAGE`  | `auto`   | Language for Whisper until one is chosen in Settings: `auto`, `en` or `de` |
 
-### Two engines, one switch
+### Listening: two engines, one switch
 
 The owner chooses Parakeet or Whisper in Settings, Voice. It holds from the next sentence. Without a choice the
 first one that is set up is used: Parakeet, then Whisper. If the chosen one fails, the other takes the same
@@ -374,6 +376,31 @@ in memory. It uses about 700 MB while it works. Both missed the first language w
 The code is in `apps/api/src/voice/`: `engines.ts` (what differs per engine), `transcriber.ts` (choice and
 stepping in), `wav.ts` (conversion), `command.ts` (starting a program). Another engine is one more entry there.
 
+### Speaking: a local voice, and the browser's as a stand-in
+
+The owner chooses in Settings, Voice, who reads replies aloud: Chatterbox (a natural voice for English and
+German) or the browser's own voice. Without a choice Chatterbox is used when it is set up. The choice holds
+from the next reply.
+
+- The page cuts a reply into parts and asks `POST /api/voice/speak` for each (up to 600 characters). It gets a
+  WAV file, or 204 when the browser is to read. The next part is made while the one before is played, so the
+  voice starts after the first sentence. Turning the sound off ends it at once.
+- Chatterbox runs as one program that stays in memory, because loading takes much longer than speaking. It is
+  started when the owner clicks into the message box, sends, or uses the microphone with the sound on
+  (`POST /api/voice/speaking/prepare`), and ended ten minutes after the last sentence and with the app.
+- When it fails, the browser's voice goes on from the same sentence and reads for five minutes, so that no reply
+  waits for a broken start. Settings and the Problems page give the reason. Choosing the voice again tries at once.
+- Text and sound are not stored or logged. The program gets no part of the app's environment except `PATH` and
+  `HOME`, and is told to work without downloads.
+
+Measured on the owner's laptop (2026-12-17, RTX 3060 with 6 GB): 13 s to get ready after a break, then 1 to 2 s for
+a sentence, about twice as fast as it is played. It uses about 3.5 GB of the graphics card's memory while loaded.
+Chatterbox puts an inaudible mark into its sound that says a computer made it.
+
+The code is in `apps/api/src/voice/`: `speakers.ts` (what differs per voice), `local-worker.ts` (a program that stays
+running), `text-to-speech.ts` (choice and failure); the program itself is `apps/api/workers/chatterbox.py`. On the page it
+is `apps/web/src/voice/readAloud.ts`. Another local voice is one more entry in `speakers.ts` and one more program.
+
 ### Installing the engines
 
 Needs `ffmpeg`, a C++ compiler and `cmake`. Keep everything outside the repository (for example under
@@ -384,6 +411,14 @@ Needs `ffmpeg`, a C++ compiler and `cmake`. Keep everything outside the reposito
   `huggingface.co/ggml-org/parakeet-GGUF` and compare its SHA-256 with the one shown there.
 - **Whisper:** download `ggml-small.bin` with the script in the `models/` folder and compare its SHA-1
   with the value in `models/README.md`.
+
+- **Chatterbox** (MIT, by Resemble AI; needs an NVIDIA graphics card): create a Python 3.11 environment, install
+  `setuptools<81` and `chatterbox-tts==0.1.7` (about 6 GB), and over it the source version that knows the v3 model:
+  `pip install --no-deps --force-reinstall "git+https://github.com/resemble-ai/chatterbox@ab55923c27757c90cfcc407baa57dc25a7d25217"`.
+  Download `ve.pt`, `t3_mtl23ls_v3.safetensors`, `s3gen.pt`, `conds.pt`, `grapheme_mtl_merged_expanded_v1.json` and
+  `Cangjie5_TC.json` (together 3 GB) from `huggingface.co/ResembleAI/chatterbox` into one folder. Start it once with
+  internet access (`ChatterboxMultilingualTTS.from_local(folder, "cuda", t3_model="v3")`); it puts a second copy of the
+  last file where it looks for it.
 
 Set the variables above before starting the app. A test: `parakeet-cli -m <model> -np -f samples/jfk.wav`.
 

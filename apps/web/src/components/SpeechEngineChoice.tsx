@@ -1,7 +1,9 @@
 import { useState, type JSX } from 'react';
-import type { SpeechChoice, SpeechEngineView, SpeechLanguage } from '@alter-ego/shared';
+import type { SpeechChoice, SpeechLanguage } from '@alter-ego/shared';
 import { chooseSpeech, fetchSpeechSettings } from '../api/voice';
 import { errorText, useLoad } from '../experts/useLoad';
+import { clockTime } from './cortexState';
+import { EngineOptions } from './EngineOptions';
 
 const LANGUAGES: [SpeechLanguage, string][] = [
   ['auto', 'Recognize it'],
@@ -38,17 +40,13 @@ export function SpeechEngineChoice(): JSX.Element | null {
   const current = engines.find((e) => e.id === active);
   return (
     <>
-      <fieldset className="speech-engines" disabled={saving}>
-        <legend>Who listens</legend>
-        {engines.map((engine) => (
-          <Engine
-            key={engine.id}
-            engine={engine}
-            checked={engine.id === active}
-            onChoose={() => save({ ...chosen, engine: engine.id })}
-          />
-        ))}
-      </fieldset>
+      <EngineOptions
+        legend="Who listens"
+        engines={engines}
+        active={active}
+        disabled={saving}
+        onChoose={(engine) => save({ ...chosen, engine })}
+      />
       {current?.takesLanguage ? (
         <div className="field">
           <label htmlFor="speech-language">Language you speak</label>
@@ -72,8 +70,7 @@ export function SpeechEngineChoice(): JSX.Element | null {
       </p>
       {lastFailure ? (
         <p className="notice" role="status">
-          {lastFailure.engine} failed at{' '}
-          {new Date(lastFailure.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.{' '}
+          {lastFailure.engine} failed at {clockTime(lastFailure.at)}.{' '}
           {lastFailure.insteadUsed
             ? `${lastFailure.insteadUsed} took the sentence.`
             : 'No other engine could take the sentence.'}
@@ -85,30 +82,5 @@ export function SpeechEngineChoice(): JSX.Element | null {
         </p>
       )}
     </>
-  );
-}
-
-function Engine(props: {
-  engine: SpeechEngineView;
-  checked: boolean;
-  onChoose: () => void;
-}): JSX.Element {
-  const { engine, checked, onChoose } = props;
-  return (
-    <label className="speech-engine">
-      <input
-        type="radio"
-        name="speech-engine"
-        checked={checked}
-        disabled={!engine.available}
-        onChange={onChoose}
-      />
-      <span>
-        <strong>{engine.name}</strong>
-        <span className="muted">
-          {engine.available ? engine.about : `Not set up: ${engine.reason ?? ''}.`}
-        </span>
-      </span>
-    </label>
   );
 }

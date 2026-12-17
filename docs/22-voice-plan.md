@@ -26,7 +26,7 @@ limits and the same audit log as a typed one.
 | to text | Local Whisper (`whisper.cpp` or faster-whisper) | **Recommended.** Runs offline, handles English and German, one downloaded model file, CPU is enough for short utterances. |
 | to text | Cloud speech API                                | Rejected: needs a separate key and billing, against the settled subscription-only decision, and sends audio out.          |
 | Speech  | Browser `speechSynthesis` voices                | **Recommended first.** Free, local, no dependency; quality varies by system voice.                                        |
-| out     | Local neural voice (Piper)                      | Later, optional, if system voices are not good enough.                                                                    |
+| out     | Local neural voice                              | Built 2026-12-17 with Chatterbox; the owner chose it by ear over Qwen3-TTS. The browser's voice is the stand-in.          |
 
 ## Phases
 
@@ -105,13 +105,14 @@ Not planned: wake word, phone or remote access, voice cloning, storing recording
   with no speech; a recording with no speech is never transcribed); an "I heard"
   card with Send, Edit and Discard, so nothing spoken is sent unseen; the fixed
   commands stop, pause autopilot and mute (whole utterance only, English and
-  German) run directly and skip the model; optional "Read replies aloud" through
-  the browser's built-in voices (off by default; the language is guessed per
-  reply); hands-free mode, which listens again after each reply, shows the card
+  German) run directly and skip the model; optional "Read replies aloud" with a
+  local voice, Chatterbox, or the browser's own voice (off by default; the language is
+  guessed per reply; [16](16-operations.md)); hands-free mode, which listens again after each reply, shows the card
   for 3 seconds before sending, and is refused while the agent is working.
 - Log: a spoken message to the board agent is stored with `data.via = "voice"` and
   the audit reason starts with `[voice]`.
-- Settings has a "Voice input" panel showing whether the engine is set up.
+- Settings, Voice has two parts: Listening (what you say becomes text) and Speaking (replies are
+  read aloud), each with its own switch between engines.
 - Deviations from this plan: Settings does not yet download the Whisper model or
   test the microphone (the model is installed by hand, see
   [16](16-operations.md)); the confirmation rule for write tools is not enforced

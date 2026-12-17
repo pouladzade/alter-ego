@@ -1,10 +1,12 @@
 import type { JSX } from 'react';
 import { Icon } from '../components/Icon';
+import { useVoiceGettingReady } from './readAloud';
 import { useSpokenReplies } from './useSpokenReplies';
 
 /** Sound on or off, in the header of every page. Off ends at once what is being read. */
 export function SoundButton(): JSX.Element | null {
   const spoken = useSpokenReplies();
+  const gettingReady = useVoiceGettingReady();
   if (!spoken.supported) return null;
   const toggle = (): void => {
     const on = !spoken.enabled;
@@ -22,7 +24,9 @@ export function SoundButton(): JSX.Element | null {
         onClick={toggle}
       >
         <Icon name={spoken.enabled ? 'sound-on' : 'sound-off'} />
-        <span>{spoken.enabled ? 'Sound on' : 'Sound off'}</span>
+        <span aria-live="polite">
+          {gettingReady ? 'Voice gets ready…' : spoken.enabled ? 'Sound on' : 'Sound off'}
+        </span>
       </button>
       {spoken.error && (
         <p className="sound-error" role="alert">

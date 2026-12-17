@@ -54,6 +54,7 @@ export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element 
     if (!text || sending) return;
     setSending(true);
     setProblem(null);
+    spoken.prepare();
     try {
       const sent = await sendAgentChat(text);
       setMessage('');
@@ -126,6 +127,7 @@ export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element 
           placeholder="Ask or tell your clone anything"
           onChange={(event) => setMessage(event.target.value)}
           onKeyDown={onKeyDown}
+          onFocus={spoken.prepare}
         />
         <VoiceDock
           compact

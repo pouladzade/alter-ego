@@ -109,6 +109,7 @@ export function ChatView() {
 
   function onSend(e: React.FormEvent) {
     e.preventDefault();
+    spoken.prepare();
     // Typed messages are read aloud too when "Read replies aloud" is on.
     void submit(draft, true)
       .then((reply) => spoken.speak(reply))
@@ -174,6 +175,7 @@ export function ChatView() {
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
+              onFocus={spoken.prepare}
               placeholder="Message (e.g. /help)"
               disabled={!activeId || sending}
               aria-label="Message"

@@ -1,7 +1,12 @@
-import { Body, Controller, Get, Post, Put, Req } from '@nestjs/common';
-import type { Request } from 'express';
-import { speechChoiceSchema } from '@alter-ego/shared';
-import type { SpeechSettings, VoiceStatus, VoiceTranscribeResult } from '@alter-ego/shared';
+import { Body, Controller, Get, HttpCode, Post, Put, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { speakerChoiceSchema, speakRequestSchema, speechChoiceSchema } from '@alter-ego/shared';
+import type {
+  SpeakingSettings,
+  SpeechSettings,
+  VoiceStatus,
+  VoiceTranscribeResult,
+} from '@alter-ego/shared';
 import type { AuthenticatedRequest } from '../authorization/authorization-context';
 import { ownerContextFor } from '../authorization/authorization-context';
 import { AppException, unsupportedMediaType } from '../errors';
@@ -83,7 +88,7 @@ function readRawBody(req: Request, maxBytes: number): Promise<Buffer> {
   });
 }
 
-/** Owner-facing voice surface: capability status and local transcription. */
+/** Owner-facing voice surface: listening (speech to text) and speaking (replies read aloud). */
 @Controller('voice')
 export class VoiceController {
   constructor(private readonly voice: VoiceService) {}
@@ -104,6 +109,49 @@ export class VoiceController {
       ownerContextFor(req, 'voice.settings.change'),
       parse(speechChoiceSchema, body),
     );
+  }
+
+  @Get('speaking')
+  speaking(@Req() req: AuthenticatedRequest): SpeakingSettings {
+    return this.voice.speakingSettings(ownerContextFor(req, 'voice.speaking'));
+  }
+
+  @Put('speaking')
+  chooseSpeaker(@Req() req: AuthenticatedRequest, @Body() body: unknown): SpeakingSettings {
+    return this.voice.chooseSpeaker(
+      ownerContextFor(req, 'voice.speaking.change'),
+      parse(speakerChoiceSchema, body),
+    );
+  }
+
+  @Post('speaking/prepare')
+  @HttpCode(202)
+  prepareSpeaking(@Req() req: AuthenticatedRequest): { preparing: true } {
+    this.voice.prepareSpeaking(ownerContextFor(req, 'voice.speaking.prepare'));
+    return { preparing: true };
+  }
+
+  /** A WAV file, or 204 when the browser's own voice is to read the text. */
+  @Post('speak')
+  async speak(
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+    @Body() body: unknown,
+  ): Promise<void> {
+    const ctx = ownerContextFor(req, 'voice.speak');
+    const request = parse(speakRequestSchema, body);
+    // The owner turned the sound off or left the page: do not make what nobody hears.
+    const gone = new AbortController();
+    res.on('close', () => gone.abort());
+    const sound = await this.voice.speak(ctx, request, gone.signal).catch((error: unknown) => {
+      if (gone.signal.aborted) return null;
+      throw error;
+    });
+    if (sound === null) {
+      res.status(204).end();
+      return;
+    }
+    res.status(200).set('Cache-Control', 'no-store').type('audio/wav').send(sound);
   }
 
   @Post('transcribe')

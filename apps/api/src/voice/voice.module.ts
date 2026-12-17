@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { AppMetaRepository } from '@alter-ego/storage';
 import { localRunner } from './command';
 import { createEngine, defaultLanguage, engineSpecs } from './engines';
+import { createSpeaker, speakerSpecs } from './speakers';
+import { TextToSpeech } from './text-to-speech';
 import { SpeechToText } from './transcriber';
 import { VoiceController } from './voice.controller';
 import { TRANSCRIBER, VOICE_TEMP_DIR, VoiceService } from './voice.service';
@@ -22,7 +24,7 @@ export function createSpeechToText(
   );
 }
 
-/** Local (loopback) voice transcription with exchangeable engines. */
+/** Voice on this computer: exchangeable engines that listen, and exchangeable voices that speak. */
 @Module({
   controllers: [VoiceController],
   providers: [
@@ -30,6 +32,15 @@ export function createSpeechToText(
     {
       provide: SpeechToText,
       useFactory: (memory: AppMetaRepository) => createSpeechToText(memory),
+      inject: [AppMetaRepository],
+    },
+    {
+      provide: TextToSpeech,
+      useFactory: (memory: AppMetaRepository) =>
+        new TextToSpeech(
+          speakerSpecs.map((spec) => createSpeaker(spec, process.env)),
+          memory,
+        ),
       inject: [AppMetaRepository],
     },
     { provide: TRANSCRIBER, useExisting: SpeechToText },

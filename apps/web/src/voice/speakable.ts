@@ -11,6 +11,8 @@ export function speakable(text: string): string {
         .replace(/https?:\/\/\S+/g, '')
         .replace(/(\*\*|__|~~|`)/g, '')
         .replace(/(^|\W)[*_](\S[^*_]*\S|\S)[*_](?=\W|$)/g, '$1$2')
+        // Pictures have no sound.
+        .replace(/\p{Extended_Pictographic}\uFE0F?\s?/gu, '')
         .trim(),
     )
     .filter((line) => line !== '' && !/^[-*_]{3,}$/.test(line));

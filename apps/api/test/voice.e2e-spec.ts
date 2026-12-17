@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type {
   AuthSession,
+  SpeakingSettings,
   SpeechSettings,
   VoiceStatus,
   VoiceTranscribeResult,
@@ -219,6 +220,26 @@ describe('voice transcription API', () => {
     await put({ engine: null, language: 'klingon' }).expect(400);
     const changed = await put({ engine: null, language: 'de' }).expect(200);
     expect((changed.body as SpeechSettings).chosen).toEqual({ engine: null, language: 'de' });
+  });
+
+  it('shows the voices, refuses one that is not set up, and leaves speaking to the browser', async () => {
+    await request(server).get('/api/voice/speaking').expect(401);
+    await request(server).post('/api/voice/speak').send({ text: 'Hi', language: 'en' }).expect(401);
+    const res = await owner.agent.get('/api/voice/speaking').expect(200);
+    const settings = res.body as SpeakingSettings;
+    expect(settings.speakers.map((s) => s.id)).toEqual(['chatterbox', 'browser']);
+    expect(settings.active).toBe('browser');
+    const send = (method: 'put' | 'post', path: string, body: object) =>
+      owner.agent[method](path)
+        .set('X-CSRF-Token', owner.csrfToken)
+        .set('Origin', origin)
+        .send(body);
+    await send('put', '/api/voice/speaking', { speaker: 'chatterbox' }).expect(400);
+    await send('put', '/api/voice/speaking', { speaker: 'browser' }).expect(200);
+    await send('post', '/api/voice/speaking/prepare', {}).expect(202);
+    await send('post', '/api/voice/speak', { text: 'Hi', language: 'en' }).expect(204);
+    await send('post', '/api/voice/speak', { text: ' ', language: 'en' }).expect(400);
+    await send('post', '/api/voice/speak', { text: 'a'.repeat(601), language: 'en' }).expect(400);
   });
 
   it('rejects an oversized upload before reading the body', async () => {
