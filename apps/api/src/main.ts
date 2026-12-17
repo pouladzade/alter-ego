@@ -55,7 +55,11 @@ async function bootstrap(): Promise<void> {
   // or natural drain). On SIGKILL the OS releases the advisory lock itself.
   process.once('exit', releaseLifecycleLock);
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false });
+  // An open dashboard keeps a live event stream; without this, stopping would wait for it forever.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: false,
+    forceCloseConnections: true,
+  });
   // Route SIGTERM/SIGINT to Nest's graceful shutdown so the lock is released
   // on a clean stop (launch.sh sends these signals to stop the supervised app).
   app.enableShutdownHooks();

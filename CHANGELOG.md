@@ -29,6 +29,7 @@ All notable changes are recorded here. The format follows
   on the page of their expert; the queue and the log are in Control; "About you" is in Knowledge.
   The mixed "Mail & Jobs" screen is gone.
 - A new sign-in page. Forms show an error only after something was typed wrong or sent.
+- Stopping the app works while it is open in a browser.
 - Opening another page no longer shows an empty window in the newest Chrome.
 - The chat can make limits stricter but not looser, and cannot turn autopilot on.
 - Failed and unclear attempts count against the daily limit.
