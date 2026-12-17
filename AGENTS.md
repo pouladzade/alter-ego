@@ -27,8 +27,8 @@ each verified stage; personal runtime memory never belongs in these files.
 7. Update relevant documentation with each behavior or architecture change.
    Keep root instruction files short; detailed requirements belong in `docs/`.
 
-8. Work is tracked in GitHub Issues and the Project board. Every task is an issue with a
-   "Done when"; one issue per pull request, closed with `Closes #N`; search before you
+8. Work is tracked on the private Project board. Every task is an item with a "Done when"
+   and becomes a GitHub issue when work on it starts; one issue per pull request, closed with `Closes #N`; search before you
    create; `needs-owner` items are prepared, never executed
    ([docs/25-backlog-practice.md](docs/25-backlog-practice.md)).
 
