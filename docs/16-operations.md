@@ -59,6 +59,31 @@ started the supervised API on loopback, `GET /api/health` returned
 `status: ok` with `migrationsApplied: 5`, restore was denied while the API was
 idle and succeeded after it exited, and the API stopped cleanly on SIGTERM.
 
+## The app that always runs (service)
+
+On the owner's laptop the app is a service of their desktop session. It starts at sign-in, starts again after a
+crash, and does not depend on any window or terminal. `tools/desktop/deploy.sh` installs the committed version:
+
+1. It builds that commit in its own folder under `~/.local/lib/alter-ego/releases/`, with its own copy of Node, and
+   runs the smoke test there. A version that fails is never used.
+2. It points `current` to the new folder and tells the running app. The app ends at the next moment without a task in
+   hand and without an answer being written (`SIGUSR2`, `end-when-quiet.ts`), and the service starts the new version.
+   A queue goes on by itself.
+3. It keeps the version before. `tools/desktop/deploy.sh --back` returns to it. The database is shared: going back
+   over a version that changed the database is not supported.
+
+The running app and its pages always come from the same version. The service reads `~/.alter-ego/voice/env.sh` and, for
+anything else, `~/.config/alter-ego/env.sh`. Chrome stays open when the app is updated or stopped.
+
+| To                  | Command                                                               |
+| ------------------- | --------------------------------------------------------------------- |
+| See how it is doing | `systemctl --user status alter-ego`                                   |
+| Stop, start         | `systemctl --user stop alter-ego`, `systemctl --user start alter-ego` |
+| Read its messages   | `journalctl --user -u alter-ego`                                      |
+| Remove it           | `systemctl --user disable --now alter-ego`                            |
+
+It does not work while the laptop sleeps or nobody is signed in. `tools/launch.sh` stays for other computers.
+
 ## Operations CLI
 
 `pnpm ops <command>` (builds `@alter-ego/storage` then runs

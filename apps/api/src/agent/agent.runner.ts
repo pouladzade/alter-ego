@@ -88,6 +88,8 @@ export class AgentRunner
   private state: RunnerState = 'idle';
   private current: { task: AgentTask; session: AgentSession } | null = null;
   private stopRequested = false;
+  /** A task is in hand, also while its browser is still opening. */
+  private inTask = false;
   /** The only tasks this run may take; null for the whole queue. */
   private only: Set<string> | null = null;
   /** Goes up each time work is stopped, so nothing that was waiting starts by itself afterwards. */
@@ -158,6 +160,11 @@ export class AgentRunner
       ...(this.only ? { onlyPlanned: true as const } : {}),
       ...(this.rest ? { resting: this.rest } : {}),
     };
+  }
+
+  /** Nothing is half done now: it is idle, or it rests between two tasks. */
+  get betweenTasks(): boolean {
+    return !this.inTask;
   }
 
   get stops(): number {
@@ -239,7 +246,12 @@ export class AgentRunner
         const claim = this.agent.claim(this.only);
         if (claim.task) {
           this.rest = null;
-          await this.runTask(claim.task);
+          this.inTask = true;
+          try {
+            await this.runTask(claim.task);
+          } finally {
+            this.inTask = false;
+          }
           continue;
         }
         const reason = claim.blocked ?? 'empty';

@@ -5,6 +5,9 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-17)
 
+- **Desktop app (branch `feat/desktop-app`, local):** agreed with the owner 2026-12-17 in three steps: 1 the app as a
+  service that always runs ([16](../16-operations.md)); 2 an own window (Electron, only a window on the service) with
+  an icon near the clock; 3 a key to talk to it from any program. The engine never runs inside Electron.
 - **Speaking voice (branch `feat/speaking-voice`, local):** Chatterbox reads replies aloud, chosen by the owner by
   ear; the browser's voice is the stand-in. Layer: `speakers.ts`, `local-worker.ts`, `text-to-speech.ts` in
   `apps/api/src/voice/`, program in `apps/api/workers/`, page side `apps/web/src/voice/readAloud.ts`

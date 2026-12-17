@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { ShutdownSignal } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { existsSync } from 'node:fs';
@@ -11,10 +12,13 @@ import {
 } from '@alter-ego/storage';
 import { AppModule } from './app.module';
 import { BootstrapSecretService } from './auth/bootstrap-secret';
+import { AgentRunner } from './agent/agent.runner';
+import { AssistantService } from './agent/assistant.service';
 import { ProblemLog } from './problems/problem-log';
 import { ProblemLogger } from './problems/server-problems';
 import { linuxNote } from './reports/desktop-note';
 import { ReportsService } from './reports/reports.service';
+import { endWhenQuiet } from './end-when-quiet';
 
 /**
  * Held for the entire API process lifetime so a concurrent restore can never
@@ -69,7 +73,8 @@ async function bootstrap(): Promise<void> {
   });
   // Route SIGTERM/SIGINT to Nest's graceful shutdown so the lock is released
   // on a clean stop (launch.sh sends these signals to stop the supervised app).
-  app.enableShutdownHooks();
+  // Only these: by default every signal closes it at once, also the one for an update below.
+  app.enableShutdownHooks([ShutdownSignal.SIGTERM, ShutdownSignal.SIGINT, ShutdownSignal.SIGHUP]);
   app.setGlobalPrefix('api');
   app.disable('x-powered-by');
   // An expert is sent as a whole when the owner installs or changes it.
@@ -91,6 +96,17 @@ async function bootstrap(): Promise<void> {
   if (existsSync(docsDir)) {
     app.useStaticAssets(docsDir, { prefix: '/docs/', index: false });
   }
+
+  // An update is installed (tools/desktop/deploy.sh): the service starts the new version
+  // when this one ends, which it does between two tasks.
+  const runner = app.get(AgentRunner);
+  const assistant = app.get(AssistantService);
+  process.once('SIGUSR2', () => {
+    endWhenQuiet(
+      () => runner.betweenTasks && !assistant.busy,
+      () => process.kill(process.pid, 'SIGTERM'),
+    );
+  });
 
   const host = resolveHost(process.env.HOST);
   const port = Number(process.env.PORT ?? 3000);

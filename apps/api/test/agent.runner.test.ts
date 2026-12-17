@@ -217,6 +217,23 @@ describe('AgentRunner', () => {
     expect(types).toContain('tool_result');
   });
 
+  it('is between tasks only when nothing is in hand, so an update never cuts one off', async () => {
+    const seen: boolean[] = [];
+    const { service, runner } = setup((onReport) => {
+      seen.push(runner.betweenTasks);
+      return scripted(() => {
+        seen.push(runner.betweenTasks);
+        onReport({ ok: true, summary: 'done', warning: false, details: {} });
+      }).session;
+    });
+    service.create(OWNER, READ);
+    expect(runner.betweenTasks).toBe(true);
+    runner.start(OWNER);
+    await until(() => runner.status(OWNER).state === 'idle');
+    expect(seen).toEqual([false, false]);
+    expect(runner.betweenTasks).toBe(true);
+  });
+
   it('fails the task when the agent ends without reporting', async () => {
     const { service, runner } = setup(
       () =>
