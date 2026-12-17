@@ -19,6 +19,8 @@ import { VoiceModule } from './voice/voice.module';
 import { OwnerSessionGuard } from './auth/owner-session.guard';
 import { CsrfGuard } from './auth/csrf.guard';
 import { BootstrapGuard } from './auth/bootstrap.guard';
+import { ProblemsModule } from './problems/problems.module';
+import { ServerProblemFilter } from './problems/server-problems';
 import { MulterExceptionFilter } from './filters/multer-exception.filter';
 
 @Module({
@@ -39,8 +41,11 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     KnowledgeModule,
     DocumentsModule,
     RetrievalModule,
+    ProblemsModule,
   ],
   providers: [
+    // The last one is asked first, so the special filter comes after the general one.
+    { provide: APP_FILTER, useClass: ServerProblemFilter },
     { provide: APP_FILTER, useClass: MulterExceptionFilter },
     // Authentication runs first, then CSRF/origin checks on unsafe methods,
     // then first-launch bootstrap protection on public unsafe methods.

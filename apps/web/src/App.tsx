@@ -4,6 +4,8 @@ import { fetchHealth } from './api/health';
 import { fetchAuthStatus, refreshCsrf } from './api/auth';
 import { AuthView, performSignOut } from './components/AuthView';
 import { HomeView } from './components/HomeView';
+import { ProblemBoundary } from './components/ProblemBoundary';
+import { ProblemsView } from './components/ProblemsView';
 import { LimitsView } from './components/LimitsView';
 import { RulesView } from './components/RulesView';
 import { ScheduleView } from './components/ScheduleView';
@@ -20,6 +22,7 @@ import { CommandRail } from './components/CommandRail';
 import { ExpertsView } from './experts/ExpertsView';
 import { ScreenBar } from './core/AreaNav';
 import { CoreProvider, useCore } from './core/CoreContext';
+import { problems } from './core/problems';
 import { useRoute } from './core/useRoute';
 import { ProviderView } from './components/ProviderView';
 import { SECTIONS } from './sections';
@@ -64,9 +67,12 @@ export function App() {
   // is confirmed so POSTs (drafts, approvals, dispatch, secret key) work.
   useEffect(() => {
     if (auth.kind === 'ready' && auth.status.authenticated) {
-      void refreshCsrf().catch(() => {
-        // A later POST surfaces the missing-token failure explicitly.
-      });
+      void refreshCsrf()
+        // What went wrong before the sign-in can be sent now.
+        .then(() => problems.flush())
+        .catch(() => {
+          // A later POST surfaces the missing-token failure explicitly.
+        });
     }
   }, [auth]);
 
@@ -130,40 +136,43 @@ function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
     <div className="app">
       <CommandRail route={route} onSignOut={onSignOut} />
       <ScreenBar route={route} experts={experts ?? []} />
-      {active === 'home' ? (
-        <main className="main main-bleed">
-          <HomeView />
-        </main>
-      ) : active === 'experts' ? (
-        <main className="main">
-          <ExpertsView />
-        </main>
-      ) : (
-        <main className="main">
-          <header className="screen-head">
-            <h1 className="screen-title">{section?.label}</h1>
-            <p className="screen-lede">{section?.description}</p>
-          </header>
+      <ProblemBoundary key={active}>
+        {active === 'home' ? (
+          <main className="main main-bleed">
+            <HomeView />
+          </main>
+        ) : active === 'experts' ? (
+          <main className="main">
+            <ExpertsView />
+          </main>
+        ) : (
+          <main className="main">
+            <header className="screen-head">
+              <h1 className="screen-title">{section?.label}</h1>
+              <p className="screen-lede">{section?.description}</p>
+            </header>
 
-          {active === 'memory' && <MemoryView />}
-          {active === 'profile' && <ProfileView />}
-          {active === 'documents' && <DocumentsView />}
-          {active === 'cases' && <CasesView />}
-          {active === 'chat' && <ChatView />}
-          {active === 'limits' && <LimitsView />}
-          {active === 'rules' && <RulesView />}
-          {active === 'schedule' && <ScheduleView />}
-          {active === 'tasks' && <TasksView />}
-          {active === 'activity' && <ActivityView />}
-          {active === 'grants' && <GrantsView />}
-          {active === 'approvals' && <ApprovalsView />}
-          {active === 'settings' && (
-            <ProviderView>
-              <HealthPanel health={health} onRefresh={onRefreshHealth} />
-            </ProviderView>
-          )}
-        </main>
-      )}
+            {active === 'memory' && <MemoryView />}
+            {active === 'profile' && <ProfileView />}
+            {active === 'documents' && <DocumentsView />}
+            {active === 'cases' && <CasesView />}
+            {active === 'chat' && <ChatView />}
+            {active === 'limits' && <LimitsView />}
+            {active === 'rules' && <RulesView />}
+            {active === 'schedule' && <ScheduleView />}
+            {active === 'tasks' && <TasksView />}
+            {active === 'activity' && <ActivityView />}
+            {active === 'problems' && <ProblemsView />}
+            {active === 'grants' && <GrantsView />}
+            {active === 'approvals' && <ApprovalsView />}
+            {active === 'settings' && (
+              <ProviderView>
+                <HealthPanel health={health} onRefresh={onRefreshHealth} />
+              </ProviderView>
+            )}
+          </main>
+        )}
+      </ProblemBoundary>
     </div>
   );
 }

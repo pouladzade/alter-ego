@@ -11,6 +11,8 @@ import {
 } from '@alter-ego/storage';
 import { AppModule } from './app.module';
 import { BootstrapSecretService } from './auth/bootstrap-secret';
+import { ProblemLog } from './problems/problem-log';
+import { ProblemLogger } from './problems/server-problems';
 
 /**
  * Held for the entire API process lifetime so a concurrent restore can never
@@ -50,6 +52,9 @@ async function bootstrap(): Promise<void> {
   // restore can never slip past an alive-but-idle API.
   const dataDir = resolveDataDir();
   ensureDataDirPermissions(dataDir);
+  // From here on a crash leaves a trace, also one before the app is up. It still ends the process.
+  const problems = new ProblemLog(dataDir);
+  process.on('uncaughtExceptionMonitor', (error) => problems.addError(error, 'crash'));
   lifecycleLock = acquireLifecycleLock(dataDir);
   // Release the lock on any normal process exit (clean signal-driven shutdown
   // or natural drain). On SIGKILL the OS releases the advisory lock itself.
@@ -57,7 +62,7 @@ async function bootstrap(): Promise<void> {
 
   // An open dashboard keeps a live event stream; without this, stopping would wait for it forever.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    logger: false,
+    logger: new ProblemLogger(problems),
     forceCloseConnections: true,
   });
   // Route SIGTERM/SIGINT to Nest's graceful shutdown so the lock is released

@@ -108,6 +108,16 @@ export class AgentEventRepository {
       .filter((event) => event.data?.['relay'] !== true);
   }
 
+  /** Errors from `iso` on, oldest first; with too many, the newest ones. */
+  errorsSince(iso: string, limit: number): AgentEvent[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM agent_event WHERE type = 'error' AND at >= ? ORDER BY id DESC LIMIT ?`,
+      )
+      .all(iso, limit) as EventRow[];
+    return rows.reverse().map(toEvent);
+  }
+
   /** Highest event id recorded so far; 0 when the log is empty. */
   latestId(): number {
     const row = this.db.prepare('SELECT MAX(id) AS id FROM agent_event').get() as

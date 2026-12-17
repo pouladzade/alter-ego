@@ -15,6 +15,7 @@ import type { ExpertsForChat } from './expert-tools';
 import { buildExpertTools } from './expert-tools';
 import { buildScheduleTools } from './schedule-tools';
 import type { SchedulesForChat } from './schedule-tools';
+import type { ProblemsService } from '../problems/problems.service';
 import type { RetrievalService } from '../retrieval/retrieval.service';
 
 /** One capability the central agent can use. The same services back the manual screens. */
@@ -41,6 +42,7 @@ export interface AssistantDeps {
   /** Absent where no expert can be started, such as the clone test. */
   experts?: ExpertsForChat | null;
   schedules?: SchedulesForChat | null;
+  problems?: Pick<ProblemsService, 'list'> | null;
 }
 
 function withoutProfile(settings: object): Record<string, unknown> {
@@ -56,6 +58,30 @@ function loosened(now: AgentSettings, next: UpdateAgentSettingsInput): string[] 
   if ((next.breakAfter ?? now.breakAfter) > now.breakAfter) out.push('take breaks less often');
   if ((next.breakMinutes ?? now.breakMinutes) < now.breakMinutes) out.push('shorten the break');
   return out;
+}
+
+function problemsTool(
+  ctx: AuthorizationContext,
+  problems: Pick<ProblemsService, 'list'>,
+): ToolSpec {
+  return {
+    name: 'list_problems',
+    description:
+      'What went wrong in the app lately (server, page, work of the experts), each problem once with how often and when. Use it when the owner asks what is broken. The owner sees the same under Control, Problems.',
+    shape: {},
+    run: () =>
+      problems
+        .list(ctx)
+        .slice(0, 30)
+        .map(({ source, message, where, count, lastAt, fresh }) => ({
+          source,
+          message,
+          where,
+          count,
+          lastAt,
+          fresh,
+        })),
+  };
 }
 
 function brief(task: AgentTask): Record<string, unknown> {
@@ -95,6 +121,7 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
   return [
     ...(deps.experts ? buildExpertTools(ctx, deps.experts) : []),
     ...(deps.schedules ? buildScheduleTools(ctx, deps.schedules) : []),
+    ...(deps.problems ? [problemsTool(ctx, deps.problems)] : []),
     {
       name: 'get_profile',
       description: "Read the owner's standing answers (work permit, languages, salary, ...).",

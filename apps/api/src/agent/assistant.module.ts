@@ -3,6 +3,7 @@ import { DocumentsModule } from '../documents/documents.module';
 import { DomainsModule } from '../domains/domains.module';
 import { ExpertsModule } from '../experts/experts.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
+import { ProblemsModule } from '../problems/problems.module';
 import { RetrievalModule } from '../retrieval/retrieval.module';
 import { SchedulesModule } from '../schedules/schedules.module';
 import { AgentModule, DEFAULT_MODEL, resolveClaudePath } from './agent.module';
@@ -33,6 +34,7 @@ const turnRunner: TurnRunner = (input) => {
     RetrievalModule,
     DocumentsModule,
     DomainsModule,
+    ProblemsModule,
   ],
   controllers: [AssistantController],
   providers: [AssistantService, { provide: TURN_RUNNER, useValue: turnRunner }],
