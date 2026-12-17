@@ -1,0 +1,81 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { AgentTask, ExpertField } from '@alter-ego/shared';
+import { ExpertRepository } from '@alter-ego/storage';
+import type { DatabaseConnection } from '@alter-ego/storage';
+import { ExpertRegistry, defaultExpertSources } from './expert-registry';
+import { inputOfTask, taskOfKind } from './task-map';
+
+export interface BriefField {
+  label: string;
+  value: unknown;
+}
+
+/** Everything the agent is told about one task, taken from the expert's files. */
+export interface TaskBrief {
+  expert: string;
+  /** The expert's own instructions.md. */
+  instructions: string;
+  /** The only websites of this expert. */
+  sites: string[];
+  title: string;
+  /** What must be true before the task may be reported as done. */
+  confirm: string;
+  input: BriefField[];
+  /** The owner's settings for this expert; only what the owner has set. */
+  settings: BriefField[];
+  /** Field names of the result, with their titles. */
+  result: { name: string; label: string }[];
+  /** Whether the expert asks for facts about the owner. */
+  usesProfile: boolean;
+}
+
+function labelled(schema: ExpertField | null, values: Record<string, unknown>): BriefField[] {
+  return Object.entries(schema?.properties ?? {}).flatMap(([name, field]) => {
+    const value = values[name];
+    const empty = value === undefined || value === null || value === '';
+    return empty || (Array.isArray(value) && value.length === 0)
+      ? []
+      : [{ label: field.title ?? name, value }];
+  });
+}
+
+/** Turns a queued task into the words of its expert. No expert is named here. */
+@Injectable()
+export class ExpertBriefs {
+  constructor(
+    @Inject(ExpertRegistry) private readonly registry: ExpertRegistry,
+    @Inject(ExpertRepository) private readonly records: ExpertRepository,
+  ) {}
+
+  brief(item: Pick<AgentTask, 'kind' | 'payload'>): TaskBrief {
+    const { expert: id, task: taskId } = taskOfKind(item.kind);
+    const expert = this.registry.get(id);
+    const task = expert?.manifest.tasks.find((t) => t.id === taskId);
+    const schemas = expert?.schemas[taskId];
+    if (!expert || !task || !schemas) {
+      throw new Error('the expert for this task could not be loaded');
+    }
+    return {
+      expert: expert.manifest.name,
+      instructions: expert.instructions.trim(),
+      sites: expert.manifest.sites,
+      title: task.title,
+      confirm: task.confirm,
+      input: labelled(schemas.input, inputOfTask(item.kind, item.payload)),
+      settings: labelled(expert.settings, this.records.getSettings(id) ?? {}),
+      result: Object.entries(schemas.result.properties ?? {}).map(([name, field]) => ({
+        name,
+        label: field.title ?? name,
+      })),
+      usesProfile: expert.manifest.needs.facts.length > 0,
+    };
+  }
+}
+
+/** The same briefs without the Nest container, for tools and tests. */
+export function createExpertBriefs(db: DatabaseConnection, clock: () => Date): ExpertBriefs {
+  const records = new ExpertRepository(db);
+  const registry = new ExpertRegistry(defaultExpertSources({}), records, clock);
+  registry.reload();
+  return new ExpertBriefs(registry, records);
+}

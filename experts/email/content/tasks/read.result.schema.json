@@ -22,6 +22,10 @@
           "summary": {
             "type": "string",
             "title": "Summary"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
           }
         }
       }

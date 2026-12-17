@@ -6,6 +6,7 @@ import {
   LimitRuleRepository,
 } from '@alter-ego/storage';
 import { DATABASE } from '../storage/storage.module';
+import { ExpertBriefs } from './expert-briefs';
 import { ExpertLimits } from './expert-limits';
 import {
   EXPERT_CLOCK,
@@ -14,11 +15,12 @@ import {
   defaultExpertSources,
 } from './expert-registry';
 
-/** The loaded experts and the owner's limits. The agent needs both before it may act. */
+/** The loaded experts, the owner's limits and the task briefs: what the agent needs to act. */
 @Module({
   providers: [
     ExpertRegistry,
     ExpertLimits,
+    ExpertBriefs,
     { provide: EXPERT_SOURCES, useFactory: () => defaultExpertSources() },
     { provide: EXPERT_CLOCK, useValue: () => new Date() },
     {
@@ -41,6 +43,7 @@ import {
   exports: [
     ExpertRegistry,
     ExpertLimits,
+    ExpertBriefs,
     EXPERT_CLOCK,
     ExpertRepository,
     LimitRuleRepository,

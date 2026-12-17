@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import type { CreateAgentTaskInput } from '@alter-ego/shared';
 import {
@@ -8,9 +10,11 @@ import {
   AgentTaskRepository,
   AuditRepository,
   EffectLedgerRepository,
+  ExpertRepository,
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { AgentService } from '../src/agent/agent.service';
+import { createExpertBriefs } from '../src/experts/expert-briefs';
 import { createExpertLimits } from '../src/experts/expert-limits';
 import { AgentRunner } from '../src/agent/agent.runner';
 import { buildTaskPrompt } from '../src/agent/agent-prompt';
@@ -98,8 +102,13 @@ function setup(factory: (onReport: (r: ReportArg) => void, prompt: string) => Ag
     guards.push(req.guard);
     return factory(req.onReport, req.prompt);
   };
-  const runner = new AgentRunner(service, sessionFactory);
-  return { service, runner, prompts, guards };
+  const briefs = createExpertBriefs(db, () => new Date());
+  const runner = new AgentRunner(service, briefs, sessionFactory);
+  const prompt = (input: CreateAgentTaskInput, profile?: string): string => {
+    const task = service.create(OWNER, input);
+    return buildTaskPrompt(task.id, briefs.brief(task), profile);
+  };
+  return { db, service, runner, prompts, guards, prompt };
 }
 type ReportArg = Parameters<Parameters<SessionFactory>[0]['onReport']>[0];
 
@@ -112,29 +121,69 @@ async function until(check: () => boolean, ms = 3000): Promise<void> {
 }
 
 describe('buildTaskPrompt', () => {
-  it('includes the owner answers and the never-guess rule for applications', () => {
-    const { service } = setup(() => scripted(() => undefined).session);
-    const task = service.create(OWNER, APPLY);
-    const prompt = buildTaskPrompt(task);
-    expect(prompt).toContain('work permit = Example Work Permit');
-    expect(prompt).toContain('details.assumed');
-    expect(prompt).toContain('Never invent');
-    expect(prompt).toContain('report_task_result');
-    expect(prompt).toContain('Applied list');
+  const idle = () => scripted(() => undefined).session;
+
+  it('takes the work of an application from the expert file', () => {
+    const prompt = setup(idle).prompt(APPLY);
+    expect(prompt).toContain(
+      readFileSync(join(__dirname, '../../../experts/jobs/content/instructions.md'), 'utf8').trim(),
+    );
+    expect(prompt).toContain('Your task now: Apply to a job');
+    expect(prompt).toContain('Link to the job: https://www.linkedin.com/jobs/view/1/');
+    expect(prompt).toContain('Answers for this job:\n- work permit = Example Work Permit');
+    expect(prompt).toContain("Done means: The job is in LinkedIn's Applied list.");
+    expect(prompt).toContain('/my-items/saved-jobs/?cardType=APPLIED');
+    expect(prompt).toContain('- assumed: Answers it chose itself');
   });
 
-  it('adds the owner profile to the prompt when one is set', () => {
-    const { service } = setup(() => scripted(() => undefined).session);
-    const task = service.create(OWNER, APPLY);
-    expect(buildTaskPrompt(task, 'work permit = Example Work Permit')).toContain(
+  it('puts the rules of the core last, for every kind of task', () => {
+    const f = setup(idle);
+    const mail: CreateAgentTaskInput = {
+      kind: 'gmail_send',
+      payload: { to: 'a@b.example', subject: 'Hello', body: 'First line\nSecond line' },
+    };
+    const search: CreateAgentTaskInput = {
+      kind: 'linkedin_search',
+      payload: { keywords: 'developer', location: 'Berlin', easyApplyOnly: true },
+    };
+    for (const input of [APPLY, READ, mail, search]) {
+      const prompt = f.prompt(input, 'city = Berlin');
+      const rules = prompt.slice(prompt.indexOf('Rules that always apply'));
+      expect(rules).toContain('Never invent');
+      expect(rules).toContain('warning=true');
+      expect(rules).toContain('report_task_result exactly once');
+      expect(rules).not.toContain('city = Berlin');
+      expect(prompt).toContain('read only');
+    }
+  });
+
+  it('gives an email to the agent word for word', () => {
+    const prompt = setup(idle).prompt({
+      kind: 'gmail_send',
+      payload: { to: 'a@b.example', subject: 'Hello', body: 'First line\nSecond line' },
+    });
+    expect(prompt).toContain('use no others:\n- https://mail.google.com/');
+    expect(prompt).toContain('To: a@b.example\nSubject: Hello\nMessage:\nFirst line\nSecond line');
+  });
+
+  it('adds the owner profile when one is set', () => {
+    expect(setup(idle).prompt(APPLY, 'work permit = Example Work Permit')).toContain(
       'About the owner (standing answers, use for forms):\nwork permit = Example Work Permit',
     );
-    expect(buildTaskPrompt(task)).not.toContain('About the owner');
+    expect(setup(idle).prompt(APPLY)).not.toContain('About the owner');
   });
 
-  it('marks read tasks as read only', () => {
-    const { service } = setup(() => scripted(() => undefined).session);
-    expect(buildTaskPrompt(service.create(OWNER, READ))).toContain('read only');
+  it('adds only the settings the owner has saved', () => {
+    const f = setup(idle);
+    expect(f.prompt(READ)).not.toContain('What the owner prefers');
+    new ExpertRepository(f.db).saveSettings(
+      'jobs',
+      { avoid: ['Example Ltd'], note: '' },
+      new Date().toISOString(),
+    );
+    const prompt = f.prompt(APPLY);
+    expect(prompt).toContain('What the owner prefers:\nCompanies to leave out:\n- Example Ltd');
+    expect(prompt).not.toContain('What a good job looks like');
   });
 });
 

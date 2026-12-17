@@ -4,6 +4,7 @@ import type { AgentTask } from '@alter-ego/shared';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
 import { AppException } from '../errors';
+import { ExpertBriefs } from '../experts/expert-briefs';
 import { buildTaskPrompt } from './agent-prompt';
 import type { AgentSession, SessionEvent, SessionFactory } from './agent-session';
 import { SESSION_FACTORY } from './agent-session';
@@ -44,6 +45,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
 
   constructor(
     @Inject(AgentService) private readonly agent: AgentService,
+    @Inject(ExpertBriefs) private readonly briefs: Pick<ExpertBriefs, 'brief'>,
     @Inject(SESSION_FACTORY) private readonly factory: SessionFactory,
     @Optional()
     @Inject(BROWSER_PREPARE)
@@ -164,7 +166,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
     try {
       await this.prepare?.();
       session = this.factory({
-        prompt: buildTaskPrompt(task, this.agent.profile()),
+        prompt: buildTaskPrompt(taskId, this.briefs.brief(task), this.agent.profile()),
         guard: {
           task,
           halted: () => {

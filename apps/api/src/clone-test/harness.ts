@@ -24,6 +24,7 @@ import type { DatabaseConnection } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { AgentRunner } from '../agent/agent.runner';
 import { AgentService } from '../agent/agent.service';
+import { createExpertBriefs } from '../experts/expert-briefs';
 import { createExpertLimits } from '../experts/expert-limits';
 import { AssistantService } from '../agent/assistant.service';
 import type { TurnRunner } from '../agent/assistant-turn';
@@ -97,9 +98,13 @@ export function createHarness(workDir: string, turn: TurnRunner): Harness {
     createExpertLimits(db, () => new Date()),
     () => new Date(),
   );
-  const runner = new AgentRunner(agent, () => {
-    throw new Error('the clone test never starts the browser agent');
-  });
+  const runner = new AgentRunner(
+    agent,
+    createExpertBriefs(db, () => new Date()),
+    () => {
+      throw new Error('the clone test never starts the browser agent');
+    },
+  );
   const knowledge = new KnowledgeService(
     new EntityRepository(db),
     new ClaimRepository(db),

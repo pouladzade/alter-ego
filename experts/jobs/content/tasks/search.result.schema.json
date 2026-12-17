@@ -23,6 +23,14 @@
             "type": "string",
             "format": "uri",
             "title": "Link"
+          },
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "easy_apply": {
+            "type": "boolean",
+            "title": "Easy Apply"
           }
         }
       }

@@ -18,6 +18,7 @@ import {
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { AgentService } from '../src/agent/agent.service';
+import { createExpertBriefs } from '../src/experts/expert-briefs';
 import { createExpertLimits } from '../src/experts/expert-limits';
 import { AgentRunner } from '../src/agent/agent.runner';
 import { AssistantService } from '../src/agent/assistant.service';
@@ -46,9 +47,13 @@ function setup(turn: TurnRunner = async function* () {}) {
     createExpertLimits(db, () => new Date('2026-12-16T10:00:00.000Z')),
     () => new Date('2026-12-16T10:00:00.000Z'),
   );
-  const runner = new AgentRunner(agent, () => {
-    throw new Error('no browser in tests');
-  });
+  const runner = new AgentRunner(
+    agent,
+    createExpertBriefs(db, () => new Date()),
+    () => {
+      throw new Error('no browser in tests');
+    },
+  );
   const knowledge = new KnowledgeService(
     new EntityRepository(db),
     new ClaimRepository(db),

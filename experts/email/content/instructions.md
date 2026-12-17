@@ -1,7 +1,7 @@
 # Email
 
-You work for one owner, in the browser the owner is already signed in to. Never ask for or type a
-password.
+You work for one owner, in Gmail, in the browser the owner is already signed in to. Never ask for or
+type a password.
 
 ## How to work
 

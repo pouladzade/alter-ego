@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AgentTask, CreateAgentTaskInput } from '@alter-ego/shared';
+import type { DatabaseConnection } from '@alter-ego/storage';
 import {
   openDatabase,
   runMigrations,
@@ -19,6 +20,7 @@ import { resolveClaudePath } from '../src/agent/agent.module';
 import { createSdkTurnRunner } from '../src/agent/assistant-turn';
 import { AgentRunner } from '../src/agent/agent.runner';
 import { AgentService } from '../src/agent/agent.service';
+import { createExpertBriefs } from '../src/experts/expert-briefs';
 import { createExpertLimits } from '../src/experts/expert-limits';
 import { browserToolPath, createSdkSessionFactory } from '../src/agent/agent-session';
 import { BrowserGate } from '../src/agent/browser-gate/browser-gate';
@@ -49,9 +51,14 @@ const MAIL: CreateAgentTaskInput = {
   payload: { to: 'hr@example.test', subject: 'My documents', body: 'Hello,\n\nplease see below.' },
 };
 
-function newService(): AgentService {
+function newDatabase(): DatabaseConnection {
   const db = openDatabase(':memory:');
   runMigrations(db, allMigrations);
+  return db;
+}
+
+function newService(): AgentService {
+  const db = newDatabase();
   return new AgentService(
     new AgentTaskRepository(db),
     new AgentEventRepository(db),
@@ -271,6 +278,7 @@ describe.skipIf(MODE !== 'model')('the real agent on made-up pages', () => {
     const tasks = [job(150), MAIL].map((input) => service.create(OWNER, input));
     const runner = new AgentRunner(
       service,
+      createExpertBriefs(newDatabase(), () => new Date()),
       createSdkSessionFactory({
         claudePath,
         model: process.env['ALTER_EGO_AGENT_MODEL'] ?? 'claude-sonnet-5-5',
