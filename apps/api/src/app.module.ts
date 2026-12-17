@@ -10,6 +10,7 @@ import { AuthorityModule } from './authority/authority.module';
 import { DomainsModule } from './domains/domains.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { AgentModule } from './agent/agent.module';
+import { ExpertsModule } from './experts/experts.module';
 import { ProviderModule } from './provider/provider.module';
 import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { VoiceModule } from './voice/voice.module';
@@ -27,6 +28,7 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     DomainsModule,
     ConversationsModule,
     AgentModule,
+    ExpertsModule,
     ProviderModule,
     VoiceModule,
     EmbeddingsModule,

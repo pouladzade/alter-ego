@@ -1,0 +1,435 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import request from 'supertest';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import type {
+  AgentTask,
+  ExpertPage,
+  ExpertSummary,
+  ReportData,
+  TaskCheck,
+} from '@alter-ego/shared';
+import { AppModule } from '../src/app.module';
+import { AgentService } from '../src/agent/agent.service';
+import { EXPERT_SOURCES } from '../src/experts/expert-registry';
+import { DATABASE } from '../src/storage/storage.module';
+import type { DatabaseConnection } from '../src/storage/storage.module';
+import { findBuiltinExpertsDir } from '../src/experts/expert-registry';
+import { setupOwner } from './auth.helpers';
+
+let app: INestApplication;
+let server: Server;
+let origin: string;
+let db: DatabaseConnection;
+let agentService: AgentService;
+let owner: { agent: ReturnType<typeof request.agent>; csrfToken: string };
+let dataDir: string;
+let extraDir: string;
+
+const BUILTIN = join(__dirname, '../../../experts');
+
+beforeAll(async () => {
+  dataDir = mkdtempSync(join(tmpdir(), 'alter-ego-experts-'));
+  process.env.ALTER_EGO_DATA_DIR = dataDir;
+  // The shopping fixture, with one more effect so the rule for signing can be tried.
+  extraDir = mkdtempSync(join(tmpdir(), 'alter-ego-experts-src-'));
+  cpSync(join(__dirname, 'fixtures/experts/shopping'), join(extraDir, 'shopping'), {
+    recursive: true,
+  });
+  const manifestPath = join(extraDir, 'shopping/manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+    expert: { tasks: { id: string; effects: string[] }[] };
+  };
+  manifest.expert.tasks.find((t) => t.id === 'compare')?.effects.push('commit');
+  writeFileSync(manifestPath, JSON.stringify(manifest));
+
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(EXPERT_SOURCES)
+    .useValue([
+      { dir: BUILTIN, builtin: true },
+      { dir: extraDir, builtin: false },
+    ])
+    .compile();
+  app = moduleRef.createNestApplication();
+  app.setGlobalPrefix('api');
+  await app.init();
+  server = app.getHttpServer() as Server;
+  await app.listen(0, '127.0.0.1');
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  db = app.get<DatabaseConnection>(DATABASE);
+  agentService = app.get(AgentService);
+  owner = await setupOwner(server, origin);
+});
+
+afterAll(async () => {
+  await app.close();
+  rmSync(dataDir, { recursive: true, force: true });
+  rmSync(extraDir, { recursive: true, force: true });
+  delete process.env.ALTER_EGO_DATA_DIR;
+});
+
+const get = (path: string) => owner.agent.get(`/api${path}`).set('Origin', origin);
+const send = (method: 'post' | 'put' | 'patch' | 'delete', path: string, body?: unknown) => {
+  const req = owner.agent[method](`/api${path}`)
+    .set('Origin', origin)
+    .set('X-CSRF-Token', owner.csrfToken);
+  return body === undefined ? req : req.send(body as object);
+};
+
+function audits(action: string): number {
+  return (
+    db.prepare('SELECT COUNT(*) AS n FROM audit_log WHERE action = ?').get(action) as { n: number }
+  ).n;
+}
+
+describe('experts routes', () => {
+  it('finds the built-in folder from source', () => {
+    expect(findBuiltinExpertsDir()).toBe(resolve(BUILTIN));
+  });
+
+  it('need the same sign-in and CSRF protection as the other routes', async () => {
+    await request(server).get('/api/experts').expect(401);
+    await owner.agent
+      .patch('/api/experts/jobs')
+      .set('Origin', origin)
+      .send({ on: false })
+      .expect(403);
+    await owner.agent
+      .put('/api/experts/jobs/limits/submit')
+      .set('Origin', origin)
+      .send({ mode: 'ask' })
+      .expect(403);
+  });
+
+  it('lists the experts: built-in ones on, an installed one off', async () => {
+    const res = await get('/experts').expect(200);
+    const list = res.body as ExpertSummary[];
+    expect(list.map((e) => [e.id, e.on])).toEqual([
+      ['email', true],
+      ['jobs', true],
+      ['shopping', false],
+    ]);
+  });
+
+  it('shows the page of the shopping fixture from its files', async () => {
+    const page = (await get('/experts/shopping').expect(200)).body as ExpertPage;
+    expect(page.expert.name).toBe('Shopping');
+    expect(page.tasks.map((t) => t.id).sort()).toEqual(['buy', 'compare']);
+    expect(page.tasks.find((t) => t.id === 'buy')?.input.properties?.['product_url']?.format).toBe(
+      'uri',
+    );
+    expect(page.limits.map((l) => l.effect)).toEqual(['outgoing', 'observe', 'pay', 'commit']);
+    expect(page.limits[0]?.rule).toMatchObject({ mode: 'alone', perDay: 20 });
+    expect(page.limits[0]?.from).toBe('start');
+    expect(page.limits.find((l) => l.effect === 'pay')?.controls).toEqual(['money', 'sites']);
+    expect(page.settings?.values).toEqual({ used: false });
+    expect(page.reports).toEqual([{ id: 'spending', title: 'Spending' }]);
+    expect(page.permissions.sites).toEqual(['shop.example']);
+    await get('/experts/nobody').expect(404);
+  });
+
+  it('cannot start the shopping tasks: no capability runs them, and says so', async () => {
+    await send('patch', '/experts/shopping', { on: true }).expect(200);
+    const input = { input: { product_url: 'https://shop.example/p/1', quantity: 1 } };
+    const started = await send('post', '/experts/shopping/tasks/buy', input).expect(422);
+    expect(JSON.stringify(started.body)).toContain('no capability');
+    const check = (await send('post', '/experts/shopping/tasks/buy/check', input).expect(201))
+      .body as TaskCheck;
+    expect(check.decision).toBe('refuse');
+    expect(check.sentence).toContain('no capability');
+    await send('patch', '/experts/shopping', { on: false }).expect(200);
+  });
+
+  it('checks a form and reports the fields that are wrong', async () => {
+    const check = (
+      await send('post', '/experts/jobs/tasks/apply/check', {
+        input: { job_url: 'not a link' },
+      }).expect(201)
+    ).body as TaskCheck;
+    expect(check.decision).toBe('invalid');
+    expect(check.errors['job_url']).toBeDefined();
+    const unknown = (
+      await send('post', '/experts/jobs/tasks/apply/check', {
+        input: { job_url: 'https://www.linkedin.com/jobs/view/1/', colour: 'red' },
+      }).expect(201)
+    ).body as TaskCheck;
+    expect(unknown.errors['colour']).toBeDefined();
+    const wrongSite = (
+      await send('post', '/experts/jobs/tasks/apply/check', {
+        input: { job_url: 'https://example.com/jobs/1' },
+      }).expect(201)
+    ).body as TaskCheck;
+    expect(wrongSite).toMatchObject({ decision: 'invalid' });
+    expect(wrongSite.errors['job_url']).toBeDefined();
+  });
+
+  it('predicts the answer of the limits, and changes nothing', async () => {
+    const before = agentService.list({
+      principal: 'owner',
+      purpose: 't',
+      grantee: { kind: 'owner', id: 'owner' },
+    }).length;
+    const check = (
+      await send('post', '/experts/email/tasks/send/check', {
+        input: { to: 'a@b.example', subject: 's', body: 'b' },
+      }).expect(201)
+    ).body as TaskCheck;
+    expect(check.decision).toBe('alone');
+    const after = agentService.list({
+      principal: 'owner',
+      purpose: 't',
+      grantee: { kind: 'owner', id: 'owner' },
+    }).length;
+    expect(after).toBe(before);
+  });
+
+  it('queues exactly the task that the agent route queues today', async () => {
+    const viaAgent = (
+      await send('post', '/agent/tasks', {
+        kind: 'linkedin_search',
+        payload: { keywords: 'engineer', location: 'Berlin' },
+      }).expect(201)
+    ).body as AgentTask;
+    const viaExpert = (
+      await send('post', '/experts/jobs/tasks/search', {
+        input: { keywords: 'engineer', location: 'Berlin' },
+      }).expect(201)
+    ).body as AgentTask;
+    expect(viaExpert.kind).toBe(viaAgent.kind);
+    expect(viaExpert.status).toBe('queued');
+    expect(viaExpert.payload).toEqual(viaAgent.payload);
+
+    const apply = (
+      await send('post', '/experts/jobs/tasks/apply', {
+        input: {
+          job_url: 'https://www.linkedin.com/jobs/view/111/',
+          title: 'Engineer',
+          answers: [{ question: 'Notice period', answer: '1 month' }],
+        },
+      }).expect(201)
+    ).body as AgentTask;
+    const sameViaAgent = (
+      await send('post', '/agent/tasks', {
+        kind: 'linkedin_apply',
+        payload: {
+          jobUrl: 'https://www.linkedin.com/jobs/view/112/',
+          title: 'Engineer',
+          answers: { 'Notice period': '1 month' },
+        },
+      }).expect(201)
+    ).body as AgentTask;
+    expect(apply.kind).toBe('linkedin_apply');
+    expect(Object.keys(apply.payload).sort()).toEqual(Object.keys(sameViaAgent.payload).sort());
+    expect(apply.payload['answers']).toEqual({ 'Notice period': '1 month' });
+
+    const mail = (
+      await send('post', '/experts/email/tasks/read', { input: { query: 'from:x' } }).expect(201)
+    ).body as AgentTask;
+    expect(mail.payload).toEqual({ query: 'from:x', maxResults: 10 });
+    const sent = (
+      await send('post', '/experts/email/tasks/send', {
+        input: { to: 'a@b.example', subject: 's', body: 'b' },
+      }).expect(201)
+    ).body as AgentTask;
+    expect(sent.payload).toEqual({ to: 'a@b.example', subject: 's', body: 'b' });
+  });
+
+  it('refuses the same application twice, as the agent route does', async () => {
+    await send('post', '/experts/jobs/tasks/apply', {
+      input: { job_url: 'https://www.linkedin.com/jobs/view/111/' },
+    }).expect(409);
+  });
+
+  it('lists only the tasks of the expert, newest first', async () => {
+    const mail = (await get('/experts/email/tasks').expect(200)).body as AgentTask[];
+    expect(mail.map((t) => t.kind)).toEqual(['gmail_send', 'gmail_read']);
+    const jobs = (await get('/experts/jobs/tasks').expect(200)).body as AgentTask[];
+    expect(jobs.every((t) => t.kind.startsWith('linkedin'))).toBe(true);
+    expect(jobs.length).toBe(4); // two through each route
+    const summary = ((await get('/experts').expect(200)).body as ExpertSummary[]).find(
+      (e) => e.id === 'jobs',
+    );
+    expect(summary?.waiting).toBe(4);
+  });
+
+  it('refuses new starts while an expert is off', async () => {
+    await send('patch', '/experts/email', { on: false }).expect(200);
+    const refused = await send('post', '/experts/email/tasks/read', {
+      input: { query: 'x' },
+    }).expect(409);
+    expect(JSON.stringify(refused.body)).toContain('switched off');
+    const check = (
+      await send('post', '/experts/email/tasks/read/check', { input: { query: 'x' } }).expect(201)
+    ).body as TaskCheck;
+    expect(check.decision).toBe('refuse');
+    await send('patch', '/experts/email', { on: true }).expect(200);
+    await send('patch', '/experts/email', { on: 'yes' }).expect(400);
+    expect(audits('expert.switched')).toBeGreaterThanOrEqual(2);
+  });
+
+  it('saves settings that fit the schema and refuses others', async () => {
+    const page = (
+      await send('put', '/experts/jobs/settings', {
+        values: { work_model: 'Remote', avoid: ['Acme'] },
+      }).expect(200)
+    ).body as ExpertPage;
+    expect(page.settings?.values).toEqual({ work_model: 'Remote', avoid: ['Acme'] });
+    await send('put', '/experts/jobs/settings', { values: { work_model: 'Moon' } }).expect(400);
+    await send('put', '/experts/jobs/settings', { values: { surprise: 1 } }).expect(400);
+    await send('put', '/experts/email/settings', { values: {} }).expect(409);
+    expect(audits('expert.settings')).toBe(1);
+  });
+
+  describe('limits', () => {
+    it('saves the owner’s rule, repeats it as a sentence and audits it', async () => {
+      const money = {
+        mode: 'alone',
+        money: { currency: 'EUR', perAction: 3000, perMonth: 10000 },
+        sites: ['shop.example'],
+      };
+      const page = (await send('put', '/experts/shopping/limits/pay', money).expect(200))
+        .body as ExpertPage;
+      const row = page.limits.find((l) => l.effect === 'pay');
+      expect(row?.from).toBe('expert');
+      expect(row?.rule).toEqual(money);
+      expect(row?.sentence).toBe(
+        'Spends money alone, up to 30.00 EUR each time, at most 100.00 EUR a month, only on shop.example. Otherwise it asks.',
+      );
+      expect(row?.used.money).toEqual({ today: 0, month: 0 });
+      expect(audits('expert.limit.set')).toBe(1);
+    });
+
+    it('goes back to the start', async () => {
+      const page = (await send('delete', '/experts/shopping/limits/pay').expect(200))
+        .body as ExpertPage;
+      const row = page.limits.find((l) => l.effect === 'pay');
+      expect(row).toMatchObject({ from: 'start', rule: { mode: 'ask' } });
+      expect(audits('expert.limit.reset')).toBe(1);
+    });
+
+    it('refuses a control the effect does not have', async () => {
+      await send('put', '/experts/shopping/limits/pay', { mode: 'alone', perDay: 3 }).expect(400);
+      await send('put', '/experts/jobs/limits/submit', {
+        mode: 'alone',
+        money: { currency: 'EUR', perDay: 5 },
+      }).expect(400);
+      await send('put', '/experts/jobs/limits/outgoing', {
+        mode: 'alone',
+        sites: ['x.example'],
+      }).expect(400);
+      await send('put', '/experts/jobs/limits/submit', { mode: 'alone', surprise: true }).expect(
+        400,
+      );
+    });
+
+    it('refuses an effect the expert does not have, and an unknown one', async () => {
+      await send('put', '/experts/shopping/limits/submit', { mode: 'ask' }).expect(404);
+      await send('put', '/experts/shopping/limits/telepathy', { mode: 'ask' }).expect(404);
+    });
+
+    it('never lets signing or accepting be alone', async () => {
+      await send('put', '/experts/shopping/limits/commit', { mode: 'alone' }).expect(400);
+      const ok = (await send('put', '/experts/shopping/limits/commit', { mode: 'ask' }).expect(200))
+        .body as ExpertPage;
+      expect(ok.limits.find((l) => l.effect === 'commit')?.sentence).toBe(
+        'Signs or accepts contracts: asks every time.',
+      );
+    });
+
+    it('edits the one total for all experts through the row `outgoing`', async () => {
+      const total = { mode: 'alone', perDay: 5, minSecondsBetween: 30 };
+      await send('put', '/experts/shopping/limits/outgoing', total).expect(200);
+      const jobs = (await get('/experts/jobs').expect(200)).body as ExpertPage;
+      const row = jobs.limits.find((l) => l.effect === 'outgoing');
+      expect(row).toMatchObject({ from: 'all', rule: total });
+      expect(
+        (
+          db.prepare("SELECT COUNT(*) AS n FROM limit_rule WHERE effect = 'outgoing'").get() as {
+            n: number;
+          }
+        ).n,
+      ).toBe(1);
+      const reset = (await send('delete', '/experts/jobs/limits/outgoing').expect(200))
+        .body as ExpertPage;
+      expect(reset.limits.find((l) => l.effect === 'outgoing')).toMatchObject({
+        from: 'start',
+        rule: { mode: 'alone', perDay: 20, minSecondsBetween: 60 },
+      });
+    });
+
+    it('shows the suggestion of the expert until the owner sets a rule', async () => {
+      const page = (await get('/experts/email').expect(200)).body as ExpertPage;
+      const row = page.limits.find((l) => l.effect === 'communicate');
+      expect(row?.suggestion).toEqual({ mode: 'alone', perDay: 10 });
+      const after = (
+        await send('put', '/experts/email/limits/communicate', {
+          mode: 'alone',
+          perDay: 50,
+        }).expect(200)
+      ).body as ExpertPage;
+      expect(after.limits.find((l) => l.effect === 'communicate')?.suggestion).toBeNull();
+      await send('delete', '/experts/email/limits/communicate').expect(200);
+    });
+  });
+
+  describe('reports', () => {
+    it('counts what the ledger confirmed, from this expert only', async () => {
+      const task = agentService.claim().task as AgentTask;
+      // The oldest queued task is the first one queued above.
+      expect(task.kind).toBe('linkedin_search');
+      agentService.complete(task.id, { summary: 'ok', found: 0 });
+      // Run one application through the gate by hand: permit, then complete.
+      db.prepare("UPDATE agent_task SET status = 'queued' WHERE id = ?").run(task.id);
+      const applyId = (
+        db.prepare("SELECT id FROM agent_task WHERE kind = 'linkedin_apply' LIMIT 1").get() as {
+          id: string;
+        }
+      ).id;
+      db.prepare(
+        "UPDATE agent_task SET status = 'cancelled' WHERE id <> ? AND status = 'queued'",
+      ).run(applyId);
+      const claimed = agentService.claim().task as AgentTask;
+      expect(claimed.id).toBe(applyId);
+      expect(agentService.permit(applyId).ok).toBe(true);
+      agentService.complete(applyId, {
+        summary: 'applied',
+        title: 'Engineer',
+        company: 'Example Ltd',
+        assumed: [{ question: 'Salary', answer: '60000' }],
+      });
+
+      const report = (await get('/experts/jobs/reports/applications').expect(200))
+        .body as ReportData;
+      expect(report.entries).toBe(2); // one confirmed row and one result
+      expect(report.unclear).toBe(0);
+      const first = report.blocks[0];
+      expect(first).toMatchObject({
+        type: 'number',
+        label: 'Applications sent',
+        value: 1,
+        origin: 'app',
+      });
+      expect(report.blocks.find((b) => b.type === 'table')).toMatchObject({
+        origin: 'expert',
+        rows: [{ title: 'Engineer', company: 'Example Ltd' }],
+      });
+      const email = (await get('/experts/email/reports/messages').expect(200)).body as ReportData;
+      expect(email.blocks[0]).toMatchObject({ type: 'number', value: 0 });
+      expect(email.entries).toBe(0);
+    });
+
+    it('serves a standard report when an expert has no report files, and refuses bad requests', async () => {
+      await get('/experts/shopping/reports/spending?month=2026-13').expect(400);
+      await get('/experts/shopping/reports/other').expect(404);
+      const data = (await get('/experts/shopping/reports/spending?month=2026-01').expect(200))
+        .body as ReportData;
+      expect(data.month).toBe('2026-01');
+      expect(data.entries).toBe(0);
+    });
+  });
+});
