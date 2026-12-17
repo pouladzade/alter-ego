@@ -484,6 +484,41 @@ section.facts {
   margin-block: var(--space-3);
 }
 
+.speech-engines {
+  border: 0;
+  margin-block: var(--space-3);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+}
+
+.speech-engines legend {
+  margin-block-end: var(--space-2);
+}
+
+.speech-engine {
+  display: flex;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.speech-engine:has(input:checked) {
+  border-color: var(--accent);
+}
+
+.speech-engine:has(input:disabled) {
+  cursor: not-allowed;
+}
+
+.speech-engine span {
+  display: grid;
+}
+
 /* -------------------------------- responsive ------------------------------ */
 
 @media (max-width: 959px) {

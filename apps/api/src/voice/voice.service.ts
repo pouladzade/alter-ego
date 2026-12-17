@@ -3,9 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { VoiceStatus, VoiceTranscribeResult } from '@alter-ego/shared';
+import type {
+  SpeechChoice,
+  SpeechSettings,
+  VoiceStatus,
+  VoiceTranscribeResult,
+} from '@alter-ego/shared';
+import { AuditRepository } from '@alter-ego/storage';
 import { requireOwner, type AuthorizationContext } from '../authorization/authorization-context';
-import { AppException, transcriptionFailed, unsupportedMediaType } from '../errors';
+import { AppException, transcriptionFailed, unsupportedMediaType, validation } from '../errors';
+import { SpeechToText } from './transcriber';
 import type { Transcriber } from './transcriber';
 import {
   extensionForMediaType,
@@ -35,6 +42,8 @@ export class VoiceService {
   constructor(
     @Inject(TRANSCRIBER) private readonly transcriber: Transcriber,
     @Inject(VOICE_TEMP_DIR) private readonly tempDir: string,
+    @Inject(SpeechToText) private readonly speech: Pick<SpeechToText, 'settings' | 'choose'>,
+    @Inject(AuditRepository) private readonly audit: Pick<AuditRepository, 'record'>,
   ) {
     mkdirSync(this.tempDir, { recursive: true, mode: 0o700 });
   }
@@ -42,6 +51,29 @@ export class VoiceService {
   status(ctx: AuthorizationContext): VoiceStatus {
     requireOwner(ctx);
     return this.transcriber.status();
+  }
+
+  settings(ctx: AuthorizationContext): SpeechSettings {
+    requireOwner(ctx);
+    return this.speech.settings();
+  }
+
+  /** Which engine listens, from the next sentence on. */
+  choose(ctx: AuthorizationContext, choice: SpeechChoice): SpeechSettings {
+    requireOwner(ctx);
+    const refused = this.speech.choose(choice);
+    if (refused !== null) {
+      throw validation(refused);
+    }
+    this.audit.record({
+      actor: 'owner',
+      action: 'voice.engine.chosen',
+      decision: 'allow',
+      targetType: 'voice',
+      targetId: choice.engine,
+      reason: JSON.stringify(choice),
+    });
+    return this.speech.settings();
   }
 
   async transcribe(

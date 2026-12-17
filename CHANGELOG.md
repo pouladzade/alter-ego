@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- A second speech engine, Parakeet: faster and better at understanding what you say, on your own computer.
+  Choose between Parakeet and Whisper in Settings. If one fails, the other takes the sentence.
 - Applications on company websites: choose your CV once under Jobs, Settings, and the clone follows a job without
   Easy Apply to the website of the company, fills in the form and uploads that CV. It makes no accounts, gives
   away no other file, and never applies twice to the same job.

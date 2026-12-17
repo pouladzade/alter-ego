@@ -345,7 +345,7 @@ hands-free mode ([22](22-voice-plan.md)), on top of `GET /api/voice/status` (a c
 `POST /api/voice/transcribe`, which accepts up to 5 MB of raw `audio/webm`,
 `audio/wav` or `audio/ogg` (owner session and CSRF protected) and returns only
 the transcribed text. The audio is written to a private temp directory,
-transcribed by a local `whisper.cpp` process (language detected automatically, English or German), and deleted immediately
+transcribed by a local program, and deleted immediately
 (also on failure); nothing is stored or logged beyond the returned text. WebM
 and Ogg uploads are converted to 16 kHz mono WAV with ffmpeg before
 transcription.
@@ -354,21 +354,38 @@ transcription.
 
 | Variable                     | Default  | Purpose                                                                    |
 | ---------------------------- | -------- | -------------------------------------------------------------------------- |
-| `ALTER_EGO_WHISPER_PATH`     | _unset_  | `whisper.cpp` executable                                                   |
-| `ALTER_EGO_WHISPER_MODEL`    | _unset_  | Whisper model file path                                                    |
+| `ALTER_EGO_PARAKEET_PATH`    | _unset_  | `parakeet-cli` program of `whisper.cpp`                                    |
+| `ALTER_EGO_PARAKEET_MODEL`   | _unset_  | Parakeet model file                                                        |
+| `ALTER_EGO_WHISPER_PATH`     | _unset_  | `whisper-cli` program of `whisper.cpp`                                     |
+| `ALTER_EGO_WHISPER_MODEL`    | _unset_  | Whisper model file                                                         |
 | `ALTER_EGO_FFMPEG_PATH`      | `ffmpeg` | Converts WebM/Ogg audio to WAV before transcribing                         |
-| `ALTER_EGO_WHISPER_LANGUAGE` | `auto`   | Spoken language: `auto` detects English and German, or a code such as `en` |
+| `ALTER_EGO_WHISPER_LANGUAGE` | `auto`   | Language for Whisper until one is chosen in Settings: `auto`, `en` or `de` |
 
-### Installing the engine
+### Two engines, one switch
 
-Needs `ffmpeg`, a C++ compiler and `cmake`. Build `whisper.cpp` from its
-repository (`cmake -B build && cmake --build build --target whisper-cli`),
-download the `ggml-small.bin` model with the script in its `models/` folder,
-compare the file's SHA-1 with the value in `models/README.md`, then export
-`ALTER_EGO_WHISPER_PATH` (the `whisper-cli` binary) and `ALTER_EGO_WHISPER_MODEL`
-before starting the app. Keep the engine outside the repository (for example
-under `~/.alter-ego/voice/`). A test: transcribe the repository's sample clip with
-`whisper-cli --model <model> --language en --file samples/jfk.wav`.
+The owner chooses Parakeet or Whisper in Settings, Voice. It holds from the next sentence. Without a choice the
+first one that is set up is used: Parakeet, then Whisper. If the chosen one fails, the other takes the same
+clip; Settings and the Problems page say so. One engine alone is enough.
+
+Measured on the owner's laptop (2026-12-17, processor only, clips of 3 to 6 seconds, loading the model included):
+Parakeet 0.5 to 0.6 s, Whisper small 4.7 to 5.2 s. Parakeet is therefore started once per clip; nothing stays
+in memory. It uses about 700 MB while it works. Both missed the first language when it changed inside one clip.
+
+The code is in `apps/api/src/voice/`: `engines.ts` (what differs per engine), `transcriber.ts` (choice and
+stepping in), `wav.ts` (conversion), `command.ts` (starting a program). Another engine is one more entry there.
+
+### Installing the engines
+
+Needs `ffmpeg`, a C++ compiler and `cmake`. Keep everything outside the repository (for example under
+`~/.alter-ego/voice/`). Build `whisper.cpp` from its repository:
+`cmake -B build && cmake --build build --target parakeet-cli whisper-cli`.
+
+- **Parakeet:** download `ggml-parakeet-tdt-0.6b-v3-q8_0.bin` (669 MB, CC BY 4.0, by NVIDIA) from
+  `huggingface.co/ggml-org/parakeet-GGUF` and compare its SHA-256 with the one shown there.
+- **Whisper:** download `ggml-small.bin` with the script in the `models/` folder and compare its SHA-1
+  with the value in `models/README.md`.
+
+Set the variables above before starting the app. A test: `parakeet-cli -m <model> -np -f samples/jfk.wav`.
 
 ## Diagnostics and honest capability status
 

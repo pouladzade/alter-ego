@@ -88,7 +88,8 @@ Not planned: wake word, phone or remote access, voice cloning, storing recording
 
 1. Language: English and German, detected automatically (changed 2026-12-16 from
    English only, at the owner's request). `ALTER_EGO_WHISPER_LANGUAGE` can pin one.
-2. Model: Whisper small (about 0.5 GB).
+2. Model: Parakeet v3 (about 0.7 GB) first, Whisper small stays as the second engine. Chosen by the owner on
+   2026-12-17, with a switch in Settings ([16](16-operations.md)); before that only Whisper small.
 3. The owner reviews the transcript in the chat box and sends it; auto-send is an
    off-by-default setting.
 4. No browser speech recognition fallback: audio never goes to a third party.
@@ -96,8 +97,8 @@ Not planned: wake word, phone or remote access, voice cloning, storing recording
 ## As built
 
 - Backend: `POST /api/voice/transcribe` and `GET /api/voice/status`
-  ([16](16-operations.md)); the engine is `whisper.cpp` with the Whisper small
-  multilingual model, installed outside the repository.
+  ([16](16-operations.md)); two exchangeable engines, Parakeet v3 and Whisper small, both run by
+  `whisper.cpp`, installed outside the repository.
 - Web (`apps/web/src/voice/`): one `VoiceDock` used by the board's "Message the
   agent" box (the central agent) and by the Chat screen. Microphone button
   (push to talk, stops by itself 1.5 s after the speaker goes quiet, or after 8 s

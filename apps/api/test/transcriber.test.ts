@@ -1,239 +1,135 @@
-import { describe, it, expect } from 'vitest';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { WhisperCppTranscriber, resolveWhisperOptions } from '../src/voice/transcriber';
-import type { ProcessRunner } from '../src/voice/transcriber';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { ProcessRunner } from '../src/voice/command';
+import { createEngine, defaultLanguage, engineSpecs } from '../src/voice/engines';
+import { SpeechToText } from '../src/voice/transcriber';
+import { createWavConverter } from '../src/voice/wav';
 
-interface RecordedCall {
-  executable: string;
-  args: string[];
-}
-
-function fakeRunner(stdout: string): ProcessRunner & { calls: RecordedCall[] } {
-  const calls: RecordedCall[] = [];
-  return {
-    calls,
-    async run(executable: string, args: string[]): Promise<string> {
-      calls.push({ executable, args });
-      return Promise.resolve(stdout);
-    },
-  };
-}
-
-function failingRunner(failingExecutable: string, code: string | number): ProcessRunner {
-  return {
-    async run(executable: string): Promise<string> {
-      if (executable === failingExecutable) {
-        const err = new Error('failure') as Error & { code: string | number };
-        err.code = code;
-        return Promise.reject(err);
-      }
-      return Promise.resolve('text');
-    },
-  };
-}
-
-function makeFile(name: string): string {
-  const dir = mkdtempSync(join(tmpdir(), 'alter-ego-whisper-'));
-  const path = join(dir, name);
-  writeFileSync(path, 'fixture');
-  return path;
-}
-
-function makeDir(): string {
-  return mkdtempSync(join(tmpdir(), 'alter-ego-whisper-media-'));
-}
-
-describe('resolveWhisperOptions', () => {
-  it('maps environment variables and defaults ffmpeg to its bare name', () => {
-    const options = resolveWhisperOptions({
-      ALTER_EGO_WHISPER_PATH: '/usr/local/bin/whisper-cli',
-      ALTER_EGO_WHISPER_MODEL: '/models/ggml-small.bin',
-    });
-    expect(options).toMatchObject({
-      executable: '/usr/local/bin/whisper-cli',
-      model: '/models/ggml-small.bin',
-      ffmpegPath: 'ffmpeg',
-      timeoutMs: 60_000,
-    });
-  });
-
-  it('reads the language and falls back to auto for anything unexpected', () => {
-    expect(resolveWhisperOptions({ ALTER_EGO_WHISPER_LANGUAGE: 'de' }).language).toBe('de');
-    expect(resolveWhisperOptions({ ALTER_EGO_WHISPER_LANGUAGE: '--bad' }).language).toBe('auto');
-    expect(resolveWhisperOptions({}).language).toBe('auto');
-  });
-
-  it('treats empty or missing engine variables as unset', () => {
-    expect(resolveWhisperOptions({})).toMatchObject({ executable: null, model: null });
-    expect(
-      resolveWhisperOptions({ ALTER_EGO_WHISPER_PATH: '', ALTER_EGO_WHISPER_MODEL: '' }),
-    ).toMatchObject({ executable: null, model: null });
-  });
-
-  it('honours a custom ffmpeg path', () => {
-    expect(resolveWhisperOptions({ ALTER_EGO_FFMPEG_PATH: '/usr/bin/ffmpeg' }).ffmpegPath).toBe(
-      '/usr/bin/ffmpeg',
-    );
-  });
+const folders: string[] = [];
+afterEach(() => {
+  folders.splice(0).forEach((f) => rmSync(f, { recursive: true, force: true }));
 });
 
-describe('WhisperCppTranscriber.status', () => {
-  it('reports not configured when the executable is missing', () => {
-    const transcriber = new WhisperCppTranscriber({
-      executable: null,
-      model: null,
-      ffmpegPath: 'ffmpeg',
-      timeoutMs: 1_000,
+/** Two engines that are set up, with made-up programs; `answers` says what each program does. */
+function setup(answers: Record<string, string | Error> = {}, without: string[] = []) {
+  const dir = mkdtempSync(join(tmpdir(), 'alter-ego-speech-'));
+  folders.push(dir);
+  const file = (name: string): string => {
+    const path = join(dir, name);
+    writeFileSync(path, 'x');
+    return path;
+  };
+  const env: NodeJS.ProcessEnv = {
+    ALTER_EGO_PARAKEET_PATH: file('parakeet-cli'),
+    ALTER_EGO_PARAKEET_MODEL: file('parakeet.bin'),
+    ALTER_EGO_WHISPER_PATH: file('whisper-cli'),
+    ALTER_EGO_WHISPER_MODEL: file('whisper.bin'),
+  };
+  for (const name of without) delete env[name];
+  const calls: { program: string; args: string[] }[] = [];
+  const runner: ProcessRunner = {
+    run: (executable, args) => {
+      const program = executable.split('/').at(-1) ?? '';
+      calls.push({ program, args });
+      if (program === 'ffmpeg') writeFileSync(args.at(-1) ?? '', 'wav');
+      const answer = answers[program] ?? `  ${program} heard this \n`;
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    },
+  };
+  const saved = new Map<string, string>();
+  const speech = new SpeechToText(
+    engineSpecs.map((spec) => createEngine(spec, env, runner)),
+    createWavConverter('ffmpeg', runner),
+    { get: (key) => saved.get(key) ?? null, set: (key, value) => void saved.set(key, value) },
+    defaultLanguage(env),
+    () => new Date('2026-12-17T18:00:00.000Z'),
+  );
+  return { speech, calls, dir, env, file, saved };
+}
+const exit = (code: number): Error => Object.assign(new Error('secret words'), { code });
+
+describe('the engines that turn speech into text', () => {
+  it('uses Parakeet first, and Whisper when the owner chooses it, from the next clip on', async () => {
+    const t = setup();
+    const wav = t.file('clip.wav');
+    await expect(t.speech.transcribe(wav)).resolves.toBe('parakeet-cli heard this');
+    expect(t.speech.settings()).toMatchObject({ active: 'parakeet', chosen: { engine: null } });
+    expect(t.speech.choose({ engine: 'whisper', language: 'de' })).toBeNull();
+    await expect(t.speech.transcribe(wav)).resolves.toBe('whisper-cli heard this');
+    expect(t.calls.map((c) => c.program)).toEqual(['parakeet-cli', 'whisper-cli']);
+    expect(t.calls[0]?.args).not.toContain('--language');
+    expect(t.calls[1]?.args.join(' ')).toContain('--language de');
+    expect(t.calls.every((c) => c.args.at(-1) === wav)).toBe(true);
+  });
+
+  it('lets the other one take the same clip when the chosen one fails, and says so', async () => {
+    const t = setup({ 'parakeet-cli': exit(1) });
+    await expect(t.speech.transcribe(t.file('clip.wav'))).resolves.toBe('whisper-cli heard this');
+    expect(t.speech.settings().lastFailure).toEqual({
+      engine: 'Parakeet',
+      insteadUsed: 'Whisper',
+      reason: 'Parakeet failed (exit code 1)',
+      at: '2026-12-17T18:00:00.000Z',
     });
-    expect(transcriber.status()).toEqual({
+    t.speech.choose({ engine: 'whisper', language: 'auto' });
+    expect(t.speech.settings().lastFailure).toBeNull();
+  });
+
+  it('reports the failure of the chosen one when none works, without what was said', async () => {
+    const t = setup({ 'parakeet-cli': exit(1), 'whisper-cli': exit(2) });
+    await expect(t.speech.transcribe(t.file('clip.wav'))).rejects.toThrow(
+      /^Parakeet failed \(exit code 1\)$/,
+    );
+  });
+
+  it('works with one engine, refuses to choose the other, and says what is missing', () => {
+    const t = setup({}, ['ALTER_EGO_PARAKEET_MODEL']);
+    expect(t.speech.status()).toEqual({ available: true });
+    expect(t.speech.settings().active).toBe('whisper');
+    expect(t.speech.settings().engines[0]).toMatchObject({
       available: false,
-      reason: 'ALTER_EGO_WHISPER_PATH is not set',
+      reason: 'ALTER_EGO_PARAKEET_MODEL is not set',
     });
+    expect(t.speech.choose({ engine: 'parakeet', language: 'auto' })).toContain('not set up');
+    expect(t.speech.choose({ engine: 'nobody', language: 'auto' })).toContain('no speech engine');
+    expect(t.saved.size).toBe(0);
   });
 
-  it('reports not configured when the model is missing', () => {
-    const transcriber = new WhisperCppTranscriber({
-      executable: makeFile('whisper'),
-      model: null,
-      ffmpegPath: 'ffmpeg',
-      timeoutMs: 1_000,
+  it('is off when nothing is set up', async () => {
+    const t = setup({}, ['ALTER_EGO_PARAKEET_PATH', 'ALTER_EGO_WHISPER_PATH']);
+    expect(t.speech.status().available).toBe(false);
+    expect(t.speech.status().reason).toContain('ALTER_EGO_PARAKEET_PATH');
+    await expect(t.speech.transcribe(t.file('clip.wav'))).rejects.toThrow('no speech engine');
+  });
+
+  it('keeps a choice whose engine is gone, and a broken note does no harm', () => {
+    const t = setup();
+    t.speech.choose({ engine: 'parakeet', language: 'auto' });
+    rmSync(t.env['ALTER_EGO_PARAKEET_MODEL'] ?? '');
+    expect(t.speech.settings()).toMatchObject({
+      active: 'whisper',
+      chosen: { engine: 'parakeet' },
     });
-    expect(transcriber.status()).toEqual({
-      available: false,
-      reason: 'ALTER_EGO_WHISPER_MODEL is not set',
-    });
+    t.saved.set('speech', '{broken');
+    expect(t.speech.settings().chosen).toEqual({ engine: null, language: 'auto' });
   });
 
-  it('reports available when executable and model exist', () => {
-    const transcriber = new WhisperCppTranscriber({
-      executable: makeFile('whisper'),
-      model: makeFile('model.bin'),
-      ffmpegPath: 'ffmpeg',
-      timeoutMs: 1_000,
-    });
-    expect(transcriber.status()).toEqual({ available: true });
-  });
-});
-
-describe('WhisperCppTranscriber.transcribe', () => {
-  it('rejects with a clear error when the engine is not configured', async () => {
-    const transcriber = new WhisperCppTranscriber({
-      executable: null,
-      model: null,
-      ffmpegPath: 'ffmpeg',
-      timeoutMs: 1_000,
-    });
-    await expect(transcriber.transcribe('clip.wav')).rejects.toThrow(
-      'ALTER_EGO_WHISPER_PATH is not set',
+  it('converts a recording once for both engines and deletes the converted file', async () => {
+    const t = setup({ 'parakeet-cli': exit(1) });
+    const webm = t.file('clip.webm');
+    await expect(t.speech.transcribe(webm)).resolves.toBe('whisper-cli heard this');
+    expect(t.calls.map((c) => c.program)).toEqual(['ffmpeg', 'parakeet-cli', 'whisper-cli']);
+    expect(existsSync(`${webm}.wav`)).toBe(false);
+    const missing = setup({ ffmpeg: Object.assign(new Error('x'), { code: 'ENOENT' }) });
+    await expect(missing.speech.transcribe(missing.file('clip.webm'))).rejects.toThrow(
+      'ffmpeg executable not found',
     );
   });
 
-  it('transcribes a WAV with the expected arguments and trims the output', async () => {
-    const executable = makeFile('whisper');
-    const model = makeFile('model.bin');
-    const runner = fakeRunner('   hi there  ');
-    const transcriber = new WhisperCppTranscriber(
-      { executable, model, ffmpegPath: 'ffmpeg', timeoutMs: 1_000 },
-      runner,
-    );
-    const wav = makeFile('clip.wav');
-
-    await expect(transcriber.transcribe(wav)).resolves.toBe('hi there');
-    expect(runner.calls).toHaveLength(1);
-    expect(runner.calls[0]?.executable).toBe(executable);
-    expect(runner.calls[0]?.args).toEqual([
-      '--model',
-      model,
-      '--language',
-      'auto',
-      '--no-timestamps',
-      '--file',
-      wav,
-    ]);
-  });
-
-  it('passes a configured language to the engine', async () => {
-    const executable = makeFile('whisper');
-    const model = makeFile('model.bin');
-    const runner = fakeRunner('hallo');
-    const transcriber = new WhisperCppTranscriber(
-      { executable, model, ffmpegPath: 'ffmpeg', timeoutMs: 1_000, language: 'de' },
-      runner,
-    );
-    await transcriber.transcribe(makeFile('clip.wav'));
-    expect(runner.calls[0]?.args.slice(2, 4)).toEqual(['--language', 'de']);
-  });
-
-  it('converts a non-WAV upload with ffmpeg before transcribing, then deletes the converted file', async () => {
-    const executable = makeFile('whisper');
-    const model = makeFile('model.bin');
-    const runner = fakeRunner('converted text');
-    const transcriber = new WhisperCppTranscriber(
-      { executable, model, ffmpegPath: '/usr/bin/ffmpeg', timeoutMs: 1_000 },
-      runner,
-    );
-
-    const dir = makeDir();
-    try {
-      const webm = join(dir, 'clip.webm');
-      const convertedWav = `${webm}.wav`;
-      writeFileSync(webm, Buffer.from([0]));
-      writeFileSync(convertedWav, Buffer.from([0]));
-
-      await expect(transcriber.transcribe(webm)).resolves.toBe('converted text');
-
-      expect(runner.calls).toHaveLength(2);
-      expect(runner.calls[0]?.executable).toBe('/usr/bin/ffmpeg');
-      expect(runner.calls[0]?.args).toEqual([
-        '-y',
-        '-i',
-        webm,
-        '-ar',
-        '16000',
-        '-ac',
-        '1',
-        '-c:a',
-        'pcm_s16le',
-        convertedWav,
-      ]);
-      expect(runner.calls[1]?.executable).toBe(executable);
-      expect(runner.calls[1]?.args.slice(-1)).toEqual([convertedWav]);
-      expect(existsSync(convertedWav)).toBe(false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('reports a clear error when ffmpeg is missing', async () => {
-    const executable = makeFile('whisper');
-    const model = makeFile('model.bin');
-    const transcriber = new WhisperCppTranscriber(
-      { executable, model, ffmpegPath: 'ffmpeg', timeoutMs: 1_000 },
-      failingRunner('ffmpeg', 'ENOENT'),
-    );
-    const dir = makeDir();
-    try {
-      const webm = join(dir, 'clip.webm');
-      writeFileSync(webm, Buffer.from([0]));
-      await expect(transcriber.transcribe(webm)).rejects.toThrow(
-        'ffmpeg executable not found on this system',
-      );
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('reports a clear error when whisper exits non-zero', async () => {
-    const executable = makeFile('whisper');
-    const model = makeFile('model.bin');
-    const transcriber = new WhisperCppTranscriber(
-      { executable, model, ffmpegPath: 'ffmpeg', timeoutMs: 1_000 },
-      failingRunner(executable, 1),
-    );
-    await expect(transcriber.transcribe(makeFile('clip.wav'))).rejects.toThrow(
-      'whisper failed (exit code 1)',
-    );
+  it('takes the language from before only when it is one it can offer', () => {
+    expect(defaultLanguage({ ALTER_EGO_WHISPER_LANGUAGE: 'de' })).toBe('de');
+    expect(defaultLanguage({ ALTER_EGO_WHISPER_LANGUAGE: '--bad' })).toBe('auto');
   });
 });

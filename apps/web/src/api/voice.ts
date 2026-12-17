@@ -1,10 +1,23 @@
 import { voiceStatusSchema, voiceTranscribeResultSchema } from '@alter-ego/shared';
-import type { VoiceStatus, VoiceTranscribeResult } from '@alter-ego/shared';
-import { getJson } from './client';
+import type {
+  SpeechChoice,
+  SpeechSettings,
+  VoiceStatus,
+  VoiceTranscribeResult,
+} from '@alter-ego/shared';
+import { getJson, putJson } from './client';
 import { csrfHeaders } from './client';
 
 export function fetchVoiceStatus(): Promise<VoiceStatus> {
   return getJson<unknown>('/api/voice/status').then((v) => voiceStatusSchema.parse(v));
+}
+
+export function fetchSpeechSettings(): Promise<SpeechSettings> {
+  return getJson<SpeechSettings>('/api/voice/settings');
+}
+
+export function chooseSpeech(choice: SpeechChoice): Promise<SpeechSettings> {
+  return putJson<SpeechSettings>('/api/voice/settings', choice);
 }
 
 /** Sends one recorded clip to the local transcriber. Audio is never stored. */

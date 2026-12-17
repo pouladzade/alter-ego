@@ -8,7 +8,12 @@ import request from 'supertest';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AuthSession, VoiceStatus, VoiceTranscribeResult } from '@alter-ego/shared';
+import type {
+  AuthSession,
+  SpeechSettings,
+  VoiceStatus,
+  VoiceTranscribeResult,
+} from '@alter-ego/shared';
 import { AppModule } from '../src/app.module';
 import { setupOwner, TEST_PASSPHRASE } from './auth.helpers';
 import { TRANSCRIBER, VOICE_TEMP_DIR } from '../src/voice/voice.service';
@@ -197,6 +202,23 @@ describe('voice transcription API', () => {
     } finally {
       transcriber.result = 'hello from the local whisper';
     }
+  });
+
+  it('shows the engines and refuses one that is not set up', async () => {
+    await request(server).get('/api/voice/settings').expect(401);
+    const res = await owner.agent.get('/api/voice/settings').expect(200);
+    const settings = res.body as SpeechSettings;
+    expect(settings.engines.map((e) => e.id)).toEqual(['parakeet', 'whisper']);
+    const put = (body: unknown) =>
+      owner.agent
+        .put('/api/voice/settings')
+        .set('X-CSRF-Token', owner.csrfToken)
+        .set('Origin', origin)
+        .send(body as object);
+    await put({ engine: 'nobody', language: 'auto' }).expect(400);
+    await put({ engine: null, language: 'klingon' }).expect(400);
+    const changed = await put({ engine: null, language: 'de' }).expect(200);
+    expect((changed.body as SpeechSettings).chosen).toEqual({ engine: null, language: 'de' });
   });
 
   it('rejects an oversized upload before reading the body', async () => {

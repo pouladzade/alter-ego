@@ -1,9 +1,11 @@
-import { Controller, Get, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, Put, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import type { VoiceStatus, VoiceTranscribeResult } from '@alter-ego/shared';
+import { speechChoiceSchema } from '@alter-ego/shared';
+import type { SpeechSettings, VoiceStatus, VoiceTranscribeResult } from '@alter-ego/shared';
 import type { AuthenticatedRequest } from '../authorization/authorization-context';
 import { ownerContextFor } from '../authorization/authorization-context';
 import { AppException, unsupportedMediaType } from '../errors';
+import { parse } from '../experts/experts.controller';
 import { VoiceService } from './voice.service';
 import { isAcceptedAudioType, MAX_VOICE_AUDIO_BYTES, normalizeMediaType } from './media';
 
@@ -89,6 +91,19 @@ export class VoiceController {
   @Get('status')
   status(@Req() req: AuthenticatedRequest): VoiceStatus {
     return this.voice.status(ownerContextFor(req, 'voice.status'));
+  }
+
+  @Get('settings')
+  settings(@Req() req: AuthenticatedRequest): SpeechSettings {
+    return this.voice.settings(ownerContextFor(req, 'voice.settings'));
+  }
+
+  @Put('settings')
+  choose(@Req() req: AuthenticatedRequest, @Body() body: unknown): SpeechSettings {
+    return this.voice.choose(
+      ownerContextFor(req, 'voice.settings.change'),
+      parse(speechChoiceSchema, body),
+    );
   }
 
   @Post('transcribe')

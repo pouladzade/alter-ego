@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { VoiceStatus } from '@alter-ego/shared';
 import { fetchVoiceStatus } from '../api/voice';
 import { useSpokenReplies } from '../voice/useSpokenReplies';
+import { SpeechEngineChoice } from './SpeechEngineChoice';
 
 /** Settings panel for voice input: whether local transcription is set up. */
 export function VoiceSettings() {
@@ -34,6 +35,7 @@ export function VoiceSettings() {
         </p>
       )}
       {!status && !error && <p className="notice">Checking voice input…</p>}
+      <SpeechEngineChoice />
       {spoken.supported && (
         <div className="row-actions">
           <label>

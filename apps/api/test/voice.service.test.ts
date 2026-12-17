@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { VoiceStatus } from '@alter-ego/shared';
+import type { SpeechSettings, VoiceStatus } from '@alter-ego/shared';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { VoiceService } from '../src/voice/voice.service';
 import { MAX_VOICE_AUDIO_BYTES } from '../src/voice/media';
@@ -35,7 +35,12 @@ class FakeTranscriber implements Transcriber {
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), 'alter-ego-voice-service-'));
   const transcriber = new FakeTranscriber();
-  const service = new VoiceService(transcriber, dir);
+  const service = new VoiceService(
+    transcriber,
+    dir,
+    { settings: () => ({}) as SpeechSettings, choose: () => null },
+    { record: () => undefined as never },
+  );
   const files = (): string[] => readdirSync(dir);
   return { service, transcriber, dir, files };
 }
