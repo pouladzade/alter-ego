@@ -151,8 +151,9 @@ export class ExpertRepository {
       .run(id, JSON.stringify(definition), at);
   }
 
-  /** Its tasks, ledger and rules stay; only the role itself goes. */
+  /** Its tasks, ledger and rules stay; the role itself and its schedules go. */
   removeRole(id: string): boolean {
+    this.db.prepare('DELETE FROM schedule WHERE expert_id = ?').run(id);
     return this.db.prepare('DELETE FROM expert_role WHERE expert_id = ?').run(id).changes === 1;
   }
 
@@ -204,8 +205,9 @@ export class ExpertRepository {
       .run(id);
   }
 
-  /** Its tasks, ledger and rules stay; only the files go. */
+  /** Its tasks, ledger and rules stay; the files and its schedules go. */
   removePackages(id: string): void {
+    this.db.prepare('DELETE FROM schedule WHERE expert_id = ?').run(id);
     this.db.prepare('DELETE FROM expert_package WHERE expert_id = ?').run(id);
   }
 }

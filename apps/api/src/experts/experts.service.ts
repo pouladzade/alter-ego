@@ -516,6 +516,7 @@ export class ExpertsService {
               confirm: task.confirm,
               input: schema.input,
               result: schema.result,
+              repeats: task.can_start.includes('schedule'),
             },
           ]
         : [];

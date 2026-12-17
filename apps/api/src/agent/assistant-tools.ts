@@ -13,6 +13,8 @@ import type { DomainsService } from '../domains/domains.service';
 import type { KnowledgeService } from '../knowledge/knowledge.service';
 import type { ExpertsForChat } from './expert-tools';
 import { buildExpertTools } from './expert-tools';
+import { buildScheduleTools } from './schedule-tools';
+import type { SchedulesForChat } from './schedule-tools';
 import type { RetrievalService } from '../retrieval/retrieval.service';
 
 /** One capability the central agent can use. The same services back the manual screens. */
@@ -38,6 +40,7 @@ export interface AssistantDeps {
   domains: Pick<DomainsService, 'listGoals' | 'listCases'>;
   /** Absent where no expert can be started, such as the clone test. */
   experts?: ExpertsForChat | null;
+  schedules?: SchedulesForChat | null;
 }
 
 function withoutProfile(settings: object): Record<string, unknown> {
@@ -91,6 +94,7 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
   const settingsPatch = updateAgentSettingsInputSchema.omit({ profile: true });
   return [
     ...(deps.experts ? buildExpertTools(ctx, deps.experts) : []),
+    ...(deps.schedules ? buildScheduleTools(ctx, deps.schedules) : []),
     {
       name: 'get_profile',
       description: "Read the owner's standing answers (work permit, languages, salary, ...).",

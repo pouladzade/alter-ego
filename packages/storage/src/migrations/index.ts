@@ -15,6 +15,7 @@ import { effectLedgerMigration } from './014-effect-ledger';
 import { expertsMigration } from './015-experts';
 import { expertTasksMigration } from './016-expert-tasks';
 import { expertPackagesMigration } from './017-expert-packages';
+import { schedulesMigration } from './018-schedules';
 import type { Migration } from '../migrate';
 
 /** All migrations in the order they must apply. */
@@ -36,4 +37,5 @@ export const allMigrations: Migration[] = [
   expertsMigration,
   expertTasksMigration,
   expertPackagesMigration,
+  schedulesMigration,
 ];

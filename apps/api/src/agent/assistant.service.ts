@@ -8,6 +8,7 @@ import { DocumentsService } from '../documents/documents.service';
 import { DomainsService } from '../domains/domains.service';
 import { ExpertsService } from '../experts/experts.service';
 import { KnowledgeService } from '../knowledge/knowledge.service';
+import { SchedulesService } from '../schedules/schedules.service';
 import { RetrievalService } from '../retrieval/retrieval.service';
 import { buildAssistantTools } from './assistant-tools';
 import { withEarlierTalk } from './earlier-talk';
@@ -40,6 +41,9 @@ export class AssistantService {
     @Optional()
     @Inject(ExpertsService)
     private readonly experts: ExpertsService | null = null,
+    @Optional()
+    @Inject(SchedulesService)
+    private readonly schedules: SchedulesService | null = null,
   ) {}
 
   /** Records the owner's message and answers it in the background. */
@@ -76,6 +80,7 @@ export class AssistantService {
         documents: this.documents,
         domains: this.domains,
         experts: this.experts,
+        schedules: this.schedules,
       }).map((spec) =>
         spec.writes
           ? {

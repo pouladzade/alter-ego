@@ -8,6 +8,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type {
+  ScheduleView,
   AgentTask,
   ExpertCheck,
   ExpertFiles,
@@ -638,9 +639,22 @@ describe('the expert file', () => {
     await get('/experts/my-people/files').expect(404);
   });
 
-  it('stays as it is while one of its tasks runs, and forgets limits of an earlier expert', async () => {
+  it('stays as it is while one of its tasks runs, and forgets limits and times of an earlier expert', async () => {
     await send('post', '/experts/network/copy', { name: 'Busy' }).expect(201);
     await send('patch', '/experts/busy', { on: true }).expect(200);
+    const order = {
+      expert: 'busy',
+      task: 'find',
+      input: { who: 'Recruiters' },
+      when: { kind: 'weekly', days: ['mon'], time: '09:00' },
+    };
+    await request(server).get('/api/schedules').expect(401);
+    await owner.agent.post('/api/schedules').set('Origin', origin).send(order).expect(403);
+    await send('post', '/schedules', { ...order, when: { kind: 'weekly' } }).expect(400);
+    const plan = (await send('post', '/schedules', order).expect(201)).body as ScheduleView;
+    expect(plan.sentence).toBe('Every Monday at 09:00');
+    await send('patch', `/schedules/${plan.id}`, { on: false }).expect(200);
+    expect((await get('/schedules').expect(200)).body).toMatchObject([{ on: false }]);
     await send('put', '/experts/busy/limits/communicate', { mode: 'alone', perDay: 400 }).expect(
       200,
     );
@@ -657,6 +671,7 @@ describe('the expert file', () => {
     const again = (await send('post', '/experts/files', { source: { files } }).expect(201))
       .body as ExpertPage;
     expect(again.limits.find((l) => l.effect === 'communicate')?.rule.perDay).not.toBe(400);
+    expect((await get('/schedules').expect(200)).body).toEqual([]);
     await send('delete', '/experts/busy/files').expect(200);
   });
 });

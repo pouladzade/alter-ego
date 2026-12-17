@@ -42,6 +42,8 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
   private state: RunnerState = 'idle';
   private current: { task: AgentTask; session: AgentSession } | null = null;
   private stopRequested = false;
+  /** Goes up each time work is stopped, so nothing that was waiting starts by itself afterwards. */
+  private stopCount = 0;
 
   constructor(
     @Inject(AgentService) private readonly agent: AgentService,
@@ -64,6 +66,10 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
   status(ctx: AuthorizationContext): RunnerStatus {
     requireOwner(ctx);
     return { state: this.state, taskId: this.current?.task.id ?? null };
+  }
+
+  get stops(): number {
+    return this.stopCount;
   }
 
   /** Starts working through the queue. Returns immediately; the loop runs on. */
@@ -94,6 +100,7 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
       return { state: 'idle', taskId: null };
     }
     this.stopRequested = true;
+    this.stopCount += 1;
     this.state = 'stopping';
     this.agent.recordEvent('status', 'Stop requested by the owner.');
     await this.current?.session.stop();

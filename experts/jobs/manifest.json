@@ -3,7 +3,7 @@
   "format_version": 1,
   "expert": {
     "id": "jobs",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "name": "Jobs",
     "summary": "Finds jobs on LinkedIn and applies with your CV.",
     "icon": "job",
@@ -22,7 +22,8 @@
         "effects": ["observe", "submit", "disclose"],
         "target": "{input.job_url}",
         "exact": ["input.job_url"],
-        "confirm": "The job is in LinkedIn's Applied list."
+        "confirm": "The job is in LinkedIn's Applied list.",
+        "can_start": ["owner", "chat"]
       },
       {
         "id": "search",

@@ -229,7 +229,8 @@ export const expertTaskSchema = z.strictObject({
    */
   writes: z.enum(['nothing', 'input', 'own_words']).optional(),
   confirm: z.string().min(1).max(400),
-  can_start: z.array(z.enum(['owner', 'chat', 'schedule'])).default(['owner', 'chat']),
+  /** Where the task may be started from. Leave out `schedule` when repeating it makes no sense. */
+  can_start: z.array(z.enum(['owner', 'chat', 'schedule'])).default(['owner', 'chat', 'schedule']),
 });
 export type ExpertTask = z.infer<typeof expertTaskSchema>;
 
@@ -410,6 +411,8 @@ export interface ExpertTaskView {
   confirm: string;
   input: ExpertField;
   result: ExpertField;
+  /** Whether it can be done again and again at set times. */
+  repeats: boolean;
 }
 
 export type LimitControl =

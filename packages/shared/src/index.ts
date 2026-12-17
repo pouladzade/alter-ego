@@ -10,3 +10,4 @@ export * from './effect';
 export * from './expert';
 export * from './voice';
 export * from './embeddings';
+export * from './schedule';

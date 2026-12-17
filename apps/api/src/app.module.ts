@@ -12,6 +12,7 @@ import { ConversationsModule } from './conversations/conversations.module';
 import { AgentModule } from './agent/agent.module';
 import { AssistantModule } from './agent/assistant.module';
 import { ExpertsModule } from './experts/experts.module';
+import { SchedulesModule } from './schedules/schedules.module';
 import { ProviderModule } from './provider/provider.module';
 import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { VoiceModule } from './voice/voice.module';
@@ -30,6 +31,7 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     ConversationsModule,
     AgentModule,
     ExpertsModule,
+    SchedulesModule,
     AssistantModule,
     ProviderModule,
     VoiceModule,

@@ -118,6 +118,13 @@ export class AgentService {
     return this.tasks.list().map((task) => this.withAbout(this.withHold(this.withEffect(task))));
   }
 
+  /** One task as the list shows it, or null. */
+  find(ctx: AuthorizationContext, id: string): AgentTask | null {
+    requireOwner(ctx);
+    const task = this.tasks.get(id);
+    return task ? this.withAbout(this.withHold(this.withEffect(task))) : null;
+  }
+
   /**
    * The owner allows this one task although a limit asks first or is used up. It
    * never overrides a block, the pause or the break.
