@@ -3,7 +3,8 @@
 Last updated **2026-12-17**. Verified completion vs in-progress vs blocked.
 Never mark a stage complete on plans or claims alone — only on observed evidence
 (tests, demos, measurements). Canonical stage/gate definitions:
-[`../12-roadmap-validation.md`](../12-roadmap-validation.md).
+[`../12-roadmap-validation.md`](../12-roadmap-validation.md). Open work: the private board,
+[alter-ego](https://github.com/users/pouladzade/projects/1).
 
 ## Legend
 

@@ -1,7 +1,7 @@
 # 25 — Backlog and work tracking
 
 How work is tracked. It applies to the owner, the lead agent and any worker agent.
-GitHub is the single place for it: one private **Project** ("alter-ego") is the board and
+GitHub is the single place for it: one private **Project** ([alter-ego](https://github.com/users/pouladzade/projects/1)) is the board and
 holds every item, **Issues** are the items being built, **pull requests** are the work.
 
 An item starts as a **draft** on the private board. It becomes a public issue only when

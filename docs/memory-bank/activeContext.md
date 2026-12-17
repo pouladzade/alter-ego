@@ -15,7 +15,9 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 - **Design written, nothing built:** [26](../26-file-system.md) (file system, `.ego`,
   `.vault`, `.expert`), [27](../27-expert-platform.md) (experts, effects, limits), [28](../28-expert-specification.md) (the expert contract), and a new
   seven-phase roadmap ([12](../12-roadmap-validation.md)). All affected documents were updated
-  on branch `docs/clone-architecture`. Not merged; no issues created yet.
+  on branch `docs/clone-architecture`. Not merged.
+- **Open work is on the private board** ([alter-ego](https://github.com/users/pouladzade/projects/1), created 2026-12-17, 25 drafts). This file
+  keeps no task list ([25](../25-backlog-practice.md)).
 - **Architecture review findings** that phase 1 must close are listed in
   [20](../20-browser-agent.md) under "Known gaps". Until then do not leave the runner
   unattended. Other findings: text after the first 512 tokens of a page is invisible to
@@ -25,7 +27,6 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   interrupt that ([20](../20-browser-agent.md), [27](../27-expert-platform.md)).
 - **All documents were reviewed together on 2026-12-17** and made consistent: one home per topic
   (table in [`../README.md`](../README.md)), generated expert pages, one format for limits.
-- **Next:** owner approval of the specification, then phase 1: the limit gate and the ledger.
 
 ## State on 2026-12-16, end of day
 
@@ -34,9 +35,7 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   installed as a Snap has no speech voices (sandbox); Chrome works. Not verified with
   real audio. Option if wanted: local server-side speech so any browser works.
 - **Released:** PR #9 merged and 0.2.0 tagged and published on 2026-12-16 (PR #14
-  bumped the version). `main` is the working base. Still needing the owner: retiring
-  the self-hosted runner, history cleanup of an old local path, deleting stale
-  remote branches.
+  bumped the version). `main` is the working base.
 - **Standing rules from the owner:** the worker CLI gets no new tasks, the lead
   implements ([23](../23-claude-cline-workflow.md)); always update this memory bank;
   no AI text in commits; live actions only through the app's Agent board.
@@ -64,7 +63,7 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   0.93 (paraphrase) and 0.94 (exact terms) on a synthetic bilingual set, same as
   the spike. A 0.80 minimum similarity (measured) drops off-topic matches. Not done: tuning
   the keyword/vector mix on a real corpus. Settings panels checked in a browser.
-  The owner still has to press "Download model" in Settings on their own data.
+  The model is downloaded from Settings; not yet done on the owner's own data.
 
 ## Cortex design foundation (task 06, branch feat/cortex-foundation) — Done (verified)
 
