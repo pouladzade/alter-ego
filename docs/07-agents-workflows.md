@@ -118,9 +118,24 @@ outcome.
 
 ## Scheduling
 
-A local scheduler starts runs at requested times, enforces per-goal budgets,
-and honors pause/stop from the UI. Time zones come from the owner profile. No
-cross-machine scheduling is in scope initially.
+Built 2026-12-17. The owner says what should happen by itself, in the chat ("every morning at 9, look for
+new jobs") or with "At set times" in the start form of an expert. A clock in the API looks every 20 seconds
+(`apps/api/src/schedules/`).
+
+- **When:** on chosen days at a time, every few hours, or one time. Times are the local time of the computer,
+  so nine stays nine when the clocks change. (Counts per day still follow UTC.)
+- **At its time** the task goes into the same queue as if the owner had pressed the button, and the runner
+  starts with everything that waits there. Limits, questions, the switch of the expert and autopilot hold as always. A
+  schedule never gives an expert more than it has.
+- **Never twice:** the next time is written before anything starts. While the last one is still open, no second
+  one is added.
+- **Missed times** (computer off, or autopilot off) are made up for once, unless the next time is less than an hour away.
+- **Stop** stays stop: what the clock queued earlier does not start again by itself before its next time. After a
+  break it tries again every five minutes. With the count of today used up it waits for its next time.
+- **Afterwards** the clone says in the conversation how it went.
+- A task whose file leaves `schedule` out of `can_start` cannot be repeated, such as applying to one job.
+
+Not built: budgets per goal, and schedules that run on another computer.
 
 ## Failure semantics
 

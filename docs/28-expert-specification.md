@@ -95,7 +95,7 @@ An unknown field stops the install, so a spelling mistake cannot hide a request.
 | `writes`    | What the task may type: `nothing`, only its `input`, or `own_words`                                   |
 | `each`      | For a task that does the same action several times: `max` and the `link` that marks one item          |
 | `confirm`   | How success is proven. Seeing a button disappear is not proof                                         |
-| `can_start` | Who may start it. Default: `owner` and `chat`                                                         |
+| `can_start` | Where it may be started from: `owner`, `chat`, `schedule`. Default: all three                         |
 
 **Target.** A template may use `{input.…}`, and `{today}` and `{content}`, which the core fills in.
 With `{today}` the same thing can be repeated on another day. With `{content}`, the hash of what is

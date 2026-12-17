@@ -148,7 +148,8 @@ changed. The agent is one resumable Claude Agent SDK conversation. Its tools
 (`apps/api/src/agent/assistant-tools.ts`) are: read and update the profile,
 list, add and cancel tasks, runner status, start and stop, read and change the
 limits and autopilot switch, read the recent log, and `tell_browser_agent`,
-which relays an instruction to the browser agent while it works. Only that last
+which relays an instruction to the browser agent while it works. It also uses the experts, writes down rules,
+makes roles, and plans what should happen regularly ([07](07-agents-workflows.md), Scheduling). Only that last
 tool reaches the browser agent; plain chat never does. Replies, tool calls and
 errors appear in the same live timeline as the browser agent's steps (replies
 carry `source: assistant` and no task id).
@@ -176,6 +177,7 @@ exception is Stop, which accepts any request from this app's own page.
 | `POST /api/agent/tasks/:id/approve`                   | The owner allows one task that a limit holds                     |
 | `POST /api/agent/tasks/:id/settle`                    | The owner says whether an unclear one was sent                   |
 | `GET/PATCH /api/agent/settings`                       | Autopilot switch, limits, profile                                |
+| `GET/POST /api/schedules`, `PATCH/DELETE .../:id`     | What happens by itself at set times                              |
 | `GET /api/agent/runner`, `POST .../start`, `.../stop` | Runner status, start, stop                                       |
 | `GET /api/agent/events`, `GET .../events/stream`      | Event log (filters `afterId`, `taskId`, `limit`) and live stream |
 | `POST /api/agent/chat`                                | Owner message to the central agent                               |

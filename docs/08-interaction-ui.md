@@ -8,13 +8,13 @@ not an implemented product feature.
 The app is one clone with experts, not one tool. Every thing has one place; nothing is shown
 twice.
 
-| Place         | What it contains                                                                       |
-| ------------- | -------------------------------------------------------------------------------------- |
-| **Home**      | The living core, the installed experts around it, and one conversation                 |
-| **Experts**   | One space per installed expert: start, results, limits, settings, reports, access      |
-| **Knowledge** | Memory, About you, documents, cases, and the earlier chats                             |
-| **Control**   | The total of all experts, rules for all of them, all tasks, activity, access, settings |
-| **Needs you** | Only what waits for the owner's decision                                               |
+| Place         | What it contains                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| **Home**      | The living core, the installed experts around it, and one conversation                               |
+| **Experts**   | One space per installed expert: start, results, limits, settings, reports, access                    |
+| **Knowledge** | Memory, About you, documents, cases, and the earlier chats                                           |
+| **Control**   | The total of all experts, rules for all of them, the schedule, all tasks, activity, access, settings |
+| **Needs you** | Only what waits for the owner's decision                                                             |
 
 ```mermaid
 flowchart TD
@@ -68,6 +68,10 @@ install ([28](28-expert-specification.md), section 8).
 
 **Rules** (Control, and a tab of every expert) — sentences the clone follows, for all experts or for one,
 marked "followed, not guaranteed" ([28](28-expert-specification.md), section 8).
+
+**Schedule** (Control, and under the start form of every expert) — what happens by itself, in words ("Every
+weekday at 09:00"), with the next time, how the last time went, a switch, Change and Delete. New ones come from
+the conversation or from "At set times" in the start form ([07](07-agents-workflows.md), Scheduling).
 
 **Earlier chats** (Knowledge) — the older conversations of the Codex connection
 ([17](17-provider-execution.md)). It stays until its content moves into the one conversation.

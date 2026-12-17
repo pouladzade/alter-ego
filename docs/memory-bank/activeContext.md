@@ -49,6 +49,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   30-second maximum of the wait tool and is fixed in the words of the gate and the core rules. Home shows the whole
   conversation; steps and messages are counted apart; after a restart the last 30 messages go into the first turn
   (`earlier-talk.ts`).
+- **Schedules (2026-12-17, branch `feat/schedules`, local):** `apps/api/src/schedules/` with a 20-second clock, table
+  `schedule` (migration 018), routes, four chat tools, "At set times" in the start form and a Schedule page. The clock
+  acts with `standingOrderContext`, only for rows an owner context wrote. Checked with made-up time in tests, the
+  pages in a throwaway copy, and the real chat model on made-up data. Not yet seen: a scheduled run on a real site.
 - **Not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,
   `.vault`, `.expert`), [27](../27-expert-platform.md) (experts, effects, limits), [28](../28-expert-specification.md) (the expert contract), and a new
   seven-phase roadmap ([12](../12-roadmap-validation.md)). All affected documents were updated

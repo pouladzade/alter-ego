@@ -8,6 +8,9 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Schedules: tell the clone what to do regularly, such as "every morning at 9, look for new jobs", or choose
+  "At set times" when you start a task. Control has a Schedule page with the next times. Afterwards the clone
+  says in the conversation how it went.
 - Sound on or off in the header of every page. Off stops the voice at once.
 - Network: an expert that finds relevant people on LinkedIn and connects you with them. It chooses the
   people itself, inside your limits, and never asks the same person twice.
