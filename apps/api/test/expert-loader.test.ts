@@ -338,7 +338,7 @@ describe('the registry', () => {
         .all()
         .map((e) => e.manifest.id)
         .sort(),
-    ).toEqual(['email', 'jobs', 'shopping']);
+    ).toEqual(['email', 'jobs', 'network', 'shopping']);
     expect(registry.skipped.map((s) => s.folder)).toEqual(['broken']);
     expect(records.get('jobs')?.on).toBe(true);
     expect(records.get('shopping')?.on).toBe(false);

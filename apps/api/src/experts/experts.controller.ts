@@ -4,11 +4,14 @@ import type {
   ExpertPage,
   ExpertSummary,
   ExpertTaskItem,
+  GeneralRules,
   ReportData,
   TaskCheck,
 } from '@alter-ego/shared';
 import {
   expertSettingsInputSchema,
+  roleDefinitionSchema,
+  rulesInputSchema,
   startExpertTaskInputSchema,
   switchExpertInputSchema,
 } from '@alter-ego/shared';
@@ -36,6 +39,44 @@ export class ExpertsController {
   @Get()
   list(@Req() req: AuthenticatedRequest): ExpertSummary[] {
     return this.experts.list(ownerContextFor(req, 'experts.list'));
+  }
+
+  /** Makes a new role from the owner's form. The owner pressed the button, so it starts on. */
+  @Post()
+  createRole(@Req() req: AuthenticatedRequest, @Body() body: unknown): ExpertPage {
+    return this.experts.createRole(
+      ownerContextFor(req, 'experts.role'),
+      parse(roleDefinitionSchema, body),
+      true,
+    );
+  }
+
+  @Put(':id/role')
+  changeRole(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): ExpertPage {
+    return this.experts.changeRole(
+      ownerContextFor(req, 'experts.role'),
+      id,
+      parse(roleDefinitionSchema, body),
+    );
+  }
+
+  @Delete(':id/role')
+  removeRole(@Req() req: AuthenticatedRequest, @Param('id') id: string): ExpertSummary[] {
+    return this.experts.removeRole(ownerContextFor(req, 'experts.role'), id);
+  }
+
+  @Put(':id/rules')
+  rules(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): ExpertPage {
+    const { rules } = parse(rulesInputSchema, body);
+    return this.experts.saveRules(ownerContextFor(req, 'experts.rules'), id, rules);
   }
 
   @Get(':id')
@@ -120,5 +161,22 @@ export class ExpertsController {
       throw validation('month must be text');
     }
     return this.experts.report(ownerContextFor(req, 'experts.report'), id, report, month);
+  }
+}
+
+/** The rules that hold for every expert and for the chat. */
+@Controller('rules')
+export class RulesController {
+  constructor(private readonly experts: ExpertsService) {}
+
+  @Get()
+  read(@Req() req: AuthenticatedRequest): GeneralRules {
+    return this.experts.generalRules(ownerContextFor(req, 'rules.read'));
+  }
+
+  @Put()
+  save(@Req() req: AuthenticatedRequest, @Body() body: unknown): GeneralRules {
+    const { rules } = parse(rulesInputSchema, body);
+    return this.experts.saveGeneralRules(ownerContextFor(req, 'rules.save'), rules);
   }
 }

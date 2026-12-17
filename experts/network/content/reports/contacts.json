@@ -1,0 +1,35 @@
+{
+  "id": "contacts",
+  "title": "Invitations",
+  "period": "month",
+  "blocks": [
+    {
+      "type": "number",
+      "label": "Invitations sent",
+      "source": "ledger",
+      "task": "connect"
+    },
+    {
+      "type": "limit",
+      "effect": "communicate"
+    },
+    {
+      "type": "chart",
+      "kind": "bar",
+      "title": "Invitations per week",
+      "source": "ledger",
+      "by": "week"
+    },
+    {
+      "type": "table",
+      "title": "Whom you invited",
+      "source": "results",
+      "task": "connect",
+      "columns": ["people"]
+    },
+    {
+      "type": "text",
+      "text": "An invitation counts when LinkedIn shows it as pending, or the agent checked it."
+    }
+  ]
+}

@@ -113,6 +113,7 @@ describe('experts routes', () => {
     expect(list.map((e) => [e.id, e.on])).toEqual([
       ['email', true],
       ['jobs', true],
+      ['network', true],
       ['shopping', false],
     ]);
   });
@@ -470,5 +471,79 @@ describe('experts routes', () => {
       expect(data.month).toBe('2026-01');
       expect(data.entries).toBe(0);
     });
+  });
+});
+
+describe('roles and rules of the owner', () => {
+  const role = {
+    name: 'Recruiting contact',
+    duty: 'Keeps in touch with hiring managers. Friendly and short.',
+    sites: ['www.linkedin.com'],
+    may: ['communicate'],
+    mode: 'alone',
+    perDay: 4,
+  };
+
+  it('makes a role with its own page, limits and task, and runs it like any expert', async () => {
+    const page = (await send('post', '/experts', role).expect(201)).body as ExpertPage;
+    expect(page.expert).toMatchObject({ id: 'recruiting-contact', on: true, version: '1.0.0' });
+    expect(page.expert.summary).toBe('Keeps in touch with hiring managers.');
+    expect(page.limits.find((l) => l.effect === 'communicate')?.rule).toEqual({
+      mode: 'alone',
+      perDay: 4,
+    });
+    const task = (
+      await send('post', '/experts/recruiting-contact/tasks/work', {
+        input: { what: 'Connect with two people', count: 2 },
+      }).expect(201)
+    ).body as AgentTask;
+    expect(task).toMatchObject({ kind: 'expert_task', about: { expertName: role.name } });
+    const tooMany = { input: { what: 'x', count: 500 } };
+    await send('post', '/experts/recruiting-contact/tasks/work', tooMany).expect(400);
+
+    // A limit set on the Limits page is not loosened by a change of the words.
+    const strict = { mode: 'blocked', perDay: 1 };
+    const limited = (
+      await send('put', '/experts/recruiting-contact/limits/communicate', strict).expect(200)
+    ).body as ExpertPage;
+    const reworded = { ...limited.role, duty: 'Writes short messages.' };
+    const kept = (await send('put', '/experts/recruiting-contact/role', reworded).expect(200))
+      .body as ExpertPage;
+    expect(kept.limits.find((l) => l.effect === 'communicate')?.rule).toEqual(strict);
+
+    const changed = (
+      await send('put', '/experts/recruiting-contact/role', {
+        ...role,
+        duty: 'Only looks.',
+      }).expect(200)
+    ).body as ExpertPage;
+    expect(changed.expert).toMatchObject({ version: '1.2.0', summary: 'Only looks.' });
+
+    await send('delete', '/experts/recruiting-contact/role').expect(200);
+    await get('/experts/recruiting-contact').expect(404);
+    const left = ((await get('/agent/tasks').expect(200)).body as AgentTask[]).find(
+      (t) => t.id === task.id,
+    );
+    expect(left?.status).toBe('cancelled');
+  });
+
+  it('refuses a role without a website, and does not change experts that came with the app', async () => {
+    await send('post', '/experts', { ...role, sites: ['not a host'] }).expect(400);
+    await send('post', '/experts', { ...role, may: ['pay'] }).expect(400);
+    await send('put', '/experts/jobs/role', role).expect(409);
+    await send('delete', '/experts/jobs/role').expect(409);
+  });
+
+  it('keeps rules for one expert and for all', async () => {
+    await send('put', '/rules', { rules: ['Be polite'] }).expect(200);
+    const page = (
+      await send('put', '/experts/jobs/rules', { rules: ['Never apply at Example GmbH'] }).expect(
+        200,
+      )
+    ).body as ExpertPage;
+    expect(page.rules).toEqual({ own: ['Never apply at Example GmbH'], general: ['Be polite'] });
+    await send('put', '/rules', { rules: [''] }).expect(400);
+    expect((await get('/rules').expect(200)).body).toEqual({ rules: ['Be polite'] });
+    expect(audits('expert.rules')).toBe(2);
   });
 });

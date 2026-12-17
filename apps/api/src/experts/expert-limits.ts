@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AgentTaskKind, ExpertEffect } from '@alter-ego/shared';
+import type { AgentTask, AgentTaskKind, ExpertEffect, TaskAbout } from '@alter-ego/shared';
 import { OUTGOING_EFFECTS, expertEffectSchema } from '@alter-ego/shared';
 import {
   ExpertActivityRepository,
@@ -11,7 +11,9 @@ import type { LoadedExpert } from './expert-loader';
 import { ExpertRegistry, defaultExpertSources } from './expert-registry';
 import { evaluateLimits, NO_USAGE } from './limit-evaluator';
 import type { Usage, Usages, Verdict } from './limit-evaluator';
-import { taskOfKind } from './task-map';
+import { inputOfTask, taskOf, taskOfRow } from './task-map';
+import { aboutOf, canCarryOut, planOf } from './task-plan';
+import type { TaskPlan } from './task-plan';
 
 const DAY_MS = 86_400_000;
 
@@ -73,7 +75,7 @@ export class ExpertLimits {
     now: Date,
     ignorePace = false,
   ): Verdict {
-    const { expert: id, task: taskId } = taskOfKind(kind);
+    const { expert: id, task: taskId } = taskOf(kind, payload);
     const expert = this.registry.get(id);
     const task = expert?.manifest.tasks.find((t) => t.id === taskId);
     if (!expert || !task) {
@@ -101,6 +103,28 @@ export class ExpertLimits {
     });
   }
 
+  /** How an `expert_task` is carried out, from the expert's files; null when it cannot be. */
+  plan(kind: AgentTaskKind, payload: Record<string, unknown>, now: Date): TaskPlan | null {
+    if (kind !== 'expert_task') {
+      return null;
+    }
+    const { expert: id, task: taskId } = taskOf(kind, payload);
+    const expert = this.registry.get(id);
+    const task = expert?.manifest.tasks.find((t) => t.id === taskId);
+    return expert && task && canCarryOut(expert.manifest, task)
+      ? planOf(expert, task, inputOfTask(kind, payload), now)
+      : null;
+  }
+
+  /** How an `expert_task` is shown; null for the fixed kinds and for a removed expert. */
+  about(task: AgentTask): TaskAbout | null {
+    if (task.kind !== 'expert_task') {
+      return null;
+    }
+    const expert = this.registry.get(taskOf(task.kind, task.payload).expert);
+    return expert ? aboutOf(expert, task) : null;
+  }
+
   /** Use so far: this expert per effect, and all outgoing actions of all experts together. */
   usages(expert: LoadedExpert, now: Date): Usages {
     const from = new Date(
@@ -109,7 +133,7 @@ export class ExpertLimits {
     const rows = this.activity.ledgerRows(from.toISOString(), '9999-12-31T00:00:00.000Z');
     const effectRows = new Map<ExpertEffect, ActivityLedgerRow[]>();
     for (const row of rows) {
-      const owner = taskOfKind(row.kind);
+      const owner = taskOfRow(row);
       if (owner.expert !== expert.manifest.id) continue;
       const task = expert.manifest.tasks.find((t) => t.id === owner.task);
       const effect = task ? mainEffect(task.effects) : null;

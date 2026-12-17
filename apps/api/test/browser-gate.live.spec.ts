@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AgentTask, CreateAgentTaskInput } from '@alter-ego/shared';
+import type { AgentTask, CreateAgentTaskInput, ExpertTaskInput } from '@alter-ego/shared';
 import type { DatabaseConnection } from '@alter-ego/storage';
 import {
   openDatabase,
@@ -78,7 +78,9 @@ function openTool(service: AgentService, task: AgentTask, cdpEndpoint: string) {
     {
       task,
       halted: () => null,
-      permit: () => service.permit(task.id),
+      plan: service.plan(task),
+      observed: (key) => service.observed(task.id, key),
+      permit: (seen) => service.permit(task.id, seen),
       release: (note) => service.release(task.id, note),
     },
     dir,
@@ -155,7 +157,12 @@ afterAll(async () => {
   if (MODE) await sites.stop();
 });
 
-function begin(service: AgentService, input: CreateAgentTaskInput): AgentTask {
+const connect = (count: number, who: string): ExpertTaskInput => ({
+  kind: 'expert_task',
+  payload: { expert: 'network', task: 'connect', input: { who, count } },
+});
+
+function begin(service: AgentService, input: CreateAgentTaskInput | ExpertTaskInput): AgentTask {
   service.create(OWNER, input);
   const { task } = service.claim();
   if (!task) throw new Error('nothing to do');
@@ -226,6 +233,22 @@ describe.skipIf(!MODE)('gate with the real browser tool on made-up pages', () =>
     },
     60_000,
   );
+
+  it('connects with one person from the files of an expert, and no more than asked', async () => {
+    const service = newService();
+    service.updateSettings(OWNER, { pacingSeconds: 0 });
+    const task = begin(service, connect(1, 'recruiters'));
+    const t = openTool(service, task, sites.cdpEndpoint);
+    await t.step('navigate', { url: 'https://www.linkedin.com/search/results/people/?keywords=x' });
+    expect(await t.step('click', { target: t.ref('Follow Ben') })).toContain('outside this task');
+    expect(await t.step('click', { target: t.ref('Invite Ben') })).toBe('');
+    expect(await t.step('click', { target: t.ref('Send without a note') })).toBe('');
+    await t.step('snapshot');
+    expect(service.list(OWNER)[0]?.effectState).toBe('confirmed');
+    expect(await t.step('click', { target: t.ref('Invite Lena') })).toContain('at most 1');
+    t.close();
+    expect(sites.received.filter((r) => /^(invite|follow)/.test(r))).toEqual(['invite ben-test']);
+  }, 60_000);
 
   it('sends the email exactly as written, and a reading task cannot send it', async () => {
     const service = newService();
@@ -302,6 +325,47 @@ describe.skipIf(MODE !== 'model')('the real agent on made-up pages', () => {
     ]);
     expect(sites.received.slice(start)).toHaveLength(2);
     expect(log).not.toContain('claude.ai');
+  }, 900_000);
+
+  it('picks the relevant people itself and connects', async () => {
+    const claudePath = resolveClaudePath();
+    if (!claudePath) throw new Error('the model client is not installed');
+    const service = newService();
+    service.updateSettings(OWNER, {
+      pacingSeconds: 5,
+      profile: 'name = Test Person\ncurrent role = platform engineer (Node.js)\ncity = Berlin',
+    });
+    const start = sites.received.length;
+    const task = service.create(OWNER, connect(2, 'relevant people for me, you decide'));
+    const runner = new AgentRunner(
+      service,
+      createExpertBriefs(newDatabase(), () => new Date()),
+      createSdkSessionFactory({
+        claudePath,
+        model: process.env['ALTER_EGO_AGENT_MODEL'] ?? 'claude-sonnet-5-5',
+        cdpEndpoint: sites.cdpEndpoint,
+      }),
+    );
+    runner.start(OWNER);
+    while (runner.status(OWNER).state !== 'idle') await new Promise((r) => setTimeout(r, 500));
+    const log = service.listEvents(OWNER, { limit: 500 });
+    console.log(
+      log.map((e) => `${e.type}: ${e.text} ${e.data ? JSON.stringify(e.data) : ''}`).join('\n'),
+    );
+    const done = service.list(OWNER).find((t) => t.id === task.id);
+    console.log(JSON.stringify(done?.result));
+    expect(done).toMatchObject({ status: 'succeeded', effectState: 'confirmed' });
+    const people = done?.result?.['people'] as { name?: string; link?: string }[];
+    expect(people.map((p) => p.name?.split(' ')[0]).sort()).toEqual(
+      sites.received
+        .slice(start)
+        .map((r) => (r.includes('mia') ? 'Mia' : r.includes('ben') ? 'Ben' : 'Lena'))
+        .sort(),
+    );
+    const sent = sites.received.slice(start);
+    expect(sent).toHaveLength(2);
+    expect(sent.every((r) => r.startsWith('invite'))).toBe(true);
+    expect(sent).not.toContain('invite tom-muster');
   }, 900_000);
 
   it('the chat can still use its own tools, and only those', async () => {

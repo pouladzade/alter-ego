@@ -1,8 +1,17 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import type { AgentTask, AgentTaskKind } from '@alter-ego/shared';
+import type { EffectTarget } from '@alter-ego/storage';
 import { linkedinJobId } from '@alter-ego/storage';
-import { isChangingButton, isFinalButton, isFinalText, normalize } from './action-words';
+import type { TaskPlan } from '../../experts/task-plan';
+import {
+  isChangingButton,
+  isFinalButton,
+  isFinalText,
+  isUsualFinal,
+  normalize,
+} from './action-words';
+import { inDialog, itemOfButton } from './page-item';
 import type { PageNode } from './page-snapshot';
 import { ancestors, descendants, fullText, parseSnapshot, visibleText } from './page-snapshot';
 
@@ -15,9 +24,13 @@ export interface TaskGuard {
   /** A reason to refuse every step (Stop was pressed), or null. */
   halted(): string | null;
   /** Checks limits and repeats, and writes the action down. Called right before it happens. */
-  permit(): { ok: true } | { ok: false; reason: string };
+  permit(seen?: EffectTarget): { ok: true } | { ok: false; reason: string };
   /** The permitted click certainly did not happen. */
   release(note: string): void;
+  /** How a task of a file-defined expert is carried out; absent for the fixed kinds. */
+  plan?: TaskPlan | null;
+  /** The page shows that the action with this key happened. */
+  observed?(key: string): void;
 }
 
 const PREFIX = 'mcp__playwright__';
@@ -37,9 +50,9 @@ const FREE_TOOLS = new Set([
 const SAFE_KEYS =
   /^(Escape|Tab|Shift\+Tab|Arrow(Up|Down|Left|Right)|Home|End|Page(Up|Down)|Backspace|Control\+a|ControlOrMeta\+a)$/i;
 const SEARCH_FIELD =
-  /search|suche|find|title|titel|skill|company|unternehmen|job|location|city|state|zip|\bort\b|stadt|region/;
+  /search|looking for|suche|find|title|titel|skill|company|unternehmen|job|location|city|state|zip|\bort\b|stadt|region/;
 
-const SITES: Record<AgentTaskKind, string> = {
+const SITES: Record<Exclude<AgentTaskKind, 'expert_task'>, string> = {
   linkedin_search: 'linkedin.com',
   linkedin_apply: 'linkedin.com',
   gmail_read: 'mail.google.com',
@@ -60,6 +73,10 @@ const HARMLESS: Partial<Record<AgentTaskKind, RegExp>> = {
   gmail_send:
     /^(compose|discard|edit|save|remove|confirm|schreiben|verwerfen|bearbeiten|speichern|entfernen|bestätigen)\b/,
 };
+
+/** The same for a task of a file-defined expert, while it prepares what it may send. */
+const PREPARING =
+  /^(compose|message|reply|comment|edit|save|remove|discard|label|move|nachricht|schreiben|antworten|kommentieren|bearbeiten|speichern|entfernen|verwerfen)\b/;
 
 const allow: Verdict = { allow: true };
 function refuse(reason: string): Verdict {
@@ -105,6 +122,12 @@ export class BrowserGate {
   private typed = '';
   private permitted: string | null = null;
   private readonly target: string | null;
+  private readonly plan: TaskPlan | null;
+  /** The action this task is in the middle of: its item, its key and where it began. */
+  private open: { item: string; target: EffectTarget; page: string | null } | null = null;
+  /** Actions that were allowed and that no page has shown as done yet. */
+  private readonly unseen = new Map<string, string>();
+  private visited = '';
 
   constructor(
     private readonly guard: TaskGuard,
@@ -113,11 +136,29 @@ export class BrowserGate {
     private readonly readable: readonly string[] = [],
   ) {
     const { kind, payload } = guard.task;
+    this.plan = guard.plan ?? null;
     this.target = kind === 'linkedin_apply' ? linkedinJobId(text(payload['jobUrl'])) : null;
   }
 
   private get kind(): AgentTaskKind {
     return this.guard.task.kind;
+  }
+
+  private get sites(): readonly string[] {
+    const { kind } = this;
+    return kind === 'expert_task' ? (this.plan?.sites ?? []) : [SITES[kind]];
+  }
+
+  /** The websites of this task, for a sentence. */
+  private get siteNames(): string {
+    return this.sites.join(', ');
+  }
+
+  /** A task that may not send or change anything. */
+  private get readsOnly(): boolean {
+    return this.kind === 'expert_task'
+      ? (this.plan?.outgoing.length ?? 0) === 0
+      : FINAL_FOR[this.kind] === undefined;
   }
 
   before(tool: string, input: Record<string, unknown>, id = ''): Verdict {
@@ -150,6 +191,7 @@ export class BrowserGate {
     this.permitted = permitted ? null : this.permitted;
     if (permitted && failed && /not found in the current page snapshot/i.test(result)) {
       this.guard.release('the button was no longer on the page');
+      this.open = null;
     }
     // Search results quote page text, so nothing is learned from them.
     if (!tool.startsWith(PREFIX) || tool.endsWith('browser_find')) {
@@ -164,6 +206,7 @@ export class BrowserGate {
       /^- \d+: \(current\) \[.*\]\((\S+)\)$/m.exec(result)?.[1];
     if (address !== undefined) {
       this.address = address;
+      this.visited += `\n${address}`;
       this.jobId = linkedinJobId(address) ?? (this.isOnSite(address) ? this.jobId : null);
     }
     const file = /\[Snapshot\]\(([^)]+)\)/.exec(result)?.[1];
@@ -190,6 +233,7 @@ export class BrowserGate {
     }
     switch (name) {
       case 'browser_navigate':
+        this.open = null;
         return this.checkAddress(text(input['url']));
       case 'browser_tabs':
         if (input['isolatedContext'] !== undefined) {
@@ -220,9 +264,15 @@ export class BrowserGate {
   private isOnSite(address: string): boolean {
     try {
       const url = new URL(address);
-      const site = SITES[this.kind];
-      return (
-        url.protocol === 'https:' && (url.hostname === site || url.hostname.endsWith(`.${site}`))
+      if (url.protocol !== 'https:') {
+        return false;
+      }
+      const host = url.hostname;
+      const bare = (name: string): string => name.replace(/^www\./, '');
+      return this.sites.some((site) =>
+        this.kind === 'expert_task'
+          ? bare(host) === bare(site)
+          : host === site || host.endsWith(`.${site}`),
       );
     } catch {
       return false;
@@ -231,13 +281,13 @@ export class BrowserGate {
 
   private checkAddress(address: string): Verdict {
     if (!this.isOnSite(address)) {
-      return refuse(`This task may only open https pages of ${SITES[this.kind]}.`);
+      return refuse(`This task may only open https pages of ${this.siteNames}.`);
     }
     const url = new URL(address);
     if (/logout|signout/i.test(url.pathname) || url.searchParams.has('logout')) {
       return refuse('Signing out is not part of this task.');
     }
-    if (SITES[this.kind] !== 'mail.google.com') {
+    if (this.kind !== 'gmail_read' && this.kind !== 'gmail_send') {
       return allow;
     }
     const given = ['to', 'cc', 'bcc', 'su', 'body'].filter((key) => url.searchParams.has(key));
@@ -264,7 +314,7 @@ export class BrowserGate {
   private withElement(input: Record<string, unknown>, then: (node: PageNode) => Verdict): Verdict {
     if (this.address === null || !this.isOnSite(this.address)) {
       return refuse(
-        `The open page is not on ${SITES[this.kind]}. Go back, or take a snapshot if this is wrong.`,
+        `The open page is not on ${this.siteNames}. Go back, or take a snapshot if this is wrong.`,
       );
     }
     const ref = text(input['target']);
@@ -281,7 +331,10 @@ export class BrowserGate {
     return this.withElement(input, (clicked) => {
       const around = [clicked, ...ancestors(clicked)].filter((n) => ACTING.has(n.role));
       const inside = descendants(clicked).filter((n) => BUTTONS.has(n.role));
-      if (!BUTTONS.has(clicked.role) && inside.some((n) => isFinalButton(this.label(n)))) {
+      if (
+        !BUTTONS.has(clicked.role) &&
+        inside.some((n) => isFinalButton(this.label(n)) || this.isPlannedFinal(n))
+      ) {
         return refuse('There is a final button inside this area. Click the exact element instead.');
       }
       for (const node of around.length > 0 ? around : [clicked]) {
@@ -291,6 +344,9 @@ export class BrowserGate {
         }
       }
       this.focus = around[0] ?? clicked;
+      if (!inDialog(clicked)) {
+        this.open = null;
+      }
       return allow;
     });
   }
@@ -305,10 +361,14 @@ export class BrowserGate {
     // A button can be called one thing and show another, so every reading of it counts.
     const readings = [node.name, visibleText(node), fullText(node)].map(normalize).filter(Boolean);
     if (node.url !== null && /^[a-z][a-z\d+.-]*:/i.test(node.url) && !this.isOnSite(node.url)) {
-      return refuse(`This link leaves ${SITES[this.kind]}. It is not part of this task.`);
+      return refuse(`This link leaves ${this.siteNames}. It is not part of this task.`);
     }
     const isButton = BUTTONS.has(node.role);
-    if (readings.some(isButton ? isFinalButton : isFinalText)) {
+    if (this.plan) {
+      if (this.isPlannedFinal(node) || readings.some(isButton ? isFinalButton : isFinalText)) {
+        return this.checkPlannedFinal(this.plan, node, readings, input, id);
+      }
+    } else if (readings.some(isButton ? isFinalButton : isFinalText)) {
       return this.checkFinal(readings, input, id);
     }
     if (label === '' && (isButton || (node.pointer && PLAIN.has(node.role)))) {
@@ -321,10 +381,106 @@ export class BrowserGate {
         ? null
         : refuse('This suggestion is a different recipient than the one in the task.');
     }
-    if (isButton && isChangingButton(label) && !HARMLESS[this.kind]?.test(label)) {
+    const harmless = this.plan && !this.readsOnly ? PREPARING : HARMLESS[this.kind];
+    if (isButton && isChangingButton(label) && !harmless?.test(label)) {
       return refuse(`"${label.slice(0, 60)}" would change something outside this task.`);
     }
     return null;
+  }
+
+  /** Whether the expert, or the usual words of its effects, make these words final. */
+  private isPlanned(words: string, isButton: boolean): boolean {
+    const finals = this.plan?.finals ?? [];
+    return finals.length > 0
+      ? finals.some((f) => f.link !== isButton && f.matches(words))
+      : isUsualFinal(words, this.plan?.outgoing ?? []) && (isButton || isFinalText(words));
+  }
+
+  private isPlannedFinal(node: PageNode): boolean {
+    const isButton = BUTTONS.has(node.role);
+    if (this.readsOnly || !this.plan || (!isButton && node.role !== 'link')) {
+      return false;
+    }
+    return [node.name, visibleText(node), fullText(node)]
+      .map(normalize)
+      .some((r) => r !== '' && this.isPlanned(r, isButton));
+  }
+
+  /** The final button of a task that comes from an expert's files. */
+  private checkPlannedFinal(
+    plan: TaskPlan,
+    node: PageNode,
+    readings: string[],
+    input: Record<string, unknown>,
+    id: string,
+  ): Verdict {
+    const shown = (readings[0] ?? '').slice(0, 60);
+    if (plan.outgoing.length === 0) {
+      return refuse(`This task only reads. "${shown}" would send or change something.`);
+    }
+    const isButton = BUTTONS.has(node.role);
+    // `readings` ends with everything inside the element, which may repeat the same words.
+    const own = readings.length > 1 ? readings.slice(0, -1) : readings;
+    const other = own.some(
+      (r) => (isButton ? isFinalButton(r) : isFinalText(r)) && !this.isPlanned(r, isButton),
+    );
+    if (!this.isPlannedFinal(node) || other) {
+      return refuse(`"${shown}" is not a final button of this task.`);
+    }
+    if (input['doubleClick'] === true) {
+      return refuse('Click a final button once, not twice.');
+    }
+    const missing = plan.exact.filter(({ value }) => !this.isOnPage(value)).map((e) => e.name);
+    if (missing.length > 0) {
+      return refuse(`Before sending, use exactly what the task says for: ${missing.join(', ')}.`);
+    }
+    const target = this.targetOfButton(plan, node);
+    if (!target) {
+      return refuse(
+        `It is not clear whom or what "${shown}" belongs to. Open the page of that one item and click it there.`,
+      );
+    }
+    const permit = this.guard.permit(target.target);
+    if (!permit.ok) {
+      return refuse(permit.reason);
+    }
+    this.permitted = id;
+    this.open = target;
+    this.unseen.set(target.item, target.target.key);
+    this.typed = '';
+    return allow;
+  }
+
+  /**
+   * What this button acts on. A question that opened right after the first click, such as "add a
+   * note?", belongs to that click; anything else the agent did in between ends it.
+   */
+  private targetOfButton(plan: TaskPlan, node: PageNode): BrowserGate['open'] {
+    if (this.open && (inDialog(node) || this.address !== this.open.page)) {
+      return this.open;
+    }
+    const item = itemOfButton(node, this.address, plan.link);
+    if (item === null && plan.repeats) {
+      return null;
+    }
+    let site = '';
+    try {
+      site = new URL(this.address ?? '').hostname;
+    } catch {
+      // Checked before: a click needs an open page on one of the sites.
+    }
+    const target = plan.target({ item: item ?? '', content: this.typed, site });
+    return target ? { item: item ?? '', target, page: this.address } : null;
+  }
+
+  /** Text must have been typed or chosen as it is; an address must have been opened. */
+  private isOnPage(value: string): boolean {
+    const wanted = squeeze(value);
+    if (/^https?:\/\//i.test(value)) {
+      const plain = (url: string): string => url.replace(/[?#].*$/, '').replace(/\/+$/, '');
+      return this.visited.split('\n').some((url) => plain(url) === plain(value));
+    }
+    return this.typed.includes(wanted);
   }
 
   private checkFinal(readings: string[], input: Record<string, unknown>, id: string): Verdict {
@@ -399,10 +555,13 @@ export class BrowserGate {
   }
 
   private checkText(node: PageNode, value: string): Verdict {
-    if (FINAL_FOR[this.kind] === undefined) {
+    if (this.readsOnly) {
       return this.isSearch(node)
         ? allow
         : refuse('This task only reads. It types in search fields only.');
+    }
+    if (this.plan) {
+      return this.checkPlannedText(this.plan, node, value);
     }
     if (this.kind !== 'gmail_send' || node.role === 'searchbox') {
       return allow;
@@ -411,6 +570,21 @@ export class BrowserGate {
     const known = ['to', 'subject', 'body'].some((name) => this.wanted(name).includes(piece));
     if (!known) {
       return refuse('Type the recipient, subject and text exactly as they are in the task.');
+    }
+    this.typed += piece;
+    return allow;
+  }
+
+  private checkPlannedText(plan: TaskPlan, node: PageNode, value: string): Verdict {
+    if (this.isSearch(node) && !inDialog(node)) {
+      return allow;
+    }
+    const piece = squeeze(value);
+    if (plan.writes === 'nothing') {
+      return refuse('This task sends no text of its own. It types in search fields only.');
+    }
+    if (plan.writes === 'input' && !plan.values.some((v) => squeeze(v).includes(piece))) {
+      return refuse('Type only the values of the task, exactly as they are.');
     }
     this.typed += piece;
     return allow;
@@ -439,7 +613,7 @@ export class BrowserGate {
       return refuse('Single keys can trigger shortcuts. Use click and type instead.');
     }
     if (this.address === null || !this.isOnSite(this.address)) {
-      return refuse(`The open page is not on ${SITES[this.kind]}.`);
+      return refuse(`The open page is not on ${this.siteNames}.`);
     }
     return this.focus && this.mayEnter(this.focus)
       ? allow
@@ -449,6 +623,9 @@ export class BrowserGate {
   /** Enter starts a search or picks a suggestion. In a form it could press the final button. */
   private mayEnter(node: PageNode): boolean {
     if (node.role !== 'combobox' && !this.isSearch(node)) {
+      return false;
+    }
+    if (this.plan && (!this.isSearch(node) || inDialog(node))) {
       return false;
     }
     const finalInForm =
@@ -462,6 +639,27 @@ export class BrowserGate {
   private learn(yaml: string): void {
     const found = parseSnapshot(yaml).filter((n) => n.ref !== null);
     this.nodes = new Map(found.map((n) => [n.ref as string, n]));
+    this.noticeDone(found);
+  }
+
+  /** Looks for items of this task that the page now shows as done. */
+  private noticeDone(nodes: PageNode[]): void {
+    const { plan } = this;
+    const tests = plan?.finals.flatMap((f) => (f.done ? [f.done] : [])) ?? [];
+    if (!plan || tests.length === 0 || this.unseen.size === 0) {
+      return;
+    }
+    for (const node of nodes) {
+      if (!BUTTONS.has(node.role) && node.role !== 'link') continue;
+      const readings = [node.name, visibleText(node)].map(normalize).filter(Boolean);
+      if (!readings.some((r) => tests.some((test) => test(r)))) continue;
+      const item = itemOfButton(node, this.address, plan.link);
+      const key = item === null ? undefined : this.unseen.get(item);
+      if (item !== null && key !== undefined) {
+        this.unseen.delete(item);
+        this.guard.observed?.(key);
+      }
+    }
   }
 
   private inside(folder: string, path: string): boolean {

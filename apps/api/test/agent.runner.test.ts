@@ -133,7 +133,9 @@ describe('buildTaskPrompt', () => {
     expect(prompt).toContain('Answers for this job:\n- work permit = Example Work Permit');
     expect(prompt).toContain("Done means: The job is in LinkedIn's Applied list.");
     expect(prompt).toContain('/my-items/saved-jobs/?cardType=APPLIED');
-    expect(prompt).toContain('- assumed: Answers it chose itself');
+    expect(prompt).toContain(
+      '- assumed (a JSON list of objects, each with question, answer): Answers it chose itself',
+    );
   });
 
   it('puts the rules of the core last, for every kind of task', () => {

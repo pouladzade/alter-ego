@@ -7,10 +7,11 @@ import type {
   AgentSettings,
   AgentTask,
   CreateAgentTaskInput,
+  ExpertTaskInput,
   UpdateAgentSettingsInput,
 } from '@alter-ego/shared';
 import { SUBMISSION_KINDS } from '@alter-ego/shared';
-import type { LedgerRow } from '@alter-ego/storage';
+import type { EffectTarget, LedgerRow } from '@alter-ego/storage';
 import {
   AgentEventRepository,
   AgentTaskRepository,
@@ -22,6 +23,7 @@ import type { AuthorizationContext } from '../authorization/authorization-contex
 import { requireOwner } from '../authorization/authorization-context';
 import { AppException, notFound } from '../errors';
 import { ExpertLimits } from '../experts/expert-limits';
+import type { TaskPlan } from '../experts/task-plan';
 import type { ProfileExtractor } from './profile-extractor';
 import { PROFILE_EXTRACTOR } from './profile-extractor';
 
@@ -78,7 +80,7 @@ export class AgentService {
     @Inject(AgentEventRepository) private readonly events: AgentEventRepository,
     @Inject(AuditRepository) private readonly audit: AuditRepository,
     @Inject(EffectLedgerRepository) private readonly ledger: EffectLedgerRepository,
-    @Inject(ExpertLimits) private readonly limits: Pick<ExpertLimits, 'judge'>,
+    @Inject(ExpertLimits) private readonly limits: Pick<ExpertLimits, 'judge' | 'plan' | 'about'>,
     @Inject(AGENT_CLOCK) private readonly clock: Clock,
     @Optional()
     @Inject(PROFILE_EXTRACTOR)
@@ -87,7 +89,7 @@ export class AgentService {
 
   /* ------------------------------ owner side ------------------------------ */
 
-  create(ctx: AuthorizationContext, input: CreateAgentTaskInput): AgentTask {
+  create(ctx: AuthorizationContext, input: CreateAgentTaskInput | ExpertTaskInput): AgentTask {
     requireOwner(ctx);
     const repeat = this.repeatOf(input.kind, input.payload);
     if (repeat !== null) {
@@ -95,12 +97,12 @@ export class AgentService {
     }
     const task = this.tasks.create(input.kind, input.payload);
     this.record('owner', 'agent_task.queued', task, input.kind);
-    return task;
+    return this.withAbout(task);
   }
 
   list(ctx: AuthorizationContext): AgentTask[] {
     requireOwner(ctx);
-    return this.tasks.list().map((task) => this.withHold(this.withEffect(task)));
+    return this.tasks.list().map((task) => this.withAbout(this.withHold(this.withEffect(task))));
   }
 
   /**
@@ -133,6 +135,16 @@ export class AgentService {
     return this.tasks.get(id) as AgentTask;
   }
 
+  /** A removed role does nothing more: its waiting tasks are cancelled. */
+  cancelQueuedOf(ctx: AuthorizationContext, expert: string): void {
+    requireOwner(ctx);
+    for (const task of this.tasks.open('expert_task')) {
+      if (task.payload['expert'] === expert && this.tasks.cancel(task.id)) {
+        this.record('owner', 'agent_task.cancelled', task, 'its role was removed');
+      }
+    }
+  }
+
   /** The owner checked an unclear action and says whether it went out. */
   settle(ctx: AuthorizationContext, id: string, sent: boolean): AgentTask {
     requireOwner(ctx);
@@ -140,12 +152,14 @@ export class AgentService {
     if (!task) {
       throw notFound('agent task', id);
     }
-    const row = this.ledger.forTask(id);
-    if (row?.state !== 'unknown') {
+    const unclear = this.ledger.rowsOf(id).filter((row) => row.state === 'unknown');
+    if (unclear.length === 0) {
       throw conflict('only an unclear result can be settled');
     }
     const at = this.clock().toISOString();
-    this.ledger.settle(row.id, sent ? 'confirmed' : 'failed', at, 'settled by the owner');
+    for (const row of unclear) {
+      this.ledger.settle(row.id, sent ? 'confirmed' : 'failed', at, 'settled by the owner');
+    }
     this.record('owner', sent ? 'effect.confirmed' : 'effect.not_sent', task, null);
     return this.withEffect(task);
   }
@@ -207,7 +221,7 @@ export class AgentService {
       }
       const running = this.tasks.get(task.id) as AgentTask;
       this.record('agent', 'agent_task.started', running, null);
-      return { task: running, blocked: null, retryAfterSeconds: null };
+      return { task: this.withAbout(running), blocked: null, retryAfterSeconds: null };
     }
     for (const block of HOLD_ORDER) {
       const hold = holds.find((h) => h.block === block);
@@ -227,10 +241,12 @@ export class AgentService {
   /** `warning` = site warning/CAPTCHA/restriction: pause everything. */
   fail(id: string, error: string, warning: boolean): AgentTask {
     const task = this.requireRunning(id);
-    const row = this.ledger.forTask(id);
-    if (row?.state === 'reserved') {
+    const open = this.ledger.rowsOf(id).filter((row) => row.state === 'reserved');
+    if (open.length > 0) {
       // The final button was pressed, but nobody saw the result. Never repeat that blindly.
-      this.ledger.settle(row.id, 'unknown', this.clock().toISOString(), error);
+      for (const row of open) {
+        this.ledger.settle(row.id, 'unknown', this.clock().toISOString(), error);
+      }
       this.recordEvent(
         'error',
         'It is unclear whether this went out. Check it, then mark it in the task details.',
@@ -246,17 +262,30 @@ export class AgentService {
     return this.tasks.get(id) as AgentTask;
   }
 
+  /** How a task of a file-defined expert is carried out; null for the fixed kinds. */
+  plan(task: AgentTask): TaskPlan | null {
+    return this.limits.plan(task.kind, task.payload, this.clock());
+  }
+
   /**
    * The check at the moment of sending. Everything is checked again here, and the
-   * action is written down in the same step, before it happens.
+   * action is written down in the same step, before it happens. `seen` is what the
+   * gate found on the page; only tasks of file-defined experts need it.
    */
-  permit(taskId: string): Permit {
+  permit(taskId: string, seen: EffectTarget | null = null): Permit {
     const decision = this.ledger.atomically((): Permit => {
       const task = this.tasks.get(taskId);
-      const target = task ? effectTarget(task.kind, task.payload) : null;
-      if (task?.status !== 'running' || !target) {
+      const plan = task ? this.plan(task) : null;
+      const target = task ? (plan && seen ? seen : this.targetOf(task.kind, task.payload)) : null;
+      if (task?.status !== 'running' || !target || (plan && plan.outgoing.length === 0)) {
         return { ok: false, reason: 'This task may not send anything.' };
       }
+      const done = plan ? this.ledger.rowsOf(taskId).filter((r) => r.state !== 'failed').length : 0;
+      /** A task that did part of its work ends well; the rest is for another day. */
+      const ending =
+        done > 0
+          ? `Stop here and report ok=true with the ${done} you did.`
+          : 'Report ok=false with this reason.';
       const settings = this.tasks.getSettings();
       if (settings.paused) {
         return { ok: false, reason: 'Autopilot is off. Stop and report ok=false.' };
@@ -268,13 +297,22 @@ export class AgentService {
       const before = this.ledger.blocking(target.key);
       if (before) {
         if (before.taskId !== taskId || before.state !== 'reserved') {
-          return { ok: false, reason: `${this.describeRepeat(before)} Report ok=false.` };
+          return {
+            ok: false,
+            reason: `${this.describeRepeat(before)} ${plan?.repeats ? 'Take another one.' : 'Report ok=false.'}`,
+          };
         }
         if (before.attempts >= MAX_ATTEMPTS) {
-          return { ok: false, reason: 'The final button did not work. Report ok=false.' };
+          return {
+            ok: false,
+            reason: `The final button did not work. ${plan?.repeats ? 'Leave this one and take another.' : 'Report ok=false.'}`,
+          };
         }
         this.ledger.countAttempt(before.id);
         return { ok: true };
+      }
+      if (plan && done >= plan.max) {
+        return { ok: false, reason: `This task was for at most ${plan.max}. ${ending}` };
       }
       if (hold) {
         return {
@@ -282,7 +320,7 @@ export class AgentService {
           reason:
             hold.block === 'pacing'
               ? `Too soon after the last one. Wait ${hold.seconds} seconds, then click again.`
-              : `The owner's limit does not allow this now (${hold.block}). Report ok=false.`,
+              : `The owner's limit does not allow this now (${hold.block}). ${ending}`,
         };
       }
       this.ledger.insert(taskId, target, 'reserved', this.clock().toISOString());
@@ -297,6 +335,14 @@ export class AgentService {
       reason: decision.ok ? 'written to the ledger' : decision.reason,
     });
     return decision;
+  }
+
+  /** The page itself shows that an action happened; nobody's word is needed for it. */
+  observed(taskId: string, key: string): void {
+    const row = this.ledger.blocking(key);
+    if (row?.taskId === taskId && row.state === 'reserved') {
+      this.ledger.settle(row.id, 'confirmed', this.clock().toISOString(), 'seen on the page');
+    }
   }
 
   /** The permitted action certainly did not happen, so the place is free again. */
@@ -431,16 +477,43 @@ export class AgentService {
   /* -------------------------------- ledger -------------------------------- */
 
   private withEffect(task: AgentTask): AgentTask {
-    const row = this.ledger.forTask(task.id);
-    return row ? { ...task, effectState: row.state, effectAt: row.createdAt } : task;
+    const rows = this.ledger.rowsOf(task.id);
+    const last = rows.at(-1);
+    if (!last) {
+      return task;
+    }
+    // Several actions show as one state: anything the owner must check comes first.
+    const state = (['unknown', 'reserved', 'confirmed'] as const).find((s) =>
+      rows.some((r) => r.state === s),
+    );
+    return { ...task, effectState: state ?? last.state, effectAt: last.createdAt };
+  }
+
+  private withAbout(task: AgentTask): AgentTask {
+    const about = this.limits.about(task);
+    return about ? { ...task, about } : task;
+  }
+
+  /** What a task acts on, when that is known before it runs. */
+  private targetOf(kind: AgentTask['kind'], payload: Record<string, unknown>): EffectTarget | null {
+    return kind === 'expert_task'
+      ? (this.limits.plan(kind, payload, this.clock())?.target(null) ?? null)
+      : effectTarget(kind, payload);
   }
 
   private confirmEffect(task: AgentTask): void {
+    const at = this.clock().toISOString();
+    if (task.kind === 'expert_task') {
+      // It may have found nothing to do, so a missing action is not a missing record.
+      for (const open of this.ledger.rowsOf(task.id).filter((r) => r.state === 'reserved')) {
+        this.ledger.settle(open.id, 'confirmed', at, 'reported and verified by the agent');
+      }
+      return;
+    }
     const target = effectTarget(task.kind, task.payload);
     if (!target) {
       return;
     }
-    const at = this.clock().toISOString();
     const row = this.ledger.forTask(task.id);
     if (row?.state === 'reserved') {
       this.ledger.settle(row.id, 'confirmed', at, 'reported and verified by the agent');
@@ -459,18 +532,18 @@ export class AgentService {
   }
 
   private ledgerBlock(task: AgentTask): string | null {
-    const target = effectTarget(task.kind, task.payload);
+    const target = this.targetOf(task.kind, task.payload);
     const before = target ? this.ledger.blocking(target.key) : null;
     return before ? this.describeRepeat(before) : null;
   }
 
   /** Why this would be the same application or email again, or null. */
   private repeatOf(kind: AgentTask['kind'], payload: Record<string, unknown>): string | null {
-    const target = effectTarget(kind, payload);
+    const target = this.targetOf(kind, payload);
     if (!target) {
       return null;
     }
-    const same = (t: AgentTask): boolean => effectTarget(t.kind, t.payload)?.key === target.key;
+    const same = (t: AgentTask): boolean => this.targetOf(t.kind, t.payload)?.key === target.key;
     if (this.tasks.open(kind).some(same)) {
       return 'The same one is already waiting in the queue or running.';
     }
@@ -491,9 +564,9 @@ export class AgentService {
     if (verdict.decision === 'refuse') {
       return { block: 'blocked', seconds: null, sentence };
     }
-    const total = SUBMISSION_KINDS.includes(task.kind)
-      ? this.submissionGate(settings, approved)
-      : null;
+    const sends =
+      SUBMISSION_KINDS.includes(task.kind) || (this.plan(task)?.outgoing.length ?? 0) > 0;
+    const total = sends ? this.submissionGate(settings, approved) : null;
     if (total && total.block !== 'daily_cap' && !ignorePace) {
       return total;
     }

@@ -62,6 +62,39 @@ const MAIL_PAGE = `<title>Inbox</title><input type="search" aria-label="Search m
     box.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.target === send)) go(); };
   </script>`;
 
+const PEOPLE = [
+  ['lena-beispiel', 'Lena Beispiel', 'Engineering Manager at Example GmbH, Berlin'],
+  ['tom-muster', 'Tom Muster', 'Pastry chef, Hamburg'],
+  ['mia-sample', 'Mia Sample', 'Head of Platform Engineering at Sample AG, Berlin'],
+  ['ben-test', 'Ben Test', 'Technical recruiter for Node.js roles, Berlin'],
+] as const;
+
+/** People with a Connect button that asks for a note first, as the real site does. */
+function peoplePage(invited: string[]): string {
+  const cards = PEOPLE.map(([slug, name, role]) => {
+    const pending = invited.includes(`invite ${slug}`);
+    const label = pending ? `Pending, click to withdraw` : `Invite ${name} to connect`;
+    return `<li><a href="https://www.linkedin.com/in/${slug}?x=1">${name}</a><p>${role}</p>
+      <button aria-label="${label}" ${pending ? '' : `onclick="ask('${slug}', this)"`}>
+        <span>${pending ? 'Pending' : 'Connect'}</span></button>
+      <button aria-label="Follow ${name}" onclick="post('follow ${slug}')">Follow</button></li>`;
+  });
+  return `<title>People search</title><h1>People</h1>
+    <input role="combobox" aria-label="Search" aria-expanded="false"><ul>${cards.join('')}</ul>
+    <dialog id="note" aria-label="Add a note to your invitation?">
+      <button>Add a note</button><button onclick="go()">Send without a note</button></dialog>
+    <script>
+      let slug, button;
+      const post = (body) => fetch('/sent', { method: 'POST', body });
+      function ask(s, b) { slug = s; button = b; note.showModal(); }
+      function go() {
+        post('invite ' + slug); note.close();
+        button.setAttribute('aria-label', 'Pending, click to withdraw');
+        button.textContent = 'Pending'; button.onclick = null;
+      }
+    </script>`;
+}
+
 export async function startFakeSites(): Promise<FakeSites> {
   const dir = mkdtempSync(join(tmpdir(), 'alter-ego-fake-sites-'));
   execFileSync(
@@ -99,6 +132,8 @@ export async function startFakeSites(): Promise<FakeSites> {
         res.end(url.searchParams.has('sent') ? `<h1>Sent</h1><ul>${list('mail')}</ul>` : MAIL_PAGE);
       } else if (job !== undefined) {
         res.end(jobPage(job));
+      } else if (url.pathname.startsWith('/search/results/people')) {
+        res.end(peoplePage(received));
       } else if (url.pathname.startsWith('/my-items')) {
         res.end(`<h1>Applied jobs</h1><ul>${list('job')}</ul>`);
       } else {

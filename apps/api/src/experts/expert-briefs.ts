@@ -3,7 +3,7 @@ import type { AgentTask, ExpertField } from '@alter-ego/shared';
 import { ExpertRepository } from '@alter-ego/storage';
 import type { DatabaseConnection } from '@alter-ego/storage';
 import { ExpertRegistry, defaultExpertSources } from './expert-registry';
-import { inputOfTask, taskOfKind } from './task-map';
+import { inputOfTask, taskOf } from './task-map';
 
 export interface BriefField {
   label: string;
@@ -24,7 +24,9 @@ export interface TaskBrief {
   /** The owner's settings for this expert; only what the owner has set. */
   settings: BriefField[];
   /** Field names of the result, with their titles. */
-  result: { name: string; label: string }[];
+  result: { name: string; label: string; shape: string }[];
+  /** The owner's rules in words: for everyone first, then for this expert. */
+  rules: string[];
   /** Whether the expert asks for facts about the owner. */
   usesProfile: boolean;
 }
@@ -39,6 +41,17 @@ function labelled(schema: ExpertField | null, values: Record<string, unknown>): 
   });
 }
 
+/** The form of a result value in words, so a list comes back as a list. */
+function shapeOf(field: ExpertField): string {
+  if (field.type === 'array') {
+    const parts = Object.keys(field.items?.properties ?? {});
+    return parts.length > 0
+      ? `a JSON list of objects, each with ${parts.join(', ')}`
+      : 'a JSON list of texts';
+  }
+  return field.type === 'string' ? 'text' : field.type;
+}
+
 /** Turns a queued task into the words of its expert. No expert is named here. */
 @Injectable()
 export class ExpertBriefs {
@@ -48,7 +61,7 @@ export class ExpertBriefs {
   ) {}
 
   brief(item: Pick<AgentTask, 'kind' | 'payload'>): TaskBrief {
-    const { expert: id, task: taskId } = taskOfKind(item.kind);
+    const { expert: id, task: taskId } = taskOf(item.kind, item.payload);
     const expert = this.registry.get(id);
     const task = expert?.manifest.tasks.find((t) => t.id === taskId);
     const schemas = expert?.schemas[taskId];
@@ -66,7 +79,9 @@ export class ExpertBriefs {
       result: Object.entries(schemas.result.properties ?? {}).map(([name, field]) => ({
         name,
         label: field.title ?? name,
+        shape: shapeOf(field),
       })),
+      rules: [...this.records.rulesOf('*'), ...this.records.rulesOf(id)],
       usesProfile: expert.manifest.needs.facts.length > 0,
     };
   }

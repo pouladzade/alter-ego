@@ -1,9 +1,11 @@
 import type { AgentTaskKind } from '@alter-ego/shared';
+import { expertTaskPayloadSchema } from '@alter-ego/shared';
 
 /*
- * The one place that connects expert tasks to the four task kinds the agent
- * runs today (docs/28 section 11). It is the only code that may name an
- * expert. A task without an entry here cannot be started: no capability runs it.
+ * The first two experts took over four task kinds that existed before there were
+ * expert files. This is the one place that connects them, and the only code that
+ * may name an expert. Every other task is an `expert_task`, which names its
+ * expert and task itself.
  */
 
 interface Mapping {
@@ -102,18 +104,20 @@ function find(expert: string, task: string): Mapping | undefined {
   return MAPPINGS.find((m) => m.expert === expert && m.task === task);
 }
 
-/** Whether a capability runs this task today. */
-export function isRunnable(expert: string, task: string): boolean {
-  return find(expert, task) !== undefined;
+/** Which tasks, results and ledger rows belong to an expert. */
+export function scopeOf(expert: string): { expert: string; kinds: AgentTaskKind[] } {
+  return { expert, kinds: MAPPINGS.filter((m) => m.expert === expert).map((m) => m.kind) };
 }
 
-/** The kinds the agent runs for one expert; its tasks, activity and ledger rows. */
-export function kindsOf(expert: string): AgentTaskKind[] {
-  return MAPPINGS.filter((m) => m.expert === expert).map((m) => m.kind);
-}
-
-/** Which expert task an existing task of this kind is. */
-export function taskOfKind(kind: AgentTaskKind): { expert: string; task: string } {
+/** Which expert task a queued or finished task is. */
+export function taskOf(
+  kind: AgentTaskKind,
+  payload: Record<string, unknown>,
+): { expert: string; task: string } {
+  if (kind === 'expert_task') {
+    const { expert, task } = expertTaskPayloadSchema.parse(payload);
+    return { expert, task };
+  }
   const mapping = MAPPINGS.find((m) => m.kind === kind);
   if (!mapping) {
     throw new Error(`no expert task for ${kind}`);
@@ -121,7 +125,18 @@ export function taskOfKind(kind: AgentTaskKind): { expert: string; task: string 
   return { expert: mapping.expert, task: mapping.task };
 }
 
-/** The form of an expert task as a candidate for today's create route; null if nothing runs it. */
+/** The same for a ledger row, which carries the names but not the payload. */
+export function taskOfRow(row: {
+  kind: AgentTaskKind;
+  expert: string | null;
+  task: string | null;
+}): { expert: string; task: string } {
+  return row.kind === 'expert_task'
+    ? { expert: row.expert ?? '', task: row.task ?? '' }
+    : taskOf(row.kind, {});
+}
+
+/** The form of an expert task as a task of a fixed kind; null when it has none. */
 export function toCandidate(
   expert: string,
   task: string,
@@ -136,6 +151,9 @@ export function inputOfTask(
   kind: AgentTaskKind,
   payload: Record<string, unknown>,
 ): Record<string, unknown> {
+  if (kind === 'expert_task') {
+    return expertTaskPayloadSchema.parse(payload).input;
+  }
   return MAPPINGS.find((m) => m.kind === kind)?.toInput(payload) ?? {};
 }
 

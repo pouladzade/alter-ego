@@ -11,6 +11,8 @@ import type { AgentService } from './agent.service';
 import type { DocumentsService } from '../documents/documents.service';
 import type { DomainsService } from '../domains/domains.service';
 import type { KnowledgeService } from '../knowledge/knowledge.service';
+import type { ExpertsForChat } from './expert-tools';
+import { buildExpertTools } from './expert-tools';
 import type { RetrievalService } from '../retrieval/retrieval.service';
 
 /** One capability the central agent can use. The same services back the manual screens. */
@@ -34,6 +36,8 @@ export interface AssistantDeps {
   retrieval: Pick<RetrievalService, 'search'>;
   documents: Pick<DocumentsService, 'listDocuments'>;
   domains: Pick<DomainsService, 'listGoals' | 'listCases'>;
+  /** Absent where no expert can be started, such as the clone test. */
+  experts?: ExpertsForChat | null;
 }
 
 function withoutProfile(settings: object): Record<string, unknown> {
@@ -54,7 +58,7 @@ function loosened(now: AgentSettings, next: UpdateAgentSettingsInput): string[] 
 function brief(task: AgentTask): Record<string, unknown> {
   return {
     id: task.id,
-    kind: task.kind,
+    kind: task.about ? `${task.about.expertName}: ${task.about.title}` : task.kind,
     status: task.status,
     payload: task.payload,
     result: task.result,
@@ -86,6 +90,7 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
   const { agent, runner, knowledge, retrieval, documents, domains } = deps;
   const settingsPatch = updateAgentSettingsInputSchema.omit({ profile: true });
   return [
+    ...(deps.experts ? buildExpertTools(ctx, deps.experts) : []),
     {
       name: 'get_profile',
       description: "Read the owner's standing answers (work permit, languages, salary, ...).",

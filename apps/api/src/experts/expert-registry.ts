@@ -3,8 +3,9 @@ import { dirname, join } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { OnModuleInit } from '@nestjs/common';
 import { ExpertRepository } from '@alter-ego/storage';
-import { loadExpertFolder } from './expert-loader';
-import type { LoadedExpert } from './expert-loader';
+import { loadExpertFiles, loadExpertFolder } from './expert-loader';
+import type { LoadResult, LoadedExpert } from './expert-loader';
+import { roleFiles } from './role-files';
 
 export const EXPERT_SOURCES = 'EXPERT_SOURCES';
 export const EXPERT_CLOCK = 'EXPERT_CLOCK';
@@ -85,21 +86,28 @@ export class ExpertRegistry implements OnModuleInit {
         if (!lstatSync(dir).isDirectory() && !lstatSync(dir).isSymbolicLink()) {
           continue;
         }
-        const result = loadExpertFolder(dir);
-        if (result.ok && this.loaded.has(result.expert.manifest.id)) {
-          this.skip(name, [
-            `the id "${result.expert.manifest.id}" is already used by another expert`,
-          ]);
-        } else if (!result.ok) {
-          this.skip(name, result.problems);
-        } else {
-          const { manifest, contentHash } = result.expert;
-          this.records.ensure(manifest.id, source.builtin, at);
-          this.records.recordVersion(manifest.id, manifest.version, contentHash, at);
-          this.loaded.set(manifest.id, result.expert);
-        }
+        this.add(name, loadExpertFolder(dir), source.builtin, at);
       }
     }
+    // Roles the owner made in the app go through the same checks as any other expert.
+    for (const role of this.records.roles()) {
+      this.add(role.id, loadExpertFiles(roleFiles(role)), false, at);
+    }
+  }
+
+  private add(name: string, result: LoadResult, startOn: boolean, at: string): void {
+    if (!result.ok) {
+      this.skip(name, result.problems);
+      return;
+    }
+    const { manifest, contentHash } = result.expert;
+    if (this.loaded.has(manifest.id)) {
+      this.skip(name, [`the id "${manifest.id}" is already used by another expert`]);
+      return;
+    }
+    this.records.ensure(manifest.id, startOn, at);
+    this.records.recordVersion(manifest.id, manifest.version, contentHash, at);
+    this.loaded.set(manifest.id, result.expert);
   }
 
   private skip(folder: string, problems: string[]): void {

@@ -25,8 +25,8 @@ export interface ReportInput {
   /** This expert's ledger rows and results, at least the six months up to `month`. */
   ledger: readonly ActivityLedgerRow[];
   results: readonly ActivityResult[];
-  /** The task of the expert a kind belongs to, or null. */
-  taskOf: (kind: ActivityLedgerRow['kind']) => string | null;
+  /** The task of the expert a row belongs to, or null. */
+  taskOf: (row: Pick<ActivityLedgerRow, 'kind' | 'expert' | 'task'>) => string | null;
   limit: (effect: Extract<ReportBlockLimit, string>) => LimitView;
 }
 
@@ -182,7 +182,7 @@ export function buildReport(input: ReportInput): ReportData {
     input.ledger
       .filter((row) => row.state === 'confirmed')
       .map((row): Item => {
-        const taskId = input.taskOf(row.kind);
+        const taskId = input.taskOf(row);
         const fields: Record<string, ReportValue> = {
           at: row.createdAt,
           task: taskId,
@@ -204,7 +204,7 @@ export function buildReport(input: ReportInput): ReportData {
   const resultItems = (task: string | undefined): Item[] =>
     input.results
       .map((entry): Item => {
-        const taskId = input.taskOf(entry.kind);
+        const taskId = input.taskOf(entry);
         const schema = taskId ? expert.schemas[taskId]?.result.properties : undefined;
         return {
           id: `T${entry.taskId}`,

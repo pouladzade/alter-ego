@@ -1,4 +1,14 @@
+import type { RoleDefinition } from '@alter-ego/shared';
+import { roleDefinitionSchema } from '@alter-ego/shared';
 import type { DatabaseConnection } from '../database';
+
+/** A role the owner made. Its expert files are built from this. */
+export interface StoredRole {
+  id: string;
+  definition: RoleDefinition;
+  /** Goes up with each change, so the expert gets a new version. */
+  revision: number;
+}
 
 export interface ExpertRecord {
   id: string;
@@ -84,5 +94,62 @@ export class ExpertRepository {
                                                updated_at = excluded.updated_at`,
       )
       .run(id, JSON.stringify(values), at);
+  }
+
+  /* ------------------------------ rules in words ----------------------------- */
+
+  /** The owner's rules for an expert, or for everyone with `*`, in the owner's order. */
+  rulesOf(expert: string): string[] {
+    const rows = this.db
+      .prepare('SELECT text FROM topic_rule WHERE expert = ? ORDER BY position')
+      .all(expert) as { text: string }[];
+    return rows.map((r) => r.text);
+  }
+
+  /** Replaces the whole list. */
+  saveRules(expert: string, rules: readonly string[], at: string): void {
+    this.db
+      .transaction(() => {
+        this.db.prepare('DELETE FROM topic_rule WHERE expert = ?').run(expert);
+        const insert = this.db.prepare(
+          'INSERT INTO topic_rule (expert, position, text, updated_at) VALUES (?, ?, ?, ?)',
+        );
+        rules.forEach((text, position) => insert.run(expert, position, text, at));
+      })
+      .immediate();
+  }
+
+  /* ---------------------------------- roles ---------------------------------- */
+
+  roles(): StoredRole[] {
+    const rows = this.db
+      .prepare('SELECT expert_id, definition, revision FROM expert_role ORDER BY expert_id')
+      .all() as { expert_id: string; definition: string; revision: number }[];
+    return rows.flatMap((row) => {
+      const parsed = roleDefinitionSchema.safeParse(JSON.parse(row.definition));
+      return parsed.success
+        ? [{ id: row.expert_id, definition: parsed.data, revision: row.revision }]
+        : [];
+    });
+  }
+
+  role(id: string): StoredRole | null {
+    return this.roles().find((r) => r.id === id) ?? null;
+  }
+
+  saveRole(id: string, definition: RoleDefinition, at: string): void {
+    this.db
+      .prepare(
+        `INSERT INTO expert_role (expert_id, definition, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT (expert_id) DO UPDATE SET definition = excluded.definition,
+                                               revision = revision + 1,
+                                               updated_at = excluded.updated_at`,
+      )
+      .run(id, JSON.stringify(definition), at);
+  }
+
+  /** Its tasks, ledger and rules stay; only the role itself goes. */
+  removeRole(id: string): boolean {
+    return this.db.prepare('DELETE FROM expert_role WHERE expert_id = ?').run(id).changes === 1;
   }
 }

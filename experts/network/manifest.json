@@ -1,0 +1,59 @@
+{
+  "format": "alter-ego/expert",
+  "format_version": 1,
+  "expert": {
+    "id": "network",
+    "version": "0.1.0",
+    "name": "Network",
+    "summary": "Finds relevant people on LinkedIn and connects you with them.",
+    "icon": "chat",
+    "capabilities": ["browser", "message"],
+    "sites": ["www.linkedin.com"],
+    "needs": { "facts": ["current_role", "skills", "location", "goals"] },
+    "tasks": [
+      {
+        "id": "connect",
+        "title": "Connect with people",
+        "input": "tasks/connect.input.schema.json",
+        "result": "tasks/connect.result.schema.json",
+        "effects": ["observe", "communicate"],
+        "target": "{item}",
+        "each": { "max": "input.count", "link": "/in/" },
+        "writes": "nothing",
+        "confirm": "Each person shows \"Pending\" on LinkedIn, or there was nobody suitable."
+      },
+      {
+        "id": "find",
+        "title": "Find people",
+        "input": "tasks/find.input.schema.json",
+        "result": "tasks/find.result.schema.json",
+        "effects": ["observe"],
+        "confirm": "The result lists people with name, role and link."
+      }
+    ],
+    "final_actions": [
+      { "role": "button", "name": "Connect", "effect": "communicate", "done": "Pending*" },
+      { "role": "button", "name": "Invite * to connect", "effect": "communicate" },
+      { "role": "link", "name": "Connect", "effect": "communicate" },
+      { "role": "link", "name": "Invite * to connect", "effect": "communicate" },
+      { "role": "menuitem", "name": "Connect", "effect": "communicate" },
+      { "role": "button", "name": "Send", "effect": "communicate" },
+      { "role": "button", "name": "Send now", "effect": "communicate" },
+      { "role": "button", "name": "Send invitation", "effect": "communicate" },
+      { "role": "button", "name": "Send without a note", "effect": "communicate" },
+      {
+        "role": "button",
+        "name": "Vernetzen",
+        "effect": "communicate",
+        "done": "Ausstehend*"
+      },
+      { "role": "link", "name": "Vernetzen", "effect": "communicate" },
+      { "role": "button", "name": "Senden", "effect": "communicate" },
+      { "role": "button", "name": "Ohne Notiz senden", "effect": "communicate" },
+      { "role": "button", "name": "Ohne Nachricht senden", "effect": "communicate" }
+    ],
+    "suggested_limits": [{ "effect": "communicate", "mode": "alone", "perDay": 15 }],
+    "settings": "settings.schema.json",
+    "reports": ["reports/contacts.json"]
+  }
+}

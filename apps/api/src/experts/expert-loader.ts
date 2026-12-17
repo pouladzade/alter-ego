@@ -159,7 +159,7 @@ function crossCheck(
       }
       for (const [, reference] of (task.target ?? '').matchAll(/\{([^}]*)\}/g)) {
         const key = reference ?? '';
-        if (key === 'today' || key === 'content') {
+        if (key === 'today' || key === 'content' || (key === 'item' && task.each)) {
           continue;
         }
         const match = /^input\.([a-z][a-z0-9_]*)$/.exec(key);
@@ -170,7 +170,28 @@ function crossCheck(
     }
   }
 
+  for (const task of manifest.tasks) {
+    if (!task.each) {
+      continue;
+    }
+    const bound = schemas[task.id]?.input.properties?.[task.each.max.slice('input.'.length)];
+    if (bound?.type !== 'integer' || bound.maximum === undefined) {
+      problems.push(`task ${task.id}: each.max must name a whole number with a maximum`);
+    }
+    if (!(task.target ?? '').includes('{item}')) {
+      problems.push(`task ${task.id}: a task with "each" needs {item} in its target`);
+    }
+  }
+
   const effects = new Set<ExpertEffect>(manifest.tasks.flatMap((t) => t.effects));
+  for (const [index, action] of manifest.final_actions.entries()) {
+    if (!effects.has(action.effect)) {
+      problems.push(`final_actions.${index}: no task has the effect ${action.effect}`);
+    }
+    if (!/[^*\s]/.test(action.name)) {
+      problems.push(`final_actions.${index}: the name needs words, not only "*"`);
+    }
+  }
   const checkSuggestion = (effect: string, rule: object, where: string): void => {
     const mode = (rule as { mode: string }).mode;
     if (effect === 'commit' && mode === 'alone') {
@@ -328,8 +349,12 @@ export function loadExpertFolder(root: string): LoadResult {
   } catch (error) {
     return { ok: false, problems: [`cannot read the folder: ${String(error)}`] };
   }
-  const { files, problems } = collected;
+  return loadExpertFiles(collected.files, collected.problems);
+}
 
+/** Checks the files of one expert, wherever they come from. */
+export function loadExpertFiles(files: Map<string, Buffer>, found: string[] = []): LoadResult {
+  const problems = [...found];
   const manifestBytes = files.get('manifest.json');
   if (!manifestBytes) {
     return { ok: false, problems: [...problems, 'manifest.json is missing'] };

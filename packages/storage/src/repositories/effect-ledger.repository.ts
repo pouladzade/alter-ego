@@ -93,6 +93,14 @@ export class EffectLedgerRepository {
     return row ? toRow(row) : null;
   }
 
+  /** Every action of a task, oldest first. A task of an expert may hold several. */
+  rowsOf(taskId: string): LedgerRow[] {
+    const rows = this.db
+      .prepare('SELECT * FROM effect_ledger WHERE task_id = ? ORDER BY created_at, rowid')
+      .all(taskId) as Row[];
+    return rows.map(toRow);
+  }
+
   countAttempt(id: string): void {
     this.db.prepare('UPDATE effect_ledger SET attempts = attempts + 1 WHERE id = ?').run(id);
   }

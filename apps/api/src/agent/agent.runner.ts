@@ -160,7 +160,8 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
 
   private async runTask(task: AgentTask): Promise<void> {
     const taskId = task.id;
-    this.agent.recordEvent('status', `Started ${task.kind} task.`, { taskId });
+    const name = task.about ? `"${task.about.title}"` : `${task.kind} task`;
+    this.agent.recordEvent('status', `Started ${name}.`, { taskId });
     let reported = false;
     let session: AgentSession;
     try {
@@ -175,8 +176,10 @@ export class AgentRunner implements OnModuleInit, BeforeApplicationShutdown {
             }
             return reported ? 'This task is already reported as finished. Do nothing more.' : null;
           },
-          permit: () => {
-            const permit = this.agent.permit(taskId);
+          plan: this.agent.plan(task),
+          observed: (key) => this.agent.observed(taskId, key),
+          permit: (seen) => {
+            const permit = this.agent.permit(taskId, seen);
             this.agent.recordEvent(
               'status',
               permit.ok ? 'Allowed to send: inside your limits.' : `Not sent: ${permit.reason}`,

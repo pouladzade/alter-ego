@@ -13,13 +13,20 @@ import {
   DraftRepository,
   EntityRepository,
   EvidenceRepository,
+  ExpertActivityRepository,
+  ExpertRepository,
+  LimitRuleRepository,
   RelationshipRepository,
   VaultRepository,
 } from '@alter-ego/storage';
+import type { DatabaseConnection } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { AgentService } from '../src/agent/agent.service';
 import { createExpertBriefs } from '../src/experts/expert-briefs';
-import { createExpertLimits } from '../src/experts/expert-limits';
+import { ExpertLimits, createExpertLimits } from '../src/experts/expert-limits';
+import { ExpertRegistry, defaultExpertSources } from '../src/experts/expert-registry';
+import { ExpertsService } from '../src/experts/experts.service';
+import { buildExpertTools } from '../src/agent/expert-tools';
 import { AgentRunner } from '../src/agent/agent.runner';
 import { AssistantService } from '../src/agent/assistant.service';
 import type { DocumentsService } from '../src/documents/documents.service';
@@ -35,6 +42,18 @@ const OWNER: AuthorizationContext = {
   purpose: 'test',
   grantee: { kind: 'owner', id: 'owner' },
 };
+
+function expertsService(db: DatabaseConnection, agent: AgentService): ExpertsService {
+  const clock = () => new Date('2026-12-16T10:00:00.000Z');
+  const records = new ExpertRepository(db);
+  const registry = new ExpertRegistry(defaultExpertSources({}), records, clock);
+  registry.reload();
+  const rules = new LimitRuleRepository(db);
+  const activity = new ExpertActivityRepository(db);
+  const limits = new ExpertLimits(registry, records, rules, activity);
+  const audit = new AuditRepository(db);
+  return new ExpertsService(registry, records, rules, activity, limits, audit, agent, clock);
+}
 
 function setup(turn: TurnRunner = async function* () {}) {
   const db = openDatabase(':memory:');
@@ -262,6 +281,52 @@ describe('assistant memory tools', () => {
     ]) {
       expect(tool(name).writes, name).toBeUndefined();
     }
+  });
+});
+
+describe('expert tools of the chat', () => {
+  const role = (may: string[]) => ({
+    name: 'Scout',
+    duty: 'Looks for events.',
+    sites: ['example.com'],
+    may,
+  });
+
+  it('starts a task of any expert, keeps rules, and leaves new powers to the owner', () => {
+    const { agent, db } = setup();
+    const experts = expertsService(db, agent);
+    const tools = buildExpertTools(OWNER, experts);
+    const run = (name: string, args: Record<string, unknown>) =>
+      tools.find((t) => t.name === name)?.run(args) as Record<string, unknown>;
+
+    const list = JSON.stringify(run('list_experts', {}));
+    expect(list).toContain('Connect with people');
+    const queued = run('start_task', { expert: 'network', task: 'connect', input: { count: 3 } });
+    expect(queued['status']).toBe('queued');
+    expect(agent.list(OWNER)[0]?.payload).toEqual({
+      expert: 'network',
+      task: 'connect',
+      input: { count: 3 },
+    });
+
+    run('add_rule', { rule: 'Never contact Example GmbH' });
+    run('add_rule', { rule: 'Only Berlin', expert: 'network' });
+    run('add_rule', { rule: 'Only Berlin', expert: 'network' });
+    expect(experts.page(OWNER, 'network').rules).toEqual({
+      own: ['Only Berlin'],
+      general: ['Never contact Example GmbH'],
+    });
+
+    // A role that only looks may start; one that acts waits for the owner's switch.
+    expect(run('create_role', role([]))['on']).toBe(true);
+    const acting = run('create_role', role(['communicate']));
+    expect(acting).toMatchObject({ expert: 'scout-2', on: false });
+    experts.putLimit(OWNER, 'scout-2', 'communicate', { mode: 'ask', perDay: 1 });
+    run('change_role', { expert: 'scout-2', duty: 'Writes to organisers.' });
+    const page = experts.page(OWNER, 'scout-2');
+    expect(page.role?.duty).toBe('Writes to organisers.');
+    expect(page.limits.find((l) => l.effect === 'communicate')?.rule.mode).toBe('ask');
+    expect(() => run('change_role', { expert: 'jobs', duty: 'x' })).toThrow(/add a rule/);
   });
 });
 

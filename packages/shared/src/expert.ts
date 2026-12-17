@@ -208,6 +208,26 @@ export const expertTaskSchema = z.strictObject({
   effects: z.array(expertEffectSchema).min(1),
   target: z.string().max(300).optional(),
   exact: z.array(z.string().regex(/^input\.[a-z][a-z0-9_]*$/)).default([]),
+  /**
+   * The task repeats its final action, each time on another item of the page. `max` is the whole
+   * number in the form that bounds it. `link` is the part of an address that names an item, such
+   * as `/in/`; without it the nearest link counts.
+   */
+  each: z
+    .strictObject({
+      max: z.string().regex(/^input\.[a-z][a-z0-9_]*$/),
+      link: z
+        .string()
+        .regex(/^\/[a-z0-9/_-]*\/$/i)
+        .max(60)
+        .optional(),
+    })
+    .optional(),
+  /**
+   * What the task may type outside search fields: nothing, only values of its form, or its own
+   * words. Default: values of the form when `exact` is used, otherwise nothing.
+   */
+  writes: z.enum(['nothing', 'input', 'own_words']).optional(),
   confirm: z.string().min(1).max(400),
   can_start: z.array(z.enum(['owner', 'chat', 'schedule'])).default(['owner', 'chat']),
 });
@@ -215,7 +235,10 @@ export type ExpertTask = z.infer<typeof expertTaskSchema>;
 
 export const finalActionSchema = z.strictObject({
   role: z.enum(['button', 'link', 'menuitem']),
+  /** The words on it. `*` stands for anything, as in "Invite * to connect". */
   name: label,
+  /** The words the same item shows once it is done, such as "Pending*". */
+  done: label.optional(),
   effect: expertEffectSchema,
   amount_near: label.optional(),
 });
@@ -260,6 +283,35 @@ export const expertManifestSchema = z.strictObject({
   reports: z.array(contentFile).max(20).default([]),
 });
 export type ExpertManifest = z.infer<typeof expertManifestSchema>;
+
+/* ------------------------------ roles and rules ---------------------------- */
+
+/** What a role made by the owner may do besides looking. Paying and deleting need a real expert. */
+export const roleEffectSchema = z.enum(['communicate', 'submit', 'publish']);
+export type RoleEffect = z.infer<typeof roleEffectSchema>;
+
+/** A new role, in the owner's words. The app builds the expert from it. */
+export const roleDefinitionSchema = z.strictObject({
+  name: z.string().trim().min(1).max(60),
+  icon: expertIconSchema.default('tool'),
+  /** What it is responsible for and how it should work. */
+  duty: z.string().trim().min(1).max(6000),
+  sites: z.array(host).min(1).max(10),
+  may: z.array(roleEffectSchema).max(3).default([]),
+  mode: z.enum(['alone', 'ask']).default('alone'),
+  perDay: z.number().int().min(1).max(500).default(10),
+});
+export type RoleDefinition = z.infer<typeof roleDefinitionSchema>;
+
+/** PUT /api/experts/:id/rules and PUT /api/rules: the whole list, in order. */
+export const rulesInputSchema = z.strictObject({
+  rules: z.array(z.string().trim().min(1).max(500)).max(50),
+});
+
+/** GET /api/rules */
+export interface GeneralRules {
+  rules: string[];
+}
 
 /* ------------------------ what the dashboard receives ---------------------- */
 
@@ -317,6 +369,10 @@ export interface ExpertPage {
   limits: LimitView[];
   settings: { schema: ExpertField; values: Record<string, unknown> } | null;
   reports: { id: string; title: string }[];
+  /** The owner's rules in words: followed, not guaranteed. */
+  rules: { own: string[]; general: string[] };
+  /** Set when the owner made this role in the app; then it can be changed and removed. */
+  role: RoleDefinition | null;
   permissions: {
     capabilities: ExpertCapability[];
     sites: string[];

@@ -8,8 +8,10 @@ import type {
   LimitRule,
   LimitTarget,
   LimitValues,
+  GeneralRules,
   LimitView,
   ReportData,
+  RoleDefinition,
   TaskCheck,
 } from '@alter-ego/shared';
 import {
@@ -39,7 +41,12 @@ import { STARTING_MODE } from './limit-evaluator';
 import type { Suggestion } from './limit-evaluator';
 import { EFFECT_LABEL, limitSentence } from './limit-text';
 import { buildReport, isMonth, reportRange, standardReport } from './reports';
-import { inputFieldOf, kindsOf, taskOfKind, toCandidate } from './task-map';
+import { roleId } from './role-files';
+import { inputFieldOf, scopeOf, taskOf, taskOfRow, toCandidate } from './task-map';
+import { canCarryOut } from './task-plan';
+
+const NOT_RUNNABLE =
+  'Nothing can run this task yet: no capability for it is installed. Paying, deleting and signing are not built.';
 
 /** What the one total over all outgoing actions starts as: the values the app has always used. */
 export const STARTING_OUTGOING: OutgoingTotal = {
@@ -128,7 +135,7 @@ export class ExpertsService {
     requireOwner(ctx);
     this.require(id);
     return this.agent.list(ctx).flatMap((item) => {
-      const { expert, task } = taskOfKind(item.kind);
+      const { expert, task } = taskOf(item.kind, item.payload);
       return expert === id ? [{ ...item, task }] : [];
     });
   }
@@ -148,11 +155,10 @@ export class ExpertsService {
       throw notFound('report', reportId);
     }
     const range = reportRange(wanted);
-    const kinds = kindsOf(id);
     const ledger = this.activity
       .ledgerRows(range.from, range.to)
-      .filter((row) => kinds.includes(row.kind));
-    const results = this.activity.results(kinds, range.from, range.to);
+      .filter((row) => taskOfRow(row).expert === id);
+    const results = this.activity.results(scopeOf(id), range.from, range.to);
     const view = this.limitViewer(expert, now);
     return buildReport({
       expert,
@@ -160,7 +166,7 @@ export class ExpertsService {
       month: wanted,
       ledger,
       results,
-      taskOf: (kind) => taskOfKind(kind).task,
+      taskOf: (row) => taskOfRow(row).task,
       limit: (effect) => view(effect),
     });
   }
@@ -187,6 +193,114 @@ export class ExpertsService {
     }
     this.records.saveSettings(id, checked.value, this.clock().toISOString());
     this.record('expert.settings', id, JSON.stringify(checked.value));
+    return this.buildPage(ctx, expert);
+  }
+
+  /** The owner's rules in words for one expert: followed, not guaranteed. */
+  saveRules(ctx: AuthorizationContext, id: string, rules: readonly string[]): ExpertPage {
+    requireOwner(ctx);
+    const expert = this.require(id);
+    this.records.saveRules(id, rules, this.clock().toISOString());
+    this.record('expert.rules', id, JSON.stringify(rules));
+    return this.buildPage(ctx, expert);
+  }
+
+  generalRules(ctx: AuthorizationContext): GeneralRules {
+    requireOwner(ctx);
+    return { rules: this.records.rulesOf('*') };
+  }
+
+  saveGeneralRules(ctx: AuthorizationContext, rules: readonly string[]): GeneralRules {
+    requireOwner(ctx);
+    this.records.saveRules('*', rules, this.clock().toISOString());
+    this.record('expert.rules', '*', JSON.stringify(rules));
+    return this.generalRules(ctx);
+  }
+
+  /** A new role in the owner's words. `on` only when the owner made it on the screen. */
+  createRole(ctx: AuthorizationContext, role: RoleDefinition, on: boolean): ExpertPage {
+    requireOwner(ctx);
+    const id = roleId(
+      role.name,
+      (wanted) => this.registry.get(wanted) !== null || this.records.get(wanted) !== null,
+    );
+    const at = this.clock().toISOString();
+    this.records.ensure(id, on, at);
+    return this.keepRole(ctx, id, role, 'expert.role.created');
+  }
+
+  /** `wordsOnly` keeps the limits as they are: the chat may change what a role is for, no more. */
+  changeRole(
+    ctx: AuthorizationContext,
+    id: string,
+    role: RoleDefinition,
+    wordsOnly = false,
+  ): ExpertPage {
+    requireOwner(ctx);
+    this.requireRole(id);
+    return this.keepRole(ctx, id, role, 'expert.role.changed', !wordsOnly);
+  }
+
+  removeRole(ctx: AuthorizationContext, id: string): ExpertSummary[] {
+    requireOwner(ctx);
+    this.requireRole(id);
+    this.agent.cancelQueuedOf(ctx, id);
+    this.records.setOn(id, false, this.clock().toISOString());
+    this.records.removeRole(id);
+    this.registry.reload();
+    this.record('expert.role.removed', id, 'its history stays');
+    return this.list(ctx);
+  }
+
+  private requireRole(id: string): void {
+    this.require(id);
+    if (!this.records.role(id)) {
+      throw conflict('only a role you made yourself can be changed or removed here');
+    }
+  }
+
+  /** A role as it stands now: how it acts and how often come from its limits. */
+  private liveRole(id: string): RoleDefinition | null {
+    const role = this.records.role(id)?.definition;
+    const [effect] = role?.may ?? [];
+    const rule = effect ? this.rules.get(id, effect)?.rule : undefined;
+    return role
+      ? {
+          ...role,
+          mode: rule === undefined ? role.mode : rule.mode === 'alone' ? 'alone' : 'ask',
+          perDay: rule?.perDay ?? role.perDay,
+        }
+      : null;
+  }
+
+  /** Saves the role, loads it like any other expert and writes its limits. */
+  private keepRole(
+    ctx: AuthorizationContext,
+    id: string,
+    role: RoleDefinition,
+    action: string,
+    setLimits = true,
+  ): ExpertPage {
+    const at = this.clock().toISOString();
+    const before = this.records.role(id);
+    const live = this.liveRole(id);
+    this.records.saveRole(id, role, at);
+    this.registry.reload();
+    const expert = this.registry.get(id);
+    if (!expert) {
+      const problems = this.registry.skipped.find((s) => s.folder === id)?.problems ?? [];
+      if (before) this.records.saveRole(id, before.definition, at);
+      else this.records.removeRole(id);
+      this.registry.reload();
+      throw validation(`this role cannot be used: ${problems.join('; ')}`);
+    }
+    // A limit the owner set on the Limits page stays, unless it was changed in this form.
+    const same = live !== null && live.mode === role.mode && live.perDay === role.perDay;
+    for (const effect of setLimits ? role.may : []) {
+      if (same && live.may.includes(effect)) continue;
+      this.rules.put(id, effect, { mode: role.mode, perDay: role.perDay }, 'owner', at);
+    }
+    this.record(action, id, JSON.stringify(role));
     return this.buildPage(ctx, expert);
   }
 
@@ -256,7 +370,12 @@ export class ExpertsService {
     }
     const candidate = toCandidate(id, taskId, checked.value);
     if (!candidate) {
-      return refuse('Nothing can run this task yet: no capability for it is installed.');
+      if (!canCarryOut(expert.manifest, this.requireTask(expert, taskId))) {
+        return refuse(NOT_RUNNABLE);
+      }
+      const payload = { expert: id, task: taskId, input: checked.value };
+      const answer = this.limits.judge('expert_task', payload, this.clock());
+      return { decision: answer.decision, sentence: answer.sentence, errors: {} };
     }
     const parsed = createAgentTaskInputSchema.safeParse(candidate);
     if (!parsed.success) {
@@ -269,6 +388,17 @@ export class ExpertsService {
     }
     const verdict = this.limits.judge(parsed.data.kind, parsed.data.payload, this.clock());
     return { decision: verdict.decision, sentence: verdict.sentence, errors: {} };
+  }
+
+  /** Whether the task may be started from there; the expert's file decides. */
+  canStart(
+    ctx: AuthorizationContext,
+    id: string,
+    taskId: string,
+    from: 'owner' | 'chat' | 'schedule',
+  ): boolean {
+    requireOwner(ctx);
+    return this.requireTask(this.require(id), taskId).can_start.includes(from);
   }
 
   /** Queues the task through the same route the agent board uses. */
@@ -290,7 +420,13 @@ export class ExpertsService {
     }
     const candidate = toCandidate(id, taskId, checked.value);
     if (!candidate) {
-      throw unsupported('nothing can run this task yet: no capability for it is installed');
+      if (!canCarryOut(expert.manifest, this.requireTask(expert, taskId))) {
+        throw unsupported(NOT_RUNNABLE);
+      }
+      return this.agent.create(ctx, {
+        kind: 'expert_task',
+        payload: { expert: id, task: taskId, input: checked.value },
+      });
     }
     const parsed = createAgentTaskInputSchema.safeParse(candidate);
     if (!parsed.success) {
@@ -359,7 +495,7 @@ export class ExpertsService {
 
   private summary(ctx: AuthorizationContext, expert: LoadedExpert): ExpertSummary {
     const { manifest } = expert;
-    const counts = this.activity.counts(kindsOf(manifest.id));
+    const counts = this.activity.counts(scopeOf(manifest.id));
     return {
       id: manifest.id,
       version: manifest.version,
@@ -447,6 +583,8 @@ export class ExpertsService {
         expert.reports.length > 0
           ? expert.reports.map((r) => ({ id: r.id, title: r.title }))
           : [{ id: 'standard', title: standardReport(expert).title }],
+      rules: { own: this.records.rulesOf(manifest.id), general: this.records.rulesOf('*') },
+      role: this.liveRole(manifest.id),
       permissions: {
         capabilities: manifest.capabilities,
         sites: manifest.sites,

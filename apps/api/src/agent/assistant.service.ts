@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { AgentEvent } from '@alter-ego/shared';
 import type { AuthorizationContext } from '../authorization/authorization-context';
 import { requireOwner } from '../authorization/authorization-context';
@@ -6,6 +6,7 @@ import { AgentRunner } from './agent.runner';
 import { AgentService } from './agent.service';
 import { DocumentsService } from '../documents/documents.service';
 import { DomainsService } from '../domains/domains.service';
+import { ExpertsService } from '../experts/experts.service';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { RetrievalService } from '../retrieval/retrieval.service';
 import { buildAssistantTools } from './assistant-tools';
@@ -30,6 +31,9 @@ export class AssistantService {
     @Inject(RetrievalService) private readonly retrieval: RetrievalService,
     @Inject(DocumentsService) private readonly documents: DocumentsService,
     @Inject(DomainsService) private readonly domains: DomainsService,
+    @Optional()
+    @Inject(ExpertsService)
+    private readonly experts: ExpertsService | null = null,
   ) {}
 
   /** Records the owner's message and answers it in the background. */
@@ -59,6 +63,7 @@ export class AssistantService {
         retrieval: this.retrieval,
         documents: this.documents,
         domains: this.domains,
+        experts: this.experts,
       }).map((spec) =>
         spec.writes
           ? {
@@ -70,7 +75,9 @@ export class AssistantService {
             }
           : spec,
       );
-      for await (const event of this.turn({ text: message, sessionId: this.sessionId, tools })) {
+      const rules = this.experts?.generalRules(ctx).rules ?? [];
+      const input = { text: message, sessionId: this.sessionId, tools, rules };
+      for await (const event of this.turn(input)) {
         switch (event.kind) {
           case 'session':
             this.sessionId = event.id;

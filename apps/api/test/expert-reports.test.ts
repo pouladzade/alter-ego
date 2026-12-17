@@ -22,6 +22,8 @@ function row(
     id,
     taskId: `t-${id}`,
     kind: 'linkedin_apply',
+    expert: null,
+    task: null,
     target: `thing:${id}`,
     state,
     createdAt,
@@ -47,7 +49,7 @@ function result(
   at: string,
   data: Record<string, unknown>,
 ): ActivityResult {
-  return { taskId, kind, finishedAt: at, result: data };
+  return { taskId, kind, expert: null, task: null, finishedAt: at, result: data };
 }
 const RESULTS: ActivityResult[] = [
   result('r1', 'linkedin_apply', '2026-12-02T10:05:00.000Z', {
@@ -98,7 +100,7 @@ function build(report: ExpertReport, month = '2026-12') {
     month,
     ledger: LEDGER.filter((r) => r.createdAt >= '2026-07-01'),
     results: RESULTS,
-    taskOf: (kind) => (kind === 'linkedin_apply' ? 'buy' : 'compare'),
+    taskOf: ({ kind }) => (kind === 'linkedin_apply' ? 'buy' : 'compare'),
     limit: (effect) => limit(effect),
   });
 }

@@ -2,7 +2,6 @@ import { Body, Controller, Get, Param, Patch, Post, Query, Req, Res } from '@nes
 import type { Response } from 'express';
 import type { AgentEvent, AgentSettings, AgentTask } from '@alter-ego/shared';
 import {
-  agentChatInputSchema,
   profileImportInputSchema,
   settleEffectInputSchema,
   createAgentTaskInputSchema,
@@ -15,7 +14,6 @@ import { validation } from '../errors';
 import { AgentRunner } from './agent.runner';
 import type { RunnerStatus } from './agent.runner';
 import { AgentService } from './agent.service';
-import { AssistantService } from './assistant.service';
 import { EventStream } from './event-stream';
 
 function parse<T>(
@@ -78,7 +76,6 @@ export class AgentController {
   constructor(
     private readonly agent: AgentService,
     private readonly runner: AgentRunner,
-    private readonly assistant: AssistantService,
   ) {}
 
   @Get('tasks')
@@ -186,12 +183,6 @@ export class AgentController {
       stream.stop();
     });
     stream.start();
-  }
-
-  @Post('chat')
-  chat(@Req() req: AuthenticatedRequest, @Body() body: unknown): AgentEvent {
-    const input = parse(agentChatInputSchema, body);
-    return this.assistant.send(ownerContextFor(req, 'agent.chat'), input.message, input.via);
   }
 
   @Get('runner')

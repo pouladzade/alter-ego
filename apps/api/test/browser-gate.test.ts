@@ -13,6 +13,7 @@ const PAYLOAD: Record<AgentTaskKind, Record<string, unknown>> = {
   linkedin_apply: { jobUrl: 'https://www.linkedin.com/jobs/view/100/', answers: {} },
   gmail_read: { query: 'from:hr', maxResults: 5 },
   gmail_send: { to: 'hr@example.test', subject: 'My documents', body: 'Hello,\nplease see below.' },
+  expert_task: {},
 };
 const JOB_PAGE = 'https://www.linkedin.com/jobs/view/100/';
 const MAIL_PAGE = 'https://mail.google.com/mail/u/0/';

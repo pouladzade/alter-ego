@@ -59,12 +59,19 @@ export function buildTaskPrompt(taskId: string, brief: TaskBrief, profile = ''):
   if (brief.result.length > 0) {
     parts.push(
       `Put these fields in the details of your report, with exactly these names:\n${brief.result
-        .map((field) => `- ${field.name}: ${field.label}`)
+        .map((field) => `- ${field.name} (${field.shape}): ${field.label}`)
         .join('\n')}`,
     );
   }
   if (brief.settings.length > 0) {
     parts.push(`What the owner prefers:\n${brief.settings.map(line).join('\n')}`);
+  }
+  if (brief.rules.length > 0) {
+    parts.push(
+      `Rules of the owner. They stand above the instructions of the expert and hold for everything you write and do in this task:\n${brief.rules
+        .map((rule) => `- ${rule}`)
+        .join('\n')}`,
+    );
   }
   if (brief.usesProfile && profile.trim()) {
     parts.push(`About the owner (standing answers, use for forms):\n${profile.trim()}`);
