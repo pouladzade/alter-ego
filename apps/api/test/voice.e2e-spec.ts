@@ -175,6 +175,16 @@ describe('voice transcription API', () => {
     expect(res.status).toBe(403);
   });
 
+  it('keeps working in the first window after a second one was opened', async () => {
+    const second = await owner.agent.get('/api/auth/csrf').expect(200);
+    expect((second.body as { csrfToken: string }).csrfToken).toBe(owner.csrfToken);
+    const other = await request(server)
+      .post('/api/auth/signin')
+      .set('Origin', origin)
+      .send({ passphrase: TEST_PASSPHRASE });
+    expect((other.body as AuthSession).csrfToken).not.toBe(owner.csrfToken);
+  });
+
   it('transcribes audio and leaves no temp file behind', async () => {
     const res = await owner.agent
       .post('/api/voice/transcribe')

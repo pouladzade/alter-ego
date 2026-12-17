@@ -4,7 +4,7 @@ import { OwnerCredentialRepository, OwnerSessionRepository } from '@alter-ego/st
 import type { Response } from 'express';
 import { AppException } from '../errors';
 import { BootstrapSecretService } from './bootstrap-secret';
-import { hashPassphrase, randomToken, sha256Hex, verifyPassphrase } from './password';
+import { csrfTokenOf, hashPassphrase, randomToken, sha256Hex, verifyPassphrase } from './password';
 import {
   SESSION_TTL_MS,
   clearSessionCookie,
@@ -92,16 +92,17 @@ export class AuthService {
     res.setHeader('Set-Cookie', clearSessionCookie());
   }
 
-  /** Rotates the CSRF token bound to an existing session and returns the new token. */
-  csrfToken(sessionId: string): string {
-    const csrf = randomToken();
+  /** The CSRF token of an existing session, for a window that was opened or loaded again. */
+  csrfToken(sessionId: string, cookieHeader: string | undefined): string {
+    const csrf = csrfTokenOf(parseCookies(cookieHeader)[SESSION_COOKIE] ?? '');
+    // Sessions from before this rule still have a token of their own.
     this.sessions.updateCsrfTokenHash(sessionId, sha256Hex(csrf));
     return csrf;
   }
 
   private establishSession(res: Response): AuthSession {
     const token = randomToken();
-    const csrf = randomToken();
+    const csrf = csrfTokenOf(token);
     const tokenHash = sha256Hex(token);
     const csrfHash = sha256Hex(csrf);
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();

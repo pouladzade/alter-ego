@@ -10,6 +10,7 @@ All notable changes are recorded here. The format follows
 
 - The app always runs: it starts when you sign in, starts again after a crash, and needs no open window.
   Updates are built beside it and take over between two tasks.
+- With the sound on, reports are read aloud too when an expert has finished, on every page, not only answers.
 - A natural voice for replies, Chatterbox, on your own computer, in English and German. It starts after the
   first sentence. Choose between it and the browser's voice in Settings; if it fails, the browser's voice goes on.
 - Settings, Voice now shows Listening and Speaking as two separate parts.

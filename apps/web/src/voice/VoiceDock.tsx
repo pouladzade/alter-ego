@@ -133,6 +133,8 @@ export function VoiceDock({
             if (recording) {
               voice.stop();
             } else {
+              // It would hear itself.
+              spoken.cancel();
               spoken.prepare();
               void voice.start();
             }

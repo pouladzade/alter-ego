@@ -117,8 +117,10 @@ Not planned: wake word, phone or remote access, voice cloning, storing recording
   test the microphone (the model is installed by hand, see
   [16](16-operations.md)); the confirmation rule for write tools is not enforced
   separately for voice, because the card plus the 3-second hands-free pause is the
-  review step, and every write tool call is audited; spoken replies read the
-  agent's first answer to a message, not later progress updates.
+  review step, and every write tool call is audited; everything the clone
+  says to the owner is read, on every page: answers and also the report when an expert has finished
+  (`voice/messageReader.ts`). One message follows the other, not while the microphone records, not twice with two
+  windows of one browser, and not when it is older than five minutes.
 
 ## Task breakdown (for worker tasks)
 

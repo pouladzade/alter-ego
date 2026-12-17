@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { useCore } from '../core/CoreContext';
 import { Icon } from '../components/Icon';
 import { useVoiceGettingReady } from './readAloud';
 import { useSpokenReplies } from './useSpokenReplies';
@@ -6,6 +7,8 @@ import { useSpokenReplies } from './useSpokenReplies';
 /** Sound on or off, in the header of every page. Off ends at once what is being read. */
 export function SoundButton(): JSX.Element | null {
   const spoken = useSpokenReplies();
+  const { readingError } = useCore();
+  const error = spoken.error ?? (spoken.enabled ? readingError : null);
   const gettingReady = useVoiceGettingReady();
   if (!spoken.supported) return null;
   const toggle = (): void => {
@@ -28,9 +31,9 @@ export function SoundButton(): JSX.Element | null {
           {gettingReady ? 'Voice gets ready…' : spoken.enabled ? 'Sound on' : 'Sound off'}
         </span>
       </button>
-      {spoken.error && (
+      {error && (
         <p className="sound-error" role="alert">
-          {spoken.error}
+          {error}
         </p>
       )}
     </>

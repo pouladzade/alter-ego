@@ -2,6 +2,7 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import type { AgentEvent } from '@alter-ego/shared';
 import { sendAgentChat } from '../api/agent';
+import { useCore } from '../core/CoreContext';
 import { useSpokenReplies } from '../voice/useSpokenReplies';
 import { VoiceDock } from '../voice/VoiceDock';
 import { conversationOf, dayLabel } from './conversation';
@@ -22,6 +23,7 @@ export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element 
   const eventsRef = useRef(events);
   eventsRef.current = events;
   const spoken = useSpokenReplies();
+  const { allRead } = useCore();
 
   const talk = useMemo(() => conversationOf(events), [events]);
   const shown = talk.slice(-count);
@@ -37,16 +39,14 @@ export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element 
   }, [newest]);
 
   /** The clone answers through the event feed; waits for the reply after `sentId`. */
-  const waitForReply = async (sentId: number): Promise<string> => {
+  const waitForReply = async (sentId: number): Promise<void> => {
     const deadline = Date.now() + REPLY_LIMIT_MS;
     while (Date.now() < deadline) {
-      const reply = conversationOf(eventsRef.current).find(
-        (e) => e.id > sentId && e.type === 'assistant',
-      );
-      if (reply) return reply.text;
+      if (conversationOf(eventsRef.current).some((e) => e.id > sentId && e.type === 'assistant')) {
+        return;
+      }
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    return '';
   };
 
   const send = async (): Promise<void> => {
@@ -56,9 +56,8 @@ export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element 
     setProblem(null);
     spoken.prepare();
     try {
-      const sent = await sendAgentChat(text);
+      await sendAgentChat(text);
       setMessage('');
-      void waitForReply(sent.id).then((reply) => spoken.speak(reply));
     } catch (err) {
       setProblem(err instanceof Error ? err.message : String(err));
     } finally {
@@ -70,7 +69,10 @@ export function Conversation({ events }: { events: AgentEvent[] }): JSX.Element 
     setProblem(null);
     try {
       const sent = await sendAgentChat(text, 'voice');
-      return await waitForReply(sent.id);
+      await waitForReply(sent.id);
+      // Hands-free listens again after this. The app itself reads every message.
+      await allRead();
+      return '';
     } catch (err) {
       setProblem(err instanceof Error ? err.message : String(err));
       throw err;

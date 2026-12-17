@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { prepareSpeech } from '../api/voice';
 import { readAloud, stopReading } from './readAloud';
 import { canSpeak, setSound, soundOn, useSound } from './soundSetting';
@@ -47,8 +47,6 @@ export function useSpokenReplies(): SpokenReplies {
   const prepare = useCallback(() => {
     if (soundOn()) prepareSpeech();
   }, []);
-
-  useEffect(() => stopReading, []);
 
   return {
     supported: canSpeak(),

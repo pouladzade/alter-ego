@@ -152,7 +152,9 @@ local or remote caller.
 - **Sessions.** On setup/sign-in the server issues a random session token and a
   session-bound CSRF token. Only their SHA-256 hashes are stored
   (`owner_session`); the raw tokens travel once in the `HttpOnly;
-SameSite=Strict` cookie and the JSON response body respectively. Every
+SameSite=Strict` cookie and the JSON response body respectively. The CSRF token follows
+  from the session token (HMAC), so a second window of the same sign-in gets the same one and
+  does not lock out the first. Every
   non-public request re-derives the hash and validates the session is present,
   non-revoked, and non-expired. A caller-supplied header or principal is never
   treated as proof of owner identity.

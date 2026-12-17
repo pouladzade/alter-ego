@@ -59,6 +59,6 @@ export class AuthController {
     if (!sessionId) {
       throw new AppException('AUTH_FAILURE', 'unauthenticated request', 401);
     }
-    return { csrfToken: this.auth.csrfToken(sessionId) };
+    return { csrfToken: this.auth.csrfToken(sessionId, req.headers.cookie) };
   }
 }

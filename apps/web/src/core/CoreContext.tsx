@@ -9,6 +9,7 @@ import { listApprovals } from '../api/authority';
 import { coreState } from '../components/cortexState';
 import type { CoreSnapshot } from '../components/cortexState';
 import { useAgentEvents } from '../components/useAgentEvents';
+import { browserDeps, MessageReader } from '../voice/messageReader';
 import { useUnreadTitle } from './unread';
 import { getVoiceMode, subscribeVoice } from './voiceActivity';
 
@@ -28,6 +29,10 @@ export interface CoreContextValue {
   experts: ExpertSummary[] | null;
   /** Why the last read failed; null when it worked. */
   error: string | null;
+  /** Why the last message could not be read aloud, or null. */
+  readingError: string | null;
+  /** Resolves when everything the clone said until now has been read aloud. */
+  allRead: () => Promise<void>;
   /** Reads runner, tasks, settings and approvals again now. */
   refresh: () => Promise<void>;
 }
@@ -42,6 +47,10 @@ const CoreContext = createContext<CoreContextValue | null>(null);
 export function CoreProvider({ children }: { children: ReactNode }): JSX.Element {
   const feed = useAgentEvents();
   useUnreadTitle(feed.events);
+  const [readingError, setReadingError] = useState<string | null>(null);
+  const [reader] = useState(() => new MessageReader(browserDeps, setReadingError));
+  useEffect(() => reader.take(feed.events), [reader, feed.events]);
+  const allRead = useCallback(() => reader.finished(), [reader]);
   const [runner, setRunner] = useState<RunnerStatus | null>(null);
   const [tasks, setTasks] = useState<AgentTask[] | null>(null);
   const [settings, setSettings] = useState<AgentSettings | null>(null);
@@ -112,6 +121,8 @@ export function CoreProvider({ children }: { children: ReactNode }): JSX.Element
       settings,
       experts,
       error,
+      readingError,
+      allRead,
       refresh,
     }),
     [
@@ -124,6 +135,8 @@ export function CoreProvider({ children }: { children: ReactNode }): JSX.Element
       settings,
       experts,
       error,
+      readingError,
+      allRead,
       refresh,
     ],
   );
