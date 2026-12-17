@@ -1,134 +1,120 @@
 import type { JSX } from 'react';
-import type { CoreSnapshot } from './cortexState';
-import { areaForScreen, AREAS, hashForArea } from '../core/navigation';
-import type { AreaId } from '../core/navigation';
+import type { ExpertSummary } from '@alter-ego/shared';
+import { hashFor } from '../core/navigation';
 import { LivingCore } from '../core/LivingCore';
+import { expertHash } from '../experts/route';
+import type { CoreSnapshot } from './cortexState';
 import { Icon } from './Icon';
+import { MAX_SPOTS, pathTo, spotsFor, STAGE_H, STAGE_W } from './orbit';
 
-/** Where each area sits around the core, in a 800 x 500 box. */
-const SPOTS: Readonly<Record<AreaId, readonly [number, number]>> = {
-  needs: [400, 34],
-  experts: [716, 160],
-  control: [640, 432],
-  knowledge: [160, 432],
-  work: [84, 160],
-};
-
-const CENTER_X = 400;
-const CENTER_Y = 245;
-/** The pathways start at the edge of the mesh around the sphere. */
-const START_RADIUS = 168;
-
-function pathTo(area: AreaId): string {
-  const [x, y] = SPOTS[area];
-  const dx = x - CENTER_X;
-  const dy = y - CENTER_Y;
-  const k = START_RADIUS / Math.hypot(dx, dy);
-  const startX = CENTER_X + dx * k;
-  const startY = CENTER_Y + dy * k;
-  const bendX = CENTER_X + dx * 0.8 - dy * 0.08;
-  const bendY = CENTER_Y + dy * 0.8 + dx * 0.08;
-  return `M${startX.toFixed(1)} ${startY.toFixed(1)} Q${bendX.toFixed(1)} ${bendY.toFixed(1)} ${x} ${y}`;
-}
+type Signal = 'tool' | 'error' | null;
 
 interface CortexFieldProps {
   snapshot: CoreSnapshot;
-  /** The area of the page that is open. */
-  current: AreaId;
+  experts: readonly ExpertSummary[];
+}
+
+/** One short line under the name of an expert; null when there is nothing to say. */
+function statusOf(expert: ExpertSummary, signal: Signal, words: string | null): string | null {
+  if (signal === 'error') return 'Problem';
+  if (expert.running > 0) return words ?? 'Working';
+  if (expert.waiting + expert.unclear > 0) return 'Needs you';
+  return expert.on ? null : 'Off';
 }
 
 /**
- * The large living core with the five areas around it. Each pathway that
- * lights is a real tool call; nothing is drawn for activity that did not happen.
+ * The large living core with the installed experts around it. A pathway lights
+ * only while that expert really uses a tool.
  */
-export function CortexField({ snapshot, current }: CortexFieldProps): JSX.Element {
+export function CortexField({ snapshot, experts }: CortexFieldProps): JSX.Element {
   const { tool } = snapshot;
   const isTool = tool.kind === 'tool-call' || tool.kind === 'tool-result';
-  const errorArea =
-    tool.kind === 'error' && tool.domain !== null ? areaForScreen(tool.domain) : null;
-  const signalFor = (area: AreaId): 'tool' | 'error' | null => {
-    if (isTool && snapshot.pathwayArea === area) return 'tool';
-    if (errorArea === area) return 'error';
-    return null;
+  const tooMany = experts.length > MAX_SPOTS;
+  const shown = tooMany ? experts.slice(0, MAX_SPOTS - 1) : experts;
+  const spots = spotsFor(shown.length + (tooMany ? 1 : 0));
+  const signalFor = (expert: ExpertSummary): Signal => {
+    if (expert.running === 0) return null;
+    if (tool.kind === 'error') return 'error';
+    return isTool ? 'tool' : null;
+  };
+  const place = (index: number): { left: string; top: string } => {
+    const [x, y] = spots[index] ?? [0, 0];
+    return { left: `${(x / STAGE_W) * 100}%`, top: `${(y / STAGE_H) * 100}%` };
   };
 
   return (
-    <section className="core cortex-field" data-mood={snapshot.mood} aria-label="Agent state">
+    <section className="core cortex-field" data-mood={snapshot.mood} aria-label="Your clone">
       <div className="orbit-stage">
         <svg
           className="orbit-paths"
-          viewBox="0 0 800 500"
+          viewBox={`0 0 ${STAGE_W} ${STAGE_H}`}
           aria-hidden="true"
           focusable={false}
           preserveAspectRatio="xMidYMid meet"
         >
-          {AREAS.map((area) => (
-            <path
-              key={area.id}
-              className="domain-path"
-              d={pathTo(area.id)}
-              data-area={area.id}
-              data-signal={signalFor(area.id) ?? undefined}
-            />
-          ))}
-          {isTool && snapshot.pathwayArea !== null && (
-            <path
-              // A new key restarts the pulse for every new tool event.
-              key={`${tool.kind}-${tool.detail}`}
-              className={`event-trace${tool.kind === 'tool-result' ? ' return' : ''}`}
-              pathLength={1}
-              d={pathTo(snapshot.pathwayArea)}
-            />
-          )}
+          {spots.map((spot, index) => {
+            const expert = shown[index];
+            const signal = expert ? signalFor(expert) : null;
+            return (
+              <g key={expert?.id ?? 'all'}>
+                <path className="domain-path" d={pathTo(spot)} data-signal={signal ?? undefined} />
+                {signal === 'tool' && (
+                  <path
+                    // A new key restarts the pulse for every new tool event.
+                    key={`${tool.kind}-${tool.detail}`}
+                    className={`event-trace${tool.kind === 'tool-result' ? ' return' : ''}`}
+                    pathLength={1}
+                    d={pathTo(spot)}
+                  />
+                )}
+              </g>
+            );
+          })}
         </svg>
         <LivingCore mood={snapshot.mood} size="large" className="orbit-core" />
-        <nav className="orbit-nav" aria-label="Areas">
-          {[AREAS[AREAS.length - 1], ...AREAS.slice(0, -1)].map((area) => {
-            if (!area) return null;
-            const signal = signalFor(area.id);
-            const showCount =
-              area.id === 'needs' && snapshot.waiting !== null && snapshot.waiting > 0;
-            const [x, y] = SPOTS[area.id];
+        <nav className="orbit-nav" aria-label="Experts">
+          {shown.map((expert, index) => {
+            const signal = signalFor(expert);
+            const status = statusOf(expert, signal, snapshot.toolWords);
             return (
               <a
-                key={area.id}
+                key={expert.id}
                 className="orbit-link"
-                data-area={area.id}
                 data-signal={signal ?? undefined}
-                href={hashForArea(area.id)}
-                aria-current={current === area.id ? 'location' : undefined}
-                style={{ left: `${x / 8}%`, top: `${y / 5}%` }}
+                data-off={expert.on ? undefined : ''}
+                href={expertHash(expert.id)}
+                style={place(index)}
               >
-                <Icon name={area.icon} />
+                <Icon name={expert.icon} />
                 <span className="node-label">
-                  {area.label}
-                  {signal !== null && (
-                    <span className="node-status">
-                      {signal === 'error'
-                        ? 'Error'
-                        : tool.kind === 'tool-result'
-                          ? `${snapshot.toolWords ?? 'Using a tool'}, done`
-                          : (snapshot.toolWords ?? 'Using a tool')}
-                    </span>
-                  )}
+                  {expert.name}
+                  {status !== null && <span className="node-status">{status}</span>}
                 </span>
-                {showCount && (
-                  <span
-                    className="count-badge"
-                    role="img"
-                    aria-label={`${snapshot.waiting} waiting`}
-                  >
-                    {snapshot.waiting}
-                  </span>
-                )}
               </a>
             );
           })}
+          {tooMany && (
+            <a className="orbit-link" href={expertHash(null)} style={place(shown.length)}>
+              <Icon name="tool" />
+              <span className="node-label">All experts</span>
+            </a>
+          )}
         </nav>
       </div>
-      <div className="core-readout" role="status" aria-live="polite">
-        <h2>{snapshot.label}</h2>
-        <p>{snapshot.detail}</p>
+      <div className="core-readout">
+        <div role="status" aria-live="polite">
+          <h2>{snapshot.label}</h2>
+          <p>{snapshot.detail}</p>
+        </div>
+        {snapshot.waiting !== null && snapshot.waiting > 0 ? (
+          <a className="btn" href={hashFor('approvals')}>
+            See what needs you
+          </a>
+        ) : snapshot.mood === 'working' || snapshot.mood === 'thinking' ? (
+          <a className="btn quiet" href={hashFor('tasks')}>
+            See every step
+          </a>
+        ) : null}
       </div>
     </section>
   );

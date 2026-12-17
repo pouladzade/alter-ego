@@ -220,11 +220,27 @@ export const finalActionSchema = z.strictObject({
   amount_near: label.optional(),
 });
 
+/** Symbols an expert may choose for its place in the dashboard. */
+export const expertIconSchema = z.enum([
+  'tool',
+  'job',
+  'mail-read',
+  'search',
+  'document',
+  'chat',
+  'case',
+  'cost',
+  'clock',
+  'history',
+]);
+export type ExpertIcon = z.infer<typeof expertIconSchema>;
+
 export const expertManifestSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{2,59}$/),
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   name: z.string().min(1).max(60),
   summary: z.string().min(1).max(200),
+  icon: expertIconSchema.default('tool'),
   capabilities: z.array(expertCapabilitySchema).min(1),
   sites: z.array(host).default([]),
   needs: z
@@ -253,6 +269,7 @@ export interface ExpertSummary {
   version: string;
   name: string;
   summary: string;
+  icon: ExpertIcon;
   on: boolean;
   running: number;
   /** Tasks that a rule holds until the owner says OK. */

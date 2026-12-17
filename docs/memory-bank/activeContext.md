@@ -23,6 +23,12 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   starts and before the final button; `AgentService` cannot be built without it. The total lives only
   in `agent_settings`. The real agent applied and sent an email on made-up pages with the new
   briefs. The first try failed because the brief did not name the website; the core now adds the sites.
+- **Clean structure (2026-12-17, after the owner's first look):** the old board looked like a job tool
+  with everything on one page. Now each thing has one place ([08](../08-interaction-ui.md)): Home is the
+  core, the experts around it (from the server, with the `icon` of their file) and the conversation.
+  `AgentView`, `AgentLive` and `MailJobsView` became `HomeView`, `Conversation`, `TasksView`,
+  `ActivityLog`, `LimitsView` and `ProfileView`. Found on the way: an effect that returned
+  `window.scrollTo(...)` emptied the page in the newest Chrome, because it now returns a promise.
 - **Clone test (2026-12-17, made-up person, real model):** 14 of 20, then 15 of 20 after the search fix.
   What still fails is only length: answers are too chatty. That belongs to voice (phase 5).
 - **Not built beyond that:** [26](../26-file-system.md) (file system, `.ego`,

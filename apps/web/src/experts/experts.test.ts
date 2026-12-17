@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ExpertField, LimitValues } from '@alter-ego/shared';
 import { csvCell, toCsv } from './csv';
-import { controlFor, initialDraft, toInput } from './fields';
+import { controlFor, initialDraft, toInput, withoutEmpty } from './fields';
 import { checkTotal, limitDraft, limitValues, loosenings, ruleInForce, usageText } from './limits';
 import { safeLink } from './links';
 import { currencyDecimals, formatMinor, formatMinorAmount, parseMinor } from './money';
@@ -373,5 +373,18 @@ describe('route', () => {
     expect(parseExpertHash('#/other').id).toBeNull();
     expect(expertHash('jobs', 'reports')).toBe('#/experts/jobs/reports');
     expect(expertHash(null)).toBe('#/experts');
+  });
+});
+
+describe('withoutEmpty', () => {
+  it('hides the messages of fields nobody has filled in yet', () => {
+    const errors = {
+      to: 'is not an address',
+      subject: 'is required',
+      'items[0].name': 'is required',
+    };
+    expect(withoutEmpty(errors, { to: 'ada', subject: '', items: [] })).toEqual({
+      to: 'is not an address',
+    });
   });
 });

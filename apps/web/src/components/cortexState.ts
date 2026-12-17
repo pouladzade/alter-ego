@@ -3,30 +3,10 @@ import type { RunnerStatus } from '../api/agent';
 import { askingTasks } from './taskAttention';
 import { AREAS, areaForScreen, type AreaId } from '../core/navigation';
 
-/** The eight orbit destinations, in the angular order the board renders them. */
-export const DOMAINS = [
-  'memory',
-  'documents',
-  'cases',
-  'mail-jobs',
-  'approvals',
-  'grants',
-  'activity',
-  'chat',
-] as const;
+/** The screens a tool can point at. */
+export const DOMAINS = ['memory', 'documents', 'cases', 'experts', 'tasks'] as const;
 
 export type Domain = (typeof DOMAINS)[number];
-
-export const DOMAIN_LABELS: Record<Domain, string> = {
-  memory: 'Memory',
-  documents: 'Documents',
-  cases: 'Cases',
-  'mail-jobs': 'Mail & Jobs',
-  approvals: 'Approvals',
-  grants: 'Grants',
-  activity: 'Activity',
-  chat: 'Chat',
-};
 
 export type CortexStateKind =
   'idle' | 'running' | 'tool-call' | 'tool-result' | 'error' | 'stopping' | 'disconnected';
@@ -54,16 +34,16 @@ const TOOL_DOMAINS: Readonly<Record<string, Domain>> = {
   documents_list: 'documents',
   goals_list: 'cases',
   cases_list: 'cases',
-  list_tasks: 'activity',
-  add_task: 'activity',
-  cancel_task: 'activity',
-  runner_status: 'activity',
-  start_runner: 'activity',
-  stop_runner: 'activity',
-  get_settings: 'activity',
-  update_settings: 'activity',
-  recent_events: 'activity',
-  tell_browser_agent: 'chat',
+  list_tasks: 'tasks',
+  add_task: 'tasks',
+  cancel_task: 'tasks',
+  runner_status: 'tasks',
+  start_runner: 'tasks',
+  stop_runner: 'tasks',
+  get_settings: 'tasks',
+  update_settings: 'tasks',
+  recent_events: 'tasks',
+  tell_browser_agent: 'tasks',
 };
 
 const BROWSER_WORDS: ReadonlyArray<readonly [readonly string[], string]> = [
@@ -125,7 +105,7 @@ export function domainForTool(name: string): Domain | null {
   }
   const lower = trimmed.toLowerCase();
   if (lower.startsWith('playwright__')) {
-    return 'mail-jobs';
+    return 'experts';
   }
   return TOOL_DOMAINS[lower] ?? null;
 }
@@ -209,6 +189,8 @@ export interface CoreInput {
   pendingApprovals: number | null;
   /** Why the agent stopped itself (a site warning, for example); null when it did not. */
   stoppedReason: string | null;
+  /** The expert whose task runs; null when none does. */
+  worker: string | null;
   /** What the voice code is doing: the microphone is recording, or a reply is read aloud. */
   voice: 'listening' | 'speaking' | null;
   /** Current time in milliseconds. */
@@ -319,7 +301,8 @@ export function coreState(input: CoreInput): CoreSnapshot {
     if (tool.kind === 'error') return make('problem', tool.detail);
     if (tool.kind === 'tool-call') {
       const area = pathwayArea === null ? null : AREAS.find((a) => a.id === pathwayArea);
-      return make('working', area ? `${area.label} · ${words ?? ''}` : (words ?? ''));
+      const who = input.worker ?? area?.label;
+      return make('working', who ? `${who} · ${words ?? ''}` : (words ?? ''));
     }
     return make('thinking', 'Deciding the next step.');
   }
@@ -339,5 +322,12 @@ export function coreState(input: CoreInput): CoreSnapshot {
   if (input.stoppedReason !== null) return make('problem', `Stopped: ${input.stoppedReason}`);
   if (waiting !== null && waiting > 0)
     return make('needs', waitingDetail(approvals ?? 0, unclear, askingCount(input.tasks)));
+  const queued = (input.tasks ?? []).filter((task) => task.status === 'queued').length;
+  if (queued > 0) {
+    return make(
+      'ready',
+      `${plural(queued, 'task waits', 'tasks wait')}. Press Start when you are ready.`,
+    );
+  }
   return make('ready', 'Connected, nothing to do.');
 }

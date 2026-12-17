@@ -43,6 +43,7 @@ function input(overrides: Partial<CoreInput> = {}): CoreInput {
     tasks: [],
     pendingApprovals: 0,
     stoppedReason: null,
+    worker: null,
     voice: null,
     now: NOW,
     ...overrides,
@@ -82,14 +83,14 @@ describe('coreState', () => {
     expect(snapshot.toolWords).toBe('Looking in memory');
   });
 
-  it('points a browser tool at the work area and a task tool at the control area', () => {
+  it('points a browser tool at the experts area and a task tool at the control area', () => {
     const browser = coreState(
       input({
         runner: running,
         events: [event({ type: 'tool', text: 'playwright__browser_click', taskId: 't1' })],
       }),
     );
-    expect(browser.pathwayArea).toBe('work');
+    expect(browser.pathwayArea).toBe('experts');
     const tasks = coreState(
       input({
         runner: running,
@@ -97,6 +98,24 @@ describe('coreState', () => {
       }),
     );
     expect(tasks.pathwayArea).toBe('control');
+  });
+
+  it('says that tasks wait for Start instead of claiming there is nothing to do', () => {
+    expect(coreState(input({})).detail).toBe('Connected, nothing to do.');
+    const waiting = coreState(input({ tasks: [task({ status: 'queued' })] }));
+    expect(waiting.mood).toBe('ready');
+    expect(waiting.detail).toBe('1 task waits. Press Start when you are ready.');
+  });
+
+  it('names the expert at work', () => {
+    const snapshot = coreState(
+      input({
+        runner: running,
+        worker: 'Jobs',
+        events: [event({ type: 'tool', text: 'playwright__browser_click', taskId: 't1' })],
+      }),
+    );
+    expect(snapshot.detail).toBe('Jobs · Clicking');
   });
 
   it('lights nothing for an unknown tool', () => {
@@ -260,7 +279,7 @@ describe('toolWords', () => {
         events: [event({ type: 'tool', text: 'playwright__browser_navigate', taskId: 't1' })],
       }),
     );
-    expect(snapshot.detail).toBe('Work · Opening a page');
+    expect(snapshot.detail).toBe('Experts · Opening a page');
     expect(snapshot.detail).not.toContain('playwright');
   });
 });

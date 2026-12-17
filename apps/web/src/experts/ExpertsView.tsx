@@ -10,6 +10,7 @@ import {
 import type { ExpertPage, ExpertSummary } from '@alter-ego/shared';
 import { fetchExpertPage, fetchExperts, switchExpert } from '../api/experts';
 import { Icon } from '../components/Icon';
+import { hashFor } from '../core/navigation';
 import { useHash } from '../core/useRoute';
 import './experts.css';
 import {
@@ -109,7 +110,7 @@ function ExpertList(): JSX.Element {
           {result.data.map((expert) => (
             <li key={expert.id} className={expert.on ? 'xp-skill' : 'xp-skill off'}>
               <span className="xp-glyph" aria-hidden="true">
-                <Icon name="tool" size="md" />
+                <Icon name={expert.icon} size="md" />
               </span>
               <div className="xp-skill-main">
                 <h2>
@@ -159,6 +160,10 @@ const TAB_LABEL: Record<ExpertTab, string> = {
   activity: 'Activity',
 };
 
+function hasSettings(page: ExpertPage): boolean {
+  return Object.keys(page.settings?.schema.properties ?? {}).length > 0;
+}
+
 /** Tabs with something to show; the others are left out. */
 export function availableTabs(page: ExpertPage): ExpertTab[] {
   const tabs: ExpertTab[] = [];
@@ -166,8 +171,7 @@ export function availableTabs(page: ExpertPage): ExpertTab[] {
   if (page.tasks.some((t) => Object.keys(t.result.properties ?? {}).length > 0))
     tabs.push('results');
   if (page.limits.length > 0) tabs.push('limits');
-  if (page.settings && Object.keys(page.settings.schema.properties ?? {}).length > 0)
-    tabs.push('settings');
+  if (hasSettings(page) || page.permissions.facts.length > 0) tabs.push('settings');
   if (page.reports.length > 0) tabs.push('reports');
   tabs.push('permissions', 'activity');
   return tabs;
@@ -191,26 +195,11 @@ function ExpertDetail(props: { id: string; tab: ExpertTab }): JSX.Element {
     }
   };
 
-  const back = (
-    <a className="link xp-back" href={expertHash(null)}>
-      Experts
-    </a>
-  );
   if (result.state === 'loading') {
-    return (
-      <>
-        {back}
-        <Loading what="the expert" />
-      </>
-    );
+    return <Loading what="the expert" />;
   }
   if (result.state === 'error') {
-    return (
-      <>
-        {back}
-        <Failure message={result.message} onRetry={reload} />
-      </>
-    );
+    return <Failure message={result.message} onRetry={reload} />;
   }
   const page = result.data;
   const tabs = availableTabs(page);
@@ -221,10 +210,9 @@ function ExpertDetail(props: { id: string; tab: ExpertTab }): JSX.Element {
 
   return (
     <SitesContext.Provider value={page.permissions.sites}>
-      {back}
       <header className="xp-head">
         <span className="xp-glyph big" aria-hidden="true">
-          <Icon name="tool" size="lg" />
+          <Icon name={expert.icon} size="lg" />
         </span>
         <div className="xp-grow">
           <h1 className="screen-title">{expert.name}</h1>
@@ -255,8 +243,26 @@ function ExpertDetail(props: { id: string; tab: ExpertTab }): JSX.Element {
       <section id="xp-panel" aria-labelledby={`xp-tab-${tab}`} className="xp-panel">
         {tab === 'start' ? <StartTab expertId={id} tasks={page.tasks} onStarted={reload} /> : null}
         {tab === 'results' ? <ResultsTab expertId={id} tasks={page.tasks} /> : null}
-        {tab === 'limits' ? <LimitsTab expertId={id} limits={page.limits} onPage={set} /> : null}
-        {tab === 'settings' && page.settings ? (
+        {tab === 'limits' ? (
+          <>
+            <LimitsTab
+              expertId={id}
+              limits={page.limits.filter((l) => l.effect !== 'outgoing')}
+              onPage={set}
+            />
+            <a className="xp-about" href={hashFor('limits')}>
+              <Icon name="limit" />
+              <span>
+                <strong>The total of all experts</strong>
+                <span className="muted">
+                  It also holds for {expert.name}. You find it in Control, Limits.
+                </span>
+              </span>
+            </a>
+          </>
+        ) : null}
+        {tab === 'settings' && page.permissions.facts.length > 0 ? <AboutYouLink /> : null}
+        {tab === 'settings' && page.settings && hasSettings(page) ? (
           <SettingsTab expertId={id} settings={page.settings} onPage={set} />
         ) : null}
         {tab === 'reports' ? <ReportsTab expertId={id} reports={page.reports} /> : null}
@@ -264,6 +270,19 @@ function ExpertDetail(props: { id: string; tab: ExpertTab }): JSX.Element {
         {tab === 'activity' ? <ActivityTab expertId={id} tasks={page.tasks} /> : null}
       </section>
     </SitesContext.Provider>
+  );
+}
+
+/** Shown for experts that answer for the owner; those answers are shared, so they live in one place. */
+function AboutYouLink(): JSX.Element {
+  return (
+    <a className="xp-about" href={hashFor('profile')}>
+      <Icon name="profile" />
+      <span>
+        <strong>Your answers</strong>
+        <span className="muted">This expert fills in forms from what you wrote in About you.</span>
+      </span>
+    </a>
   );
 }
 

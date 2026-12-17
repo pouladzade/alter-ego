@@ -19,7 +19,7 @@ each verified stage; personal runtime memory never belongs in these files.
    private data or run the legacy prototype.
 5. Historical settings are not permission to act in real accounts. Development
    and tests use synthetic data only and never drive LinkedIn or Gmail. The owner
-   runs live tasks from the Agent board; the browser agent works only inside the
+   runs live tasks from the app's own pages; the browser agent works only inside the
    owner's signed-in Chrome profile and the configured limits
    ([20](docs/20-browser-agent.md)).
 6. Preserve applicable engineering practices without importing another project's

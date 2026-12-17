@@ -3,37 +3,56 @@
 Specification established 2026-12-12; reviewed 2026-12-17. Intended behavior,
 not an implemented product feature.
 
-## Entry points
+## Structure
 
-One chat conversation is the primary entry point. Tasks, approvals, memory, and
-activity are first-class views, not hidden debug screens. Internal worker
-transcripts are optional diagnostics ([01](01-product.md)).
+The app is one clone with experts, not one tool. Every thing has one place; nothing is shown
+twice.
+
+| Place         | What it contains                                                                  |
+| ------------- | --------------------------------------------------------------------------------- |
+| **Home**      | The living core, the installed experts around it, and one conversation            |
+| **Experts**   | One space per installed expert: start, results, limits, settings, reports, access |
+| **Knowledge** | Memory, About you, documents, cases, and the earlier chats                        |
+| **Control**   | The total of all experts, all tasks with every step, activity, access, settings   |
+| **Needs you** | Only what waits for the owner's decision                                          |
 
 ```mermaid
 flowchart TD
-    Root[Application shell] --> Chat[Chat]
-    Root --> Tasks[Tasks per goal/case]
-    Root --> Approvals[Approval queue]
-    Root --> Memory[Memory editor]
-    Root --> Activity[Activity and usage]
-    Root --> Settings[Settings and operations]
+    Root[Header with five areas] --> Home[Home: core, experts, conversation]
+    Root --> Experts[Experts]
+    Experts --> Jobs[Jobs]
+    Experts --> Email[Email]
+    Experts --> Next[Any installed expert]
+    Root --> Knowledge[Knowledge]
+    Root --> Control[Control]
+    Root --> Needs[Needs you]
 ```
+
+Rules for new screens:
+
+- Home never gets forms, lists, limits, or logs. Work of one kind belongs to its expert.
+- An expert's space is built from its file ([28](28-expert-specification.md), section 9). A new
+  expert needs no new screen and appears around the core by itself.
+- What several experts use (About you, the total limit) has one page; the experts link to it.
+- Technical details stay folded at the end of Settings.
+- A form shows an error only after the owner typed something wrong or tried to send it.
 
 ## Views
 
-**Chat** — the owner asks and directs; the coordinator answers, routes, and
-surfaces structured questions as items the owner can answer directly. Messages
-link to the runs, cases, and evidence behind them.
+**Sign in** — the core, one field, one button, and Stop, which works without signing in.
 
-**Agent board** — the landing view for the browser agent
-([20](20-browser-agent.md)): autopilot switch, Start and Stop, a live timeline of
-every step and error, a chat box that talks to the central agent, the queue and
-finished lists, today's capacity against the limits, forms to add tasks, the
-owner's profile ("About you", with paste-to-fill), and the limits. Clicking a task
-opens a detail drawer with what was asked, the result, the answers the agent
-chose itself, errors, per-task activity, cost, and "Run again".
+**Home** — the state of the clone in words, a pathway that lights only while that expert really
+uses a tool, the last exchange of the conversation, and the message box with the microphone.
 
-**Tasks** — goals and cases with state, progress, blocked reasons, and
+**Tasks** (Control) — what runs now, the queue, what finished, and a live timeline of every step
+and error ([20](20-browser-agent.md)). Clicking a task opens its details with what was asked, the
+result, the answers the agent chose itself, errors, cost, and "Run again". Start and Stop are in
+the header of every page.
+
+**Earlier chats** (Knowledge) — the older conversations of the Codex connection
+([17](17-provider-execution.md)). It stays until its content moves into the one conversation.
+
+**Cases** — goals and cases with state, progress, blocked reasons, and
 pause/stop controls. A paused goal keeps its state and stops scheduling
 ([07](07-agents-workflows.md)).
 
@@ -82,8 +101,6 @@ list.
 
 **Needs you** — one list of everything that waits for the owner: effects outside a limit,
 a locked vault, proposed facts, site warnings, and questions.
-
-Chat becomes one conversation with one agent, on the board and on the Chat screen.
 
 ## Interaction requirements
 

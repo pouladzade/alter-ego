@@ -14,7 +14,7 @@ expert from the screen, a sealed vault for secrets, and exporting the whole clon
 
 **What works today:** the foundations, memory core, authority, conversations, domains,
 operations and provider layers are implemented, and Gmail and LinkedIn now run
-through a **browser-first agent**: an Agent board (task queue, limits, autopilot
+through a **browser-first agent**: a dashboard (conversation, one page per expert, task queue, limits, autopilot
 switch, live timeline, task detail), a session runner that drives the owner's own
 signed-in Chrome, and a central chat agent that can read and change the app's
 data with audited tools. Every operation has two doors, manual screens and chat,

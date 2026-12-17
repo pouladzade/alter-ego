@@ -30,31 +30,27 @@ const SOURCE: Record<LimitView['from'], string> = {
   start: 'Starting rule. You have not changed it.',
 };
 
-/** Limits: totals over all experts first, then one row for each thing this expert can do. */
+/** The rules of one expert, or the total of all experts: one row for each. */
 export function LimitsTab(props: {
   expertId: string;
   limits: LimitView[];
   onPage: (page: ExpertPage) => void;
 }): JSX.Element {
   const [saved, setSaved] = useState<{ effect: string; text: string } | null>(null);
-  const totals = props.limits.filter((l) => l.effect === 'outgoing');
-  const rows = props.limits.filter((l) => l.effect !== 'outgoing');
-  const row = (limit: LimitView, total: boolean): JSX.Element => (
-    // A new rule from the server starts the form again from that rule.
-    <LimitRow
-      key={`${limit.effect}-${JSON.stringify(limit.rule)}`}
-      expertId={props.expertId}
-      limit={limit}
-      total={total}
-      onPage={props.onPage}
-      saved={saved?.effect === limit.effect ? saved.text : null}
-      onSaved={(text) => setSaved(text === null ? null : { effect: limit.effect, text })}
-    />
-  );
   return (
     <div className="xp-lines">
-      {totals.map((limit) => row(limit, true))}
-      {rows.map((limit) => row(limit, false))}
+      {props.limits.map((limit) => (
+        // A new rule from the server starts the form again from that rule.
+        <LimitRow
+          key={`${limit.effect}-${JSON.stringify(limit.rule)}`}
+          expertId={props.expertId}
+          limit={limit}
+          total={limit.effect === 'outgoing'}
+          onPage={props.onPage}
+          saved={saved?.effect === limit.effect ? saved.text : null}
+          onSaved={(text) => setSaved(text === null ? null : { effect: limit.effect, text })}
+        />
+      ))}
     </div>
   );
 }
@@ -196,8 +192,7 @@ function LimitRow(props: {
       {total ? (
         <p className="xp-note">
           <Icon name="info" size="sm" />
-          This total covers all experts together, not only this one. Changing it changes it for
-          every expert.
+          This rule covers the outgoing actions of all experts together.
         </p>
       ) : null}
       <LimitUsage limit={limit} />

@@ -244,6 +244,24 @@ function fieldValue(
   }
 }
 
+/** Leaves out the messages of fields that are still empty: nobody got them wrong yet. */
+export function withoutEmpty(
+  errors: Record<string, string>,
+  draft: DraftObject,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(errors).filter(([path]) => {
+      const value = draft[path.split(/[.[]/)[0] ?? path];
+      return !(
+        value === undefined ||
+        value === null ||
+        value === '' ||
+        (Array.isArray(value) && value.length === 0)
+      );
+    }),
+  );
+}
+
 /** Parse messages and server messages together, keyed by field path. */
 export function mergeErrors(
   local: Record<string, string>,

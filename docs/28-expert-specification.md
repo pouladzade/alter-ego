@@ -49,6 +49,7 @@ shopping-amazon-de.expert
 | `id`               | text                | yes      | Lowercase letters, digits, hyphens; 3 to 60 characters        |
 | `version`          | text                | yes      | `major.minor.patch`                                           |
 | `name`, `summary`  | text                | yes      | Shown to the owner                                            |
+| `icon`             | name                | no       | A symbol of the dashboard, such as `job`; default `tool`      |
 | `capabilities`     | list                | yes      | Names from section 7; an unknown name stops the install       |
 | `sites`            | list of host names  | no       | Exact hosts, no wildcards; only these can be opened           |
 | `needs.facts`      | list of field names | no       | Only these facts reach the model                              |

@@ -365,6 +365,7 @@ export class ExpertsService {
       version: manifest.version,
       name: manifest.name,
       summary: manifest.summary,
+      icon: manifest.icon,
       on: this.records.get(manifest.id)?.on ?? false,
       running: counts.running,
       waiting: this.tasks(ctx, manifest.id).filter((t) => t.held?.kind === 'ask').length,

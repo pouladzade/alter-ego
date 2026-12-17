@@ -11,15 +11,14 @@ export interface Section {
 /** The heading and one-line description of every screen. The experts area writes its own. */
 export const SECTIONS: readonly Section[] = [
   {
-    id: 'agent',
-    label: 'Agent board',
-    description: 'Queue, limits, and live status for the browser agent.',
+    id: 'home',
+    label: 'Home',
+    description: 'Your clone, its experts, and one place to talk to it.',
   },
   {
     id: 'chat',
-    label: 'Chat',
-    description:
-      'One conversation entry point for questions, directions, and structured clarifications.',
+    label: 'Earlier chats',
+    description: 'The older chat with its own conversations. To talk to your clone, use Home.',
   },
   {
     id: 'experts',
@@ -29,22 +28,32 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'memory',
     label: 'Memory',
-    description: 'Browse and correct claims with review state and supersession history.',
+    description: 'What your clone knows, and the place to correct it.',
   },
   {
     id: 'documents',
     label: 'Documents',
-    description: 'Vault intake, extraction, and retrieval over rebuildable search indexes.',
+    description: 'Your documents, and the search in them.',
   },
   {
     id: 'cases',
     label: 'Cases',
-    description: 'Goals and domain cases with state, progress, and pause/stop controls.',
+    description: 'Longer goals, with their state and progress.',
   },
   {
-    id: 'mail-jobs',
-    label: 'Mail & Jobs',
-    description: 'Mail and job results the browser agent actually retrieved.',
+    id: 'profile',
+    label: 'About you',
+    description: 'What your experts may use when they answer for you.',
+  },
+  {
+    id: 'limits',
+    label: 'Limits',
+    description: 'How much the clone may do on its own. Only you can loosen a limit.',
+  },
+  {
+    id: 'tasks',
+    label: 'Tasks',
+    description: 'The work of all experts: what runs now, what waits, and every step.',
   },
   {
     id: 'approvals',
@@ -53,17 +62,17 @@ export const SECTIONS: readonly Section[] = [
   },
   {
     id: 'grants',
-    label: 'Grants',
-    description: 'Scoped read/process/disclose/act authority for runs, agents, and cases.',
+    label: 'Access',
+    description: 'Who may read or use which of your data, for what, and until when.',
   },
   {
     id: 'activity',
     label: 'Activity',
-    description: 'A timeline of runs, actions, disclosures, and usage accounting.',
+    description: 'What happened, what was shared, and what it used.',
   },
   {
     id: 'settings',
     label: 'Settings',
-    description: 'Accounts, provider authentication, backups, and diagnostics.',
+    description: 'Display, search, voice, and technical details.',
   },
 ];

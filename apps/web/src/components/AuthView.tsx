@@ -2,6 +2,9 @@ import { useCallback, useState } from 'react';
 import type { AuthStatus } from '@alter-ego/shared';
 import { stopRunner } from '../api/agent';
 import { setup, signIn, signOut } from '../api/auth';
+import { LivingCore } from '../core/LivingCore';
+import { Wordmark } from './Brand';
+import { Icon } from './Icon';
 
 export interface AuthViewProps {
   status: AuthStatus;
@@ -48,53 +51,60 @@ export function AuthView({ status, onAuthenticated }: AuthViewProps) {
     }
   }, []);
 
-  const heading = status.configured ? 'Sign in' : 'First-launch setup';
+  const isNew = !status.configured;
+  const action = isNew ? 'Create passphrase' : 'Sign in';
 
   return (
-    <section className="panel auth-panel">
-      <h1 className="screen-title">{heading}</h1>
-      <p className="screen-lede">
-        {status.configured
-          ? 'Enter your owner passphrase to unlock the local dashboard.'
-          : 'Choose a passphrase (at least 8 characters). It protects this local installation; it is hashed and never shown again.'}
+    <main className="gate">
+      <LivingCore mood={busy ? 'thinking' : 'ready'} size="large" className="gate-core" />
+      <h1 className="gate-name">
+        <span className="sr-only">alter-ego, {action}</span>
+        <Wordmark className="gate-mark" />
+      </h1>
+      <p className="gate-lede" id="gate-lede">
+        {isNew
+          ? 'Choose a passphrase of at least 8 characters. Only a scrambled form is stored, so keep it safe.'
+          : 'Enter your passphrase to wake your clone.'}
       </p>
       <form
-        className="form"
+        className="gate-form"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
       >
-        <div className="field">
-          <label htmlFor="owner-passphrase">Owner passphrase</label>
-          <input
-            id="owner-passphrase"
-            type="password"
-            autoComplete={status.configured ? 'current-password' : 'new-password'}
-            value={passphrase}
-            minLength={status.configured ? 1 : 8}
-            onChange={(event) => setPassphrase(event.target.value)}
-          />
-        </div>
+        <label className="sr-only" htmlFor="owner-passphrase">
+          Passphrase
+        </label>
+        <input
+          id="owner-passphrase"
+          type="password"
+          autoFocus
+          placeholder="Passphrase"
+          aria-describedby="gate-lede"
+          autoComplete={isNew ? 'new-password' : 'current-password'}
+          value={passphrase}
+          minLength={isNew ? 8 : 1}
+          onChange={(event) => setPassphrase(event.target.value)}
+        />
         <button type="submit" className="btn primary" disabled={busy || passphrase.length === 0}>
-          {busy ? 'Signing in…' : status.configured ? 'Sign in' : 'Create passphrase'}
+          {busy ? 'One moment...' : action}
         </button>
       </form>
       {error && (
-        <div className="error-block" role="alert">
-          <h3>{status.configured ? 'Sign in failed' : 'Setup failed'}</h3>
-          <p>{error}</p>
-        </div>
+        <p className="gate-problem" role="alert">
+          {error}
+        </p>
       )}
-      {status.configured && (
-        <div className="auth-stop">
-          <button type="button" className="btn" onClick={() => void stop()}>
-            Stop the agent
+      {!isNew && (
+        <div className="gate-stop">
+          <button type="button" className="btn quiet" onClick={() => void stop()}>
+            <Icon name="stop" size="sm" /> Stop the agent
           </button>
-          <p role="status">{stopNote || 'Stop works without signing in.'}</p>
+          <span role="status">{stopNote}</span>
         </div>
       )}
-    </section>
+    </main>
   );
 }
 

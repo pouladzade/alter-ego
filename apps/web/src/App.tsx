@@ -3,7 +3,10 @@ import type { AuthStatus, HealthReport } from '@alter-ego/shared';
 import { fetchHealth } from './api/health';
 import { fetchAuthStatus, refreshCsrf } from './api/auth';
 import { AuthView, performSignOut } from './components/AuthView';
-import { AgentView } from './components/AgentView';
+import { HomeView } from './components/HomeView';
+import { LimitsView } from './components/LimitsView';
+import { ProfileView } from './components/ProfileView';
+import { TasksView } from './components/TasksView';
 import { MemoryView } from './components/MemoryView';
 import { DocumentsView } from './components/DocumentsView';
 import { GrantsView } from './components/GrantsView';
@@ -11,18 +14,13 @@ import { ApprovalsView } from './components/ApprovalsView';
 import { ActivityView } from './components/ActivityView';
 import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
-import { MailJobsView } from './components/MailJobsView';
 import { CommandRail } from './components/CommandRail';
 import { ExpertsView } from './experts/ExpertsView';
-import { AreaNav } from './core/AreaNav';
+import { ScreenBar } from './core/AreaNav';
 import { CoreProvider, useCore } from './core/CoreContext';
-import { navigateTo } from './core/navigation';
 import { useRoute } from './core/useRoute';
 import { ProviderView } from './components/ProviderView';
-import { CortexMark, Wordmark } from './components/Brand';
 import { SECTIONS } from './sections';
-
-type QueueKind = 'gmail_send' | 'linkedin_search';
 
 type HealthState =
   | { kind: 'loading' }
@@ -94,18 +92,7 @@ export function App() {
   }
 
   if (!auth.status.authenticated) {
-    return (
-      <div className="app">
-        <header className="header">
-          <CortexMark className="brand-mark-icon" />
-          <Wordmark className="brand-mark" />
-          <span className="subtitle">personal digital representative</span>
-        </header>
-        <main className="main">
-          <AuthView status={auth.status} onAuthenticated={() => void refreshAuth()} />
-        </main>
-      </div>
-    );
+    return <AuthView status={auth.status} onAuthenticated={() => void refreshAuth()} />;
   }
 
   return (
@@ -125,28 +112,25 @@ interface ShellProps {
   onSignOut: () => void;
 }
 
-/** The signed-in app: the rail, the five areas and the open screen. */
+/** The signed-in app: the header, what is inside the open area, and the open screen. */
 function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
   const route = useRoute();
-  const { snapshot } = useCore();
-  const [queueKind, setQueueKind] = useState<QueueKind | null>(null);
+  const { experts } = useCore();
   const active = route.screen;
   // Another screen starts at its top, not where the last one was scrolled to.
-  useEffect(() => window.scrollTo(0, 0), [active]);
-  const activeSection = SECTIONS.find((section) => section.id === active);
+  // The braces matter: newer browsers return a promise, which React would call as a cleanup.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [active]);
+  const section = SECTIONS.find((item) => item.id === active);
 
   return (
     <div className="app">
-      <CommandRail onSignOut={onSignOut} />
-      <AreaNav route={route} waiting={snapshot.waiting} />
-
-      {active === 'agent' ? (
+      <CommandRail route={route} onSignOut={onSignOut} />
+      <ScreenBar route={route} experts={experts ?? []} />
+      {active === 'home' ? (
         <main className="main main-bleed">
-          <AgentView
-            area={route.area}
-            initialKind={queueKind}
-            onQueueConsumed={() => setQueueKind(null)}
-          />
+          <HomeView />
         </main>
       ) : active === 'experts' ? (
         <main className="main">
@@ -154,31 +138,26 @@ function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
         </main>
       ) : (
         <main className="main">
-          {active !== 'mail-jobs' && (
-            <header className="screen-head">
-              <h1 className="screen-title">{activeSection ? activeSection.label : 'Chat'}</h1>
-              <p className="screen-lede">{activeSection ? activeSection.description : ''}</p>
-            </header>
-          )}
+          <header className="screen-head">
+            <h1 className="screen-title">{section?.label}</h1>
+            <p className="screen-lede">{section?.description}</p>
+          </header>
 
-          {active === 'chat' && <ChatView />}
           {active === 'memory' && <MemoryView />}
+          {active === 'profile' && <ProfileView />}
           {active === 'documents' && <DocumentsView />}
           {active === 'cases' && <CasesView />}
+          {active === 'chat' && <ChatView />}
+          {active === 'limits' && <LimitsView />}
+          {active === 'tasks' && <TasksView />}
+          {active === 'activity' && <ActivityView />}
           {active === 'grants' && <GrantsView />}
           {active === 'approvals' && <ApprovalsView />}
-          {active === 'activity' && <ActivityView />}
-          {active === 'settings' && <ProviderView />}
-          {active === 'mail-jobs' && (
-            <MailJobsView
-              onQueue={(kind) => {
-                setQueueKind(kind);
-                navigateTo('agent');
-              }}
-            />
+          {active === 'settings' && (
+            <ProviderView>
+              <HealthPanel health={health} onRefresh={onRefreshHealth} />
+            </ProviderView>
           )}
-
-          {active !== 'mail-jobs' && <HealthPanel health={health} onRefresh={onRefreshHealth} />}
         </main>
       )}
     </div>

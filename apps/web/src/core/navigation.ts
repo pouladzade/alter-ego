@@ -2,19 +2,21 @@ import type { IconName } from '../components/Icon';
 
 /** Every screen the app has behind the five areas. The experts area is one screen with its own pages. */
 export type ScreenId =
-  | 'agent'
-  | 'chat'
-  | 'mail-jobs'
+  | 'home'
   | 'experts'
   | 'memory'
+  | 'profile'
   | 'documents'
   | 'cases'
-  | 'grants'
+  | 'chat'
+  | 'limits'
+  | 'tasks'
   | 'activity'
+  | 'grants'
   | 'settings'
   | 'approvals';
 
-export type AreaId = 'work' | 'experts' | 'knowledge' | 'control' | 'needs';
+export type AreaId = 'home' | 'experts' | 'knowledge' | 'control' | 'needs';
 
 export interface Area {
   id: AreaId;
@@ -25,15 +27,20 @@ export interface Area {
 }
 
 export const AREAS: readonly Area[] = [
-  { id: 'work', label: 'Work', icon: 'case', screens: ['agent', 'chat', 'mail-jobs'] },
+  { id: 'home', label: 'Home', icon: 'autopilot', screens: ['home'] },
   { id: 'experts', label: 'Experts', icon: 'tool', screens: ['experts'] },
   {
     id: 'knowledge',
     label: 'Knowledge',
     icon: 'memory',
-    screens: ['memory', 'documents', 'cases'],
+    screens: ['memory', 'profile', 'documents', 'cases', 'chat'],
   },
-  { id: 'control', label: 'Control', icon: 'limit', screens: ['grants', 'activity', 'settings'] },
+  {
+    id: 'control',
+    label: 'Control',
+    icon: 'limit',
+    screens: ['limits', 'tasks', 'activity', 'grants', 'settings'],
+  },
   { id: 'needs', label: 'Needs you', icon: 'approval', screens: ['approvals'] },
 ];
 
@@ -44,7 +51,7 @@ export interface Route {
   unknown: boolean;
 }
 
-const START: Route = { area: 'work', screen: 'agent', unknown: false };
+const START: Route = { area: 'home', screen: 'home', unknown: false };
 
 function areaOf(id: string): Area | undefined {
   return AREAS.find((area) => area.id === id);
@@ -53,16 +60,16 @@ function areaOf(id: string): Area | undefined {
 /** The area that contains a screen. */
 export function areaForScreen(screen: ScreenId): AreaId {
   const found = AREAS.find((area) => area.screens.includes(screen));
-  return found ? found.id : 'work';
+  return found ? found.id : 'home';
 }
 
 /** The first screen of an area, which opens with the area. */
 export function defaultScreen(area: AreaId): ScreenId {
-  return areaOf(area)?.screens[0] ?? 'agent';
+  return areaOf(area)?.screens[0] ?? 'home';
 }
 
 /**
- * Reads a location hash such as `#/work/chat`. An empty hash is the start
+ * Reads a location hash such as `#/control/tasks`. An empty hash is the start
  * page; anything that is not an area, or a screen of that area, shows the
  * start page and is marked unknown. Everything behind `#/experts` belongs to
  * the experts area.
@@ -92,20 +99,6 @@ export function hashFor(screen: ScreenId): string {
 export function hashForArea(area: AreaId): string {
   return `#/${area}`;
 }
-
-export const SCREEN_ICONS: Readonly<Record<ScreenId, IconName | undefined>> = {
-  agent: undefined,
-  chat: 'chat',
-  'mail-jobs': 'job',
-  experts: 'tool',
-  memory: 'memory',
-  documents: 'document',
-  cases: 'case',
-  grants: 'grant',
-  activity: 'activity',
-  settings: 'settings',
-  approvals: 'approval',
-};
 
 /** Opens a screen through the location hash, so reload and Back work. */
 export function navigateTo(screen: ScreenId): void {

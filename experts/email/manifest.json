@@ -6,6 +6,7 @@
     "version": "0.1.0",
     "name": "Email",
     "summary": "Reads your Gmail and sends messages for you.",
+    "icon": "mail-read",
     "capabilities": ["browser", "message"],
     "sites": ["mail.google.com"],
     "needs": {

@@ -17,6 +17,8 @@ interface VoiceDockProps {
   onEdit: (text: string) => void;
   /** Shared spoken-reply state, when the surface also reads replies to typed messages. */
   spoken?: SpokenReplies;
+  /** Only the microphone and hands-free, and nothing while voice is not set up. */
+  compact?: boolean;
 }
 
 /**
@@ -25,7 +27,13 @@ interface VoiceDockProps {
  * skip the model, optional spoken replies, and a hands-free mode. Hands-free
  * is refused while the agent is working on tasks.
  */
-export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: VoiceDockProps) {
+export function VoiceDock({
+  disabled = false,
+  onSend,
+  onEdit,
+  spoken: shared,
+  compact = false,
+}: VoiceDockProps) {
   const [heard, setHeard] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [handsFree, setHandsFree] = useState(false);
@@ -108,6 +116,8 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
 
   const recording = voice.phase === 'recording';
 
+  if (compact && !voice.available) return null;
+
   return (
     <div className="voice-dock">
       <div className="row-actions">
@@ -142,7 +152,7 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
         >
           {handsFree ? 'Stop hands-free' : 'Hands-free'}
         </button>
-        {spoken.supported && (
+        {!compact && spoken.supported && (
           <label className="muted-note">
             <input
               type="checkbox"
@@ -152,7 +162,7 @@ export function VoiceDock({ disabled = false, onSend, onEdit, spoken: shared }: 
             Read replies aloud
           </label>
         )}
-        {spoken.supported && (
+        {!compact && spoken.supported && (
           <button type="button" className="btn" onClick={() => void spoken.test()}>
             Test voice
           </button>

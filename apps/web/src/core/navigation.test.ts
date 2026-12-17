@@ -3,16 +3,19 @@ import { AREAS, areaForScreen, hashFor, hashForArea, parseHash } from './navigat
 import type { ScreenId } from './navigation';
 
 describe('parseHash', () => {
-  it('opens the Agent board for an empty hash', () => {
-    expect(parseHash('')).toEqual({ area: 'work', screen: 'agent', unknown: false });
-    expect(parseHash('#')).toEqual({ area: 'work', screen: 'agent', unknown: false });
-    expect(parseHash('#/')).toEqual({ area: 'work', screen: 'agent', unknown: false });
+  it('opens Home for an empty hash', () => {
+    expect(parseHash('')).toEqual({ area: 'home', screen: 'home', unknown: false });
+    expect(parseHash('#')).toEqual({ area: 'home', screen: 'home', unknown: false });
+    expect(parseHash('#/')).toEqual({ area: 'home', screen: 'home', unknown: false });
   });
 
   it('opens the first screen of an area and a named screen', () => {
-    expect(parseHash('#/work')).toMatchObject({ area: 'work', screen: 'agent' });
-    expect(parseHash('#/work/chat')).toMatchObject({ area: 'work', screen: 'chat' });
-    expect(parseHash('#/work/mail-jobs')).toMatchObject({ area: 'work', screen: 'mail-jobs' });
+    expect(parseHash('#/home')).toMatchObject({ area: 'home', screen: 'home' });
+    expect(parseHash('#/control/tasks')).toMatchObject({ area: 'control', screen: 'tasks' });
+    expect(parseHash('#/knowledge/profile')).toMatchObject({
+      area: 'knowledge',
+      screen: 'profile',
+    });
     expect(parseHash('#/knowledge/cases')).toMatchObject({ area: 'knowledge', screen: 'cases' });
     expect(parseHash('#/control/settings')).toMatchObject({ area: 'control', screen: 'settings' });
     expect(parseHash('#/needs')).toMatchObject({ area: 'needs', screen: 'approvals' });
@@ -31,18 +34,20 @@ describe('parseHash', () => {
   it('shows the start page for hashes it does not know and marks them', () => {
     for (const hash of [
       '#/nope',
-      '#/work/nope',
-      '#/work/memory',
-      '#/work/chat/extra',
+      '#/work',
+      '#/work/mail-jobs',
+      '#/control/nope',
+      '#/control/memory',
+      '#/control/tasks/extra',
       '#section-chat',
       '#chat',
     ]) {
-      expect(parseHash(hash)).toEqual({ area: 'work', screen: 'agent', unknown: true });
+      expect(parseHash(hash)).toEqual({ area: 'home', screen: 'home', unknown: true });
     }
   });
 
   it('ignores a trailing slash', () => {
-    expect(parseHash('#/work/chat/')).toMatchObject({ screen: 'chat', unknown: false });
+    expect(parseHash('#/control/tasks/')).toMatchObject({ screen: 'tasks', unknown: false });
   });
 });
 
@@ -58,8 +63,8 @@ describe('hashFor', () => {
   });
 
   it('uses the short form for the first screen of an area', () => {
-    expect(hashFor('agent')).toBe('#/work');
-    expect(hashFor('chat')).toBe('#/work/chat');
+    expect(hashFor('home')).toBe('#/home');
+    expect(hashFor('tasks')).toBe('#/control/tasks');
     expect(hashFor('approvals')).toBe('#/needs');
     expect(hashFor('experts')).toBe('#/experts');
   });
@@ -68,7 +73,7 @@ describe('hashFor', () => {
 describe('areas', () => {
   it('has five areas that hold every screen exactly once', () => {
     expect(AREAS.map((a) => a.label)).toEqual([
-      'Work',
+      'Home',
       'Experts',
       'Knowledge',
       'Control',
@@ -76,7 +81,7 @@ describe('areas', () => {
     ]);
     const all: ScreenId[] = AREAS.flatMap((a) => [...a.screens]);
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(11);
+    expect(all).toHaveLength(13);
     expect(areaForScreen('activity')).toBe('control');
     expect(areaForScreen('memory')).toBe('knowledge');
   });

@@ -6,6 +6,7 @@
     "version": "0.1.0",
     "name": "Jobs",
     "summary": "Finds jobs on LinkedIn and applies with your CV.",
+    "icon": "job",
     "capabilities": ["browser", "documents.read", "message"],
     "sites": ["www.linkedin.com"],
     "needs": {

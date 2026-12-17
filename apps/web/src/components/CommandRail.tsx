@@ -2,27 +2,29 @@ import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { startRunner, stopRunner, updateAgentSettings } from '../api/agent';
 import { useCore } from '../core/CoreContext';
+import { AreaBar } from '../core/AreaNav';
 import { LivingCore } from '../core/LivingCore';
 import { hashForArea } from '../core/navigation';
+import type { Route } from '../core/navigation';
 import { Wordmark } from './Brand';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 import { ThemeControl } from './ThemeControl';
 
 interface CommandRailProps {
+  route: Route;
   onSignOut: () => void;
 }
 
 type Pending = 'none' | 'autopilot' | 'run';
 
 /**
- * Persistent command rail shown on every authenticated view: wordmark, the
- * small living core with the state in words, the autopilot switch with an
- * explicit On/Off label, and a Start/Stop button. Stop never asks for
- * confirmation and stays visible while a task runs. The five areas sit in the
- * navigation under the rail.
+ * The header of every page: the name, the five areas, the state of the core in
+ * words (Home shows the large core instead), the autopilot switch, Start or
+ * Stop, and the account menu. Start appears only when something waits in the
+ * queue; Stop never asks for confirmation and stays visible while a task runs.
  */
-export function CommandRail({ onSignOut }: CommandRailProps): JSX.Element {
+export function CommandRail({ route, onSignOut }: CommandRailProps): JSX.Element {
   const { snapshot, runner, tasks, settings, refresh } = useCore();
   const [pending, setPending] = useState<Pending>('none');
   const [autopilotError, setAutopilotError] = useState<string | null>(null);
@@ -87,40 +89,18 @@ export function CommandRail({ onSignOut }: CommandRailProps): JSX.Element {
   return (
     <header className="command">
       <div className="command-inner">
-        <div className="command-left">
-          <div className="menu">
-            <button
-              type="button"
-              className="menu-trigger"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              aria-label="Menu"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              <Icon name="menu" />
-              <span className="menu-trigger-label">Menu</span>
-            </button>
-            {menuOpen && (
-              <div className="menu-nav" role="group" aria-label="Appearance and account">
-                <div className="menu-foot">
-                  <ThemeControl />
-                  <button type="button" className="menu-signout" onClick={onSignOut}>
-                    Sign out
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-          <a className="brand" href={hashForArea('work')} aria-label="alter-ego Agent board">
-            <Wordmark className="brand-mark" />
-          </a>
-        </div>
+        <a className="brand" href={hashForArea('home')} aria-label="alter-ego, Home">
+          <Wordmark className="brand-mark" />
+        </a>
+        <AreaBar route={route} waiting={snapshot.waiting} />
 
         <div className="command-actions">
-          <a className="presence" href={hashForArea('work')} data-mood={snapshot.mood}>
-            <LivingCore mood={snapshot.mood} size="small" />
-            <span className="presence-text">{snapshot.label}</span>
-          </a>
+          {route.area !== 'home' && (
+            <a className="presence" href={hashForArea('home')} data-mood={snapshot.mood}>
+              <LivingCore mood={snapshot.mood} size="small" />
+              <span className="presence-text">{snapshot.label}</span>
+            </a>
+          )}
           <button
             type="button"
             className="switch"
@@ -136,15 +116,39 @@ export function CommandRail({ onSignOut }: CommandRailProps): JSX.Element {
             </span>
             <strong className="switch-value">{switchLabel}</strong>
           </button>
-          <button
-            type="button"
-            className={`btn ${running || stopping ? 'danger' : 'primary'} execution-button`}
-            disabled={execDisabled}
-            onClick={() => void onExecution()}
-          >
-            <Icon name={execIcon} size="sm" />
-            <span>{execLabel}</span>
-          </button>
+          {(running || stopping || queued > 0) && (
+            <button
+              type="button"
+              className={`btn ${running || stopping ? 'danger' : 'primary'} execution-button`}
+              disabled={execDisabled}
+              onClick={() => void onExecution()}
+            >
+              <Icon name={execIcon} size="sm" />
+              <span>{execLabel}</span>
+            </button>
+          )}
+          <div className="menu">
+            <button
+              type="button"
+              className="menu-trigger"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label="Menu"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <Icon name="menu" />
+            </button>
+            {menuOpen && (
+              <div className="menu-nav" role="group" aria-label="Appearance and account">
+                <div className="menu-foot">
+                  <ThemeControl />
+                  <button type="button" className="menu-signout" onClick={onSignOut}>
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
       {autopilotError && (

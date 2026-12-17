@@ -236,7 +236,7 @@ in it, and it is not part of `pnpm ops` backups.
 
 ### Starting and stopping the runner
 
-- Start and stop from the Agent board's Start/Stop button or with
+- Start and stop with the Start/Stop button in the header or with
   `POST /api/agent/runner/start` (owner session and CSRF token) and
   `POST /api/agent/runner/stop` (no session needed, own page only). Start returns immediately and the loop runs in the
   API process; only one task runs at a time and the oldest allowed task is

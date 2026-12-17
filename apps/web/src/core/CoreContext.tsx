@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { useSyncExternalStore } from 'react';
-import type { AgentEvent, AgentSettings, AgentTask } from '@alter-ego/shared';
+import type { AgentEvent, AgentSettings, AgentTask, ExpertSummary } from '@alter-ego/shared';
 import { fetchAgentSettings, fetchAgentTasks, fetchRunner } from '../api/agent';
 import type { RunnerStatus } from '../api/agent';
+import { fetchExperts } from '../api/experts';
 import { listApprovals } from '../api/authority';
 import { coreState } from '../components/cortexState';
 import type { CoreSnapshot } from '../components/cortexState';
@@ -22,6 +23,8 @@ export interface CoreContextValue {
   /** Null until the first successful read. */
   tasks: AgentTask[] | null;
   settings: AgentSettings | null;
+  /** The installed experts; null until the first successful read. */
+  experts: ExpertSummary[] | null;
   /** Why the last read failed; null when it worked. */
   error: string | null;
   /** Reads runner, tasks, settings and approvals again now. */
@@ -40,6 +43,7 @@ export function CoreProvider({ children }: { children: ReactNode }): JSX.Element
   const [runner, setRunner] = useState<RunnerStatus | null>(null);
   const [tasks, setTasks] = useState<AgentTask[] | null>(null);
   const [settings, setSettings] = useState<AgentSettings | null>(null);
+  const [experts, setExperts] = useState<ExpertSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [approvals, setApprovals] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -47,14 +51,16 @@ export function CoreProvider({ children }: { children: ReactNode }): JSX.Element
 
   const refresh = useCallback(async () => {
     try {
-      const [nextTasks, nextSettings, nextRunner] = await Promise.all([
+      const [nextTasks, nextSettings, nextRunner, nextExperts] = await Promise.all([
         fetchAgentTasks(),
         fetchAgentSettings(),
         fetchRunner(),
+        fetchExperts(),
       ]);
       setTasks(nextTasks);
       setSettings(nextSettings);
       setRunner(nextRunner);
+      setExperts(nextExperts);
       setError(null);
     } catch (err) {
       setRunner(null);
@@ -86,10 +92,11 @@ export function CoreProvider({ children }: { children: ReactNode }): JSX.Element
         tasks,
         pendingApprovals: approvals,
         stoppedReason: settings?.paused === true ? settings.pausedReason : null,
+        worker: experts?.find((expert) => expert.running > 0)?.name ?? null,
         voice: voiceMode === 'off' ? null : voiceMode,
         now,
       }),
-    [feed.events, runner, tasks, approvals, settings, voiceMode, now],
+    [feed.events, runner, tasks, approvals, settings, experts, voiceMode, now],
   );
 
   const value = useMemo<CoreContextValue>(
@@ -101,10 +108,22 @@ export function CoreProvider({ children }: { children: ReactNode }): JSX.Element
       runner,
       tasks,
       settings,
+      experts,
       error,
       refresh,
     }),
-    [snapshot, feed.events, feed.streaming, feed.error, runner, tasks, settings, error, refresh],
+    [
+      snapshot,
+      feed.events,
+      feed.streaming,
+      feed.error,
+      runner,
+      tasks,
+      settings,
+      experts,
+      error,
+      refresh,
+    ],
   );
 
   return <CoreContext.Provider value={value}>{children}</CoreContext.Provider>;

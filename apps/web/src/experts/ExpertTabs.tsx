@@ -8,9 +8,11 @@ import {
   startExpertTask,
 } from '../api/experts';
 import { TaskAttention } from '../components/TaskAttention';
+import { taskTitle } from '../components/taskDetail';
+import { useCore } from '../core/CoreContext';
 import { Icon, type IconName } from '../components/Icon';
 import { FieldList } from './controls';
-import { initialDraft, mergeErrors, toInput, type DraftObject } from './fields';
+import { initialDraft, mergeErrors, toInput, withoutEmpty, type DraftObject } from './fields';
 import { ReportBlock } from './ReportBlocks';
 import { coverageText, currentMonth, monthLabel, shiftMonth, unclearText } from './reports';
 import { ResultFacts } from './ValueView';
@@ -56,6 +58,7 @@ export function StartTab(props: {
   onStarted: () => void;
 }): JSX.Element {
   const [taskId, setTaskId] = useState(props.tasks[0]?.id ?? '');
+  const [started, setStarted] = useState(0);
   const task = props.tasks.find((t) => t.id === taskId) ?? props.tasks[0];
   if (!task) return <p className="empty">This expert has no tasks.</p>;
   return (
@@ -75,8 +78,54 @@ export function StartTab(props: {
           ))}
         </div>
       ) : null}
-      <TaskForm key={task.id} expertId={props.expertId} task={task} onStarted={props.onStarted} />
+      <TaskForm
+        key={task.id}
+        expertId={props.expertId}
+        task={task}
+        onStarted={() => {
+          setStarted((n) => n + 1);
+          props.onStarted();
+        }}
+      />
+      <OpenTasks expertId={props.expertId} tasks={props.tasks} started={started} />
     </div>
+  );
+}
+
+/** What this expert does now and what waits, right under its form. */
+function OpenTasks(props: {
+  expertId: string;
+  tasks: ExpertTaskView[];
+  started: number;
+}): JSX.Element | null {
+  const { tasks: all } = useCore();
+  // Reads again when a task was added or any task changed its state.
+  const state = (all ?? []).map((t) => `${t.id}:${t.status}`).join();
+  const { result, reload } = useLoad(
+    () => fetchExpertTasks(props.expertId),
+    `open-${props.expertId}-${props.started}-${state}`,
+  );
+  if (result.state !== 'ready') return null;
+  const open = result.data.filter((t) => t.status === 'running' || t.status === 'queued');
+  if (open.length === 0) return null;
+  return (
+    <section className="xp-open" aria-labelledby="xp-open-title">
+      <h2 id="xp-open-title">Now and next</h2>
+      <ul>
+        {open.map((item) => (
+          <li key={item.id}>
+            <span className="xp-open-main">
+              <strong>{taskTitle(item)}</strong>
+              <span className="muted">{taskOfItem(props.tasks, item)?.title ?? 'Task'}</span>
+            </span>
+            <span className={`chip ${STATUS[item.status].tone}`}>{STATUS[item.status].label}</span>
+            <div className="xp-attention">
+              <TaskAttention task={item} onChanged={reload} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -88,6 +137,7 @@ function TaskForm(props: {
   const { expertId, task } = props;
   const [draft, setDraft] = useState<DraftObject>(() => initialDraft(task.input));
   const [check, setCheck] = useState<TaskCheck | null>(null);
+  const [attempted, setAttempted] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [started, setStarted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -119,7 +169,10 @@ function TaskForm(props: {
     return () => clearTimeout(timer);
   }, [expertId, task.id, inputKey, hasLocal]);
 
-  const errors = mergeErrors(localErrors, check?.decision === 'invalid' ? check.errors : {});
+  const invalid = hasLocal || check?.decision === 'invalid';
+  const found = mergeErrors(localErrors, check?.decision === 'invalid' ? check.errors : {});
+  // An empty form is not a mistake; it becomes one when the owner tries to send it.
+  const errors = attempted ? found : withoutEmpty(found, draft);
   const canStart =
     !busy &&
     !hasLocal &&
@@ -135,6 +188,7 @@ function TaskForm(props: {
       setStarted('Added to the queue.');
       setDraft(initialDraft(task.input));
       setCheck(null);
+      setAttempted(false);
       props.onStarted();
     } catch (error) {
       setProblem(errorText(error));
@@ -151,6 +205,7 @@ function TaskForm(props: {
       onSubmit={(e) => {
         e.preventDefault();
         if (canStart) void start();
+        else if (invalid) setAttempted(true);
       }}
     >
       <p className="muted">Counts as done when: {task.confirm}</p>
@@ -165,7 +220,7 @@ function TaskForm(props: {
         }}
       />
       <div className="xp-verdict-slot" aria-live="polite">
-        {check && verdict ? (
+        {check && verdict && (check.decision !== 'invalid' || attempted) ? (
           <div className={`xp-verdict ${verdict.tone}`}>
             <Icon name={verdict.icon} size="md" />
             <p>{check.sentence}</p>
@@ -174,7 +229,7 @@ function TaskForm(props: {
         {checkError ? <p className="xp-error">{checkError}</p> : null}
       </div>
       <div className="xp-actions">
-        <button type="submit" className="btn primary" disabled={!canStart}>
+        <button type="submit" className="btn primary" disabled={!canStart && !invalid}>
           <Icon name="add" size="sm" />
           Add to queue
         </button>
@@ -436,7 +491,10 @@ export function ActivityTab(props: { expertId: string; tasks: ExpertTaskView[] }
         return (
           <li key={item.id}>
             <time dateTime={item.createdAt}>{whenText(item.createdAt)}</time>
-            <span>{task?.title ?? 'Task'}</span>
+            <span className="xp-open-main">
+              <strong>{taskTitle(item)}</strong>
+              <span className="muted">{task?.title ?? 'Task'}</span>
+            </span>
             <span className="xp-chips">
               <span className={`chip ${status.tone}`}>{status.label}</span>
               {effect ? <span className={`chip ${effect.tone}`}>{effect.label}</span> : null}

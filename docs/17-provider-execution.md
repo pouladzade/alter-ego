@@ -6,7 +6,7 @@ and hardened 2026-12-13 after supervisor review. This document records the Stage
 isolation profile, per-run runtime/context handling, case-scoped authority,
 persisted run status and usage, and the candidate memory claim mechanism.
 
-This adapter serves case drafts and the Chat screen. The Agent board and the browser agent use a
+This adapter serves case drafts and the Earlier chats screen. Home and the browser agent use a
 different runtime ([20](20-browser-agent.md)); one agent for both is phase 5 of the roadmap
 ([12](12-roadmap-validation.md)). The provider boundary is in [02](02-architecture.md), the
 authority rules in [06](06-security-authority.md).

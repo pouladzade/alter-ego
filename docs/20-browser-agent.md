@@ -20,9 +20,9 @@ document describes what is built today.
   `linkedin_apply`, `gmail_read`, `gmail_send`.
 - The agent claims one task at a time, performs it in the browser, and reports
   success or failure. Every transition is written to the audit log.
-- The owner works in the **Agent board** (default view): master pause switch,
-  today's capacity, the queue, finished tasks, an add-task form, limits, and a
-  **Live** panel with the agent's activity timeline and an owner chat box.
+- The owner starts work on the page of an **expert** or in the conversation on **Home**. The header
+  has autopilot, Start, and Stop. **Control, Tasks** shows the queue, finished tasks, and every
+  step ([08](08-interaction-ui.md)).
 
 ## Limits (checked at the moment of sending)
 
@@ -68,7 +68,7 @@ between, or use words for "send" that the list does not know. If a task reports 
 a permit, it is still counted and written to the audit log ([27](27-expert-platform.md)).
 
 **Two layers of limits.** The table below is the one total for everything that goes out. It has a
-single place in the database, so the Agent board and the Limits page always show the same numbers.
+single place in the database, so every page always shows the same numbers.
 Each expert can have stricter rules of its own ([28](28-expert-specification.md), sections 5 and
 6). Both are checked when a task starts and again before the final button; the strictest answer
 counts.
@@ -113,7 +113,7 @@ box and keeps the typed text.
 
 ## Screening questions
 
-The owner writes standing answers once in the board's "About you" box (work
+The owner writes standing answers once in Knowledge, About you (work
 permit, start date, languages, salary, location). The agent fills every form
 from, in order: the task's own `answers`, that profile, what LinkedIn already
 holds (resume, saved answers) and the job posting. It does not stop to ask.
@@ -177,7 +177,7 @@ LinkedIn's Applied list), never from text matching.
 Built and tested: schema, repository, `AgentService` limits, the owner API for
 tasks and settings, the event log with its endpoints and live stream, the
 session runner (`GET /api/agent/runner`, `POST /api/agent/runner/start` and
-`/stop`), and the Agent board with its live timeline, chat box and Start/Stop.
+`/stop`), and the Tasks page with its live timeline. Start and Stop are in the header.
 
 **How a run works.** Start claims the oldest allowed task, opens the owner's own
 Chrome on the saved profile (`~/.alter-ego/browser-profile`, debug port 9222,

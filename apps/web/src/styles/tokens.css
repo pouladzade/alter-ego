@@ -108,11 +108,10 @@
   --gutter: 24px;
   --gap: 16px;
   --nav-w: 72px;
-  --live-w: 400px;
   --drawer-w: 576px;
   --content-max: 1760px;
+  --page-max: 1080px;
   --reading-width: 760px;
-  --core-min: 440px;
   --core-diameter: 272px;
 
   --shadow-panel: none;
@@ -263,9 +262,7 @@
 
 @media (max-width: 1199px) {
   :root {
-    --live-w: 340px;
     --gutter: 16px;
-    --core-min: 400px;
     --core-diameter: 224px;
     --nav-w: 56px;
   }
@@ -273,12 +270,10 @@
 
 @media (max-width: 959px) {
   :root {
-    --live-w: 100%;
     --nav-w: 0px;
     --header-h: 104px;
     --gutter: 12px;
     --gap: 12px;
-    --core-min: 280px;
     --core-diameter: 144px;
     --drawer-w: 100%;
     --control: 44px;
