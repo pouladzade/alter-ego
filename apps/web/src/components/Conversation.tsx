@@ -5,8 +5,11 @@ import { sendAgentChat } from '../api/agent';
 import { useCore } from '../core/CoreContext';
 import { useSpokenReplies } from '../voice/useSpokenReplies';
 import { VoiceDock } from '../voice/VoiceDock';
-import { conversationOf, dayLabel } from './conversation';
+import { conversationOf, dayLabel, latestExchangeStart } from './conversation';
 import { EventRow } from './EventRow';
+import { TaskAttention } from './TaskAttention';
+import { askingTasks } from './taskAttention';
+import { taskKindName, taskTitle } from './taskDetail';
 
 const REPLY_LIMIT_MS = 90_000;
 /** Messages shown at first, and added with each "Show older messages". */
@@ -16,10 +19,13 @@ const PAGE = 60;
 export function Conversation({
   events,
   presses,
+  latestOnly = false,
 }: {
   events: AgentEvent[];
   /** Presses of the key to talk, in the small window on the desktop. */
   presses?: number;
+  /** Home: only the owner's last message and what followed, earlier ones one click away. */
+  latestOnly?: boolean;
 }): JSX.Element {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -32,7 +38,13 @@ export function Conversation({
   const { allRead } = useCore();
 
   const talk = useMemo(() => conversationOf(events), [events]);
-  const shown = talk.slice(-count);
+  const start = latestExchangeStart(talk);
+  const lastAsked = talk[start]?.id;
+  const [earlierOpen, setEarlierOpen] = useState(false);
+  // A new message from the owner starts a new exchange: the earlier ones fold again.
+  useLayoutEffect(() => setEarlierOpen(false), [lastAsked]);
+  const folded = latestOnly && !earlierOpen && start > 0;
+  const shown = folded ? talk.slice(start) : talk.slice(-count);
   const newest = talk[talk.length - 1]?.id;
 
   useLayoutEffect(() => {
@@ -101,14 +113,24 @@ export function Conversation({
     <section className="talk" aria-label="Conversation">
       {shown.length > 0 && (
         <div className="talk-log" ref={log} role="log" aria-live="polite" tabIndex={0}>
-          {talk.length > shown.length && (
+          {folded ? (
             <button
               type="button"
               className="btn quiet talk-more"
-              onClick={() => setCount((n) => n + PAGE)}
+              onClick={() => setEarlierOpen(true)}
             >
-              Show older messages
+              Earlier messages
             </button>
+          ) : (
+            talk.length > shown.length && (
+              <button
+                type="button"
+                className="btn quiet talk-more"
+                onClick={() => setCount((n) => n + PAGE)}
+              >
+                Show older messages
+              </button>
+            )
           )}
           {shown.map((event, i) => {
             const day = dayLabel(event.at);
@@ -123,6 +145,7 @@ export function Conversation({
           })}
         </div>
       )}
+      <WaitingForYou />
       <form
         className="talk-form"
         onSubmit={(event) => {
@@ -162,6 +185,28 @@ export function Conversation({
           {problem}
         </p>
       )}
+    </section>
+  );
+}
+
+/**
+ * Work that waits for the owner's yes, right above the message box: the full draft and
+ * the two answers. The owner's click is the approval; the chat cannot give it.
+ */
+function WaitingForYou(): JSX.Element | null {
+  const { tasks } = useCore();
+  const waiting = askingTasks(tasks);
+  if (waiting.length === 0) return null;
+  return (
+    <section className="talk-waiting" aria-label="Waiting for your yes">
+      {waiting.map((task) => (
+        <article key={task.id} className="talk-waiting-card">
+          <h2 className="talk-waiting-title">
+            Waiting for your yes: {taskTitle(task) || taskKindName(task)}
+          </h2>
+          <TaskAttention task={task} />
+        </article>
+      ))}
     </section>
   );
 }

@@ -9,6 +9,14 @@ export function conversationOf(events: readonly AgentEvent[]): AgentEvent[] {
   return events.filter(isTalk);
 }
 
+/** Where the latest exchange starts: the owner's last message, or the start when there is none. */
+export function latestExchangeStart(talk: readonly AgentEvent[]): number {
+  for (let i = talk.length - 1; i >= 0; i -= 1) {
+    if (talk[i]?.type === 'owner') return i;
+  }
+  return 0;
+}
+
 export function isTalk(event: AgentEvent): boolean {
   return (
     event.taskId === null &&

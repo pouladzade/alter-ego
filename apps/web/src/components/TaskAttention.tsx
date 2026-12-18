@@ -2,7 +2,7 @@ import { useState, type JSX } from 'react';
 import type { AgentTask } from '@alter-ego/shared';
 import { approveAgentTask, cancelAgentTask, settleAgentTask } from '../api/agent';
 import { useCore } from '../core/CoreContext';
-import { allowedNote, attentionOf, payloadLines } from './taskAttention';
+import { allowedNote, answerLabels, attentionOf, payloadLines } from './taskAttention';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -50,6 +50,7 @@ export function TaskAttention(props: {
 
   if (attention === null && note === null) return null;
   const lines = attention?.kind === 'ask' ? payloadLines(task) : [];
+  const answers = answerLabels(task);
 
   return (
     <div className="task-attention" data-attention={attention?.kind ?? 'done'}>
@@ -82,10 +83,10 @@ export function TaskAttention(props: {
               disabled={busy}
               onClick={() => void allow()}
             >
-              Allow this one
+              {answers.yes}
             </button>
             <button type="button" className="btn" disabled={busy} onClick={() => void cancel()}>
-              Cancel task
+              {answers.no}
             </button>
           </>
         ) : null}

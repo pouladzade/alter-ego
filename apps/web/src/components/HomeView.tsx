@@ -10,6 +10,7 @@ import { conversationOf } from './conversation';
 import { CortexField } from './CortexField';
 import { clockTime } from './cortexState';
 import { doneToday, needItems } from './homeDesk';
+import { askingTasks } from './taskAttention';
 import './agent.css';
 
 /**
@@ -17,11 +18,16 @@ import './agent.css';
  * and the conversation; beside it what needs the owner and what got done today.
  */
 export function HomeView(): JSX.Element {
-  const { snapshot, events, settings, error } = useCore();
+  const { snapshot, events, settings, error, tasks } = useCore();
+  const waiting = askingTasks(tasks).length > 0;
   return (
     <div className="home-desk">
-      {/* The core makes room as soon as there is something to read. */}
-      <div className="home" data-talk={conversationOf(events).length > 0 ? '' : undefined}>
+      {/* The core makes room as soon as there is something to read, and more when a draft waits. */}
+      <div
+        className="home"
+        data-talk={waiting || conversationOf(events).length > 0 ? '' : undefined}
+        data-waiting={waiting ? '' : undefined}
+      >
         {settings?.paused && settings.pausedReason && (
           <p className="ag-banner" role="status">
             <strong>Stopped.</strong> {settings.pausedReason}
@@ -33,7 +39,7 @@ export function HomeView(): JSX.Element {
           </p>
         )}
         <CortexField snapshot={snapshot} />
-        <Conversation events={events} />
+        <Conversation events={events} latestOnly />
       </div>
       <aside className="home-side" aria-label="Needs you and today">
         <NeedsYou />

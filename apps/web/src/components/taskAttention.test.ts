@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentTask } from '@alter-ego/shared';
-import { allowedNote, askingTasks, attentionOf, payloadLines } from './taskAttention';
+import type { AgentTask, TaskAbout } from '@alter-ego/shared';
+import { allowedNote, answerLabels, askingTasks, attentionOf, payloadLines } from './taskAttention';
 
 function task(overrides: Partial<AgentTask>): AgentTask {
   return {
@@ -88,5 +88,41 @@ describe('allowedNote', () => {
   it('says when the agent is idle', () => {
     expect(allowedNote(false)).toBe('Allowed. It goes out when you start the agent.');
     expect(allowedNote(true)).toBe('Allowed.');
+  });
+});
+
+describe('answerLabels', () => {
+  const about = (expert: string, title: string): TaskAbout => ({
+    expert,
+    expertName: expert,
+    icon: 'mail' as never,
+    title,
+    input: [],
+  });
+
+  it('names the answer by what the click does', () => {
+    expect(answerLabels(task({ kind: 'gmail_send' }))).toEqual({
+      yes: 'Send it',
+      no: "Don't send",
+    });
+    expect(
+      answerLabels(task({ kind: 'expert_task', about: about('email', 'Send an email') })),
+    ).toEqual({
+      yes: 'Send it',
+      no: "Don't send",
+    });
+    expect(answerLabels(task({ kind: 'linkedin_apply' }))).toEqual({
+      yes: 'Apply',
+      no: "Don't apply",
+    });
+    expect(
+      answerLabels(task({ kind: 'expert_task', about: about('network', 'Connect with people') })),
+    ).toEqual({ yes: 'Go ahead', no: "Don't do it" });
+  });
+
+  it('does not call reading mail a send', () => {
+    expect(
+      answerLabels(task({ kind: 'expert_task', about: about('email', 'Read new mail') })).yes,
+    ).toBe('Go ahead');
   });
 });

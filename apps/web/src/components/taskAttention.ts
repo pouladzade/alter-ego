@@ -98,3 +98,18 @@ export function payloadLines(task: AgentTask): PayloadLine[] {
 export function allowedNote(runnerRunning: boolean): string {
   return runnerRunning ? 'Allowed.' : 'Allowed. It goes out when you start the agent.';
 }
+
+/** The two answers to a task that asks first, named by what the click does. */
+export function answerLabels(task: AgentTask): { yes: string; no: string } {
+  const what = `${task.kind} ${task.about?.expert ?? ''} ${task.about?.title ?? ''}`.toLowerCase();
+  if (
+    task.kind === 'gmail_send' ||
+    (/\b(send|reply|email|mail)\b/.test(what) && !/\bread\b/.test(what))
+  ) {
+    return { yes: 'Send it', no: "Don't send" };
+  }
+  if (task.kind === 'linkedin_apply' || /\bappl(y|ication)\b/.test(what)) {
+    return { yes: 'Apply', no: "Don't apply" };
+  }
+  return { yes: 'Go ahead', no: "Don't do it" };
+}

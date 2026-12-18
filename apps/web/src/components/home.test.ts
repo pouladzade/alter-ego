@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentEvent } from '@alter-ego/shared';
-import { conversationOf, dayLabel } from './conversation';
+import { conversationOf, dayLabel, latestExchangeStart } from './conversation';
 
 let id = 0;
 function event(overrides: Partial<AgentEvent>): AgentEvent {
@@ -41,5 +41,22 @@ describe('dayLabel', () => {
     expect(dayLabel(new Date(2026, 11, 17, 0, 5).toISOString(), now)).toBe('Today');
     expect(dayLabel(new Date(2026, 11, 16, 23, 55).toISOString(), now)).toBe('Yesterday');
     expect(dayLabel(new Date(2026, 11, 14, 12).toISOString(), now)).toContain('14');
+  });
+});
+
+describe('latestExchangeStart', () => {
+  it("starts at the owner's last message, so Home shows that and what followed", () => {
+    const talk = [
+      event({ id: 1, type: 'owner', text: 'Find jobs' }),
+      event({ id: 2, type: 'assistant', text: 'Found 12' }),
+      event({ id: 3, type: 'owner', text: 'Send the email' }),
+      event({ id: 4, type: 'assistant', text: 'It waits for your yes' }),
+      event({ id: 5, type: 'assistant', text: 'Sent' }),
+    ];
+    expect(latestExchangeStart(talk)).toBe(2);
+    expect(latestExchangeStart(talk.slice(0, 2))).toBe(0);
+    // Only answers so far, such as a report: nothing is folded away.
+    expect(latestExchangeStart([event({ id: 9, type: 'assistant', text: 'Report' })])).toBe(0);
+    expect(latestExchangeStart([])).toBe(0);
   });
 });

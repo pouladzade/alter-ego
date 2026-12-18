@@ -8,6 +8,9 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Work that waits for your yes now shows under the conversation on Home, with the full draft and two buttons named
+  for it, such as "Send it" and "Don't send". The same buttons are in Needs you. A yes typed into the chat does not
+  approve; the clone points you to the buttons.
 - The speed of the voice, in Settings, Voice: slower or faster, from 0.75 to 2 times, without a higher
   pitch. It holds for Chatterbox and for the browser's voice.
 
@@ -18,6 +21,7 @@ All notable changes are recorded here. The format follows
 - Each click or screenshot in the browser may wait up to 15 seconds instead of 5, so heavy pages such as Gmail no
   longer fail at the Compose button.
 
+- Home shows only the latest exchange of the conversation, with "Earlier messages" to open the rest.
 - Home is closer to the design: a larger, calmer core with a few thin rings instead of a dense net, Watch every
   step and Stop under it while the clone works, and Send always ready. The page can no longer be pushed sideways.
 

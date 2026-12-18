@@ -1591,3 +1591,73 @@ input:-webkit-autofill:focus {
 .btn.danger-outline:hover:not(:disabled) {
   background: var(--danger-tint);
 }
+
+/* Work that waits for the owner's yes, above the message box. */
+.talk-waiting {
+  display: grid;
+  gap: var(--space-3);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.talk-waiting-card {
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--border-subtle);
+  border-left: 3px solid var(--warning);
+  border-radius: 12px;
+  background: var(--surface-raised);
+}
+
+.talk-waiting-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+}
+
+.talk-waiting-card .ta-payload dd {
+  white-space: pre-wrap;
+  max-height: 4lh;
+  overflow-y: auto;
+}
+
+/* The answers must stay in view: the card keeps its height, the core and the conversation give way. */
+.home[data-talk] .talk-waiting {
+  flex: none;
+}
+
+.home[data-waiting] {
+  --talk-room: 420px;
+}
+
+.home[data-waiting] .home-core {
+  min-width: min(100%, 140px);
+}
+
+/* The card below is what needs the owner, so the link to it is not repeated. */
+.home[data-waiting] .core-readout > a.btn {
+  display: none;
+}
+
+/* The clone's last words about the draft stay readable above it. */
+.home[data-waiting] .talk-log {
+  min-height: 5.5rem;
+}
+
+/* Inside the card the draft needs no second frame. */
+.talk-waiting-card .task-attention {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.talk-waiting-card .ta-sentence {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.talk-waiting-card .ta-payload {
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+}
