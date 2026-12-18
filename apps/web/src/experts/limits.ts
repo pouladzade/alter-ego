@@ -370,3 +370,85 @@ export function suggestionApplies(view: Pick<LimitView, 'suggestion' | 'from'>):
 export function ruleInForce(view: Pick<LimitView, 'rule' | 'suggestion' | 'from'>): LimitValues {
   return suggestionApplies(view) && view.suggestion ? view.suggestion : view.rule;
 }
+
+/* ---------------------------- what a rule means ---------------------------- */
+
+export interface DayPace {
+  /** Actions left today; null without a daily number. */
+  left: number | null;
+  /** One cell per action of the day, when the day is small enough to draw. */
+  cells: { used: boolean; restAfter: boolean }[] | null;
+  /** The least time the actions left take without a stop of their own, in seconds. */
+  leftSeconds: number | null;
+  /** Rests among the actions left. */
+  restsLeft: number;
+  /** The least time a whole day takes, in seconds. */
+  daySeconds: number | null;
+}
+
+function leastSeconds(
+  from: number,
+  to: number,
+  pause: number,
+  rest: { count: number; minutes: number } | undefined,
+): {
+  seconds: number;
+  rests: number;
+} {
+  // Actions number `from + 1` to `to`; between two of them comes a pause, or a rest
+  // after every `count` in a row.
+  let seconds = 0;
+  let rests = 0;
+  for (let n = from + 1; n < to; n += 1) {
+    if (rest && rest.count > 0 && n % rest.count === 0) {
+      seconds += rest.minutes * 60;
+      rests += 1;
+    } else {
+      seconds += pause;
+    }
+  }
+  return { seconds, rests };
+}
+
+/**
+ * What a rule means for today: what is left, and the least time it takes. It
+ * counts only the rule's own pauses and rests; the work itself takes longer.
+ */
+export function dayPace(rule: LimitValues, usedToday: number): DayPace {
+  const perDay = rule.perDay;
+  if (perDay === undefined) {
+    return { left: null, cells: null, leftSeconds: null, restsLeft: 0, daySeconds: null };
+  }
+  const pause = rule.minSecondsBetween ?? 0;
+  const rest = rule.breakAfter;
+  const used = Math.min(usedToday, perDay);
+  const left = perDay - used;
+  const ahead = leastSeconds(used, perDay, pause, rest);
+  const whole = leastSeconds(0, perDay, pause, rest);
+  const cells =
+    perDay > 0 && perDay <= 60
+      ? Array.from({ length: perDay }, (_, i) => ({
+          used: i < used,
+          restAfter:
+            rest !== undefined && rest.count > 0 && (i + 1) % rest.count === 0 && i + 1 < perDay,
+        }))
+      : null;
+  return {
+    left,
+    cells,
+    leftSeconds: left === 0 ? 0 : ahead.seconds,
+    restsLeft: ahead.rests,
+    daySeconds: whole.seconds,
+  };
+}
+
+/** A length of time in plain words: `45 seconds`, `29 minutes`, `2 hours 5 minutes`. */
+export function durationWords(seconds: number): string {
+  if (seconds < 60) return `${seconds} second${seconds === 1 ? '' : 's'}`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  const h = `${hours} hour${hours === 1 ? '' : 's'}`;
+  return rest === 0 ? h : `${h} ${rest} minute${rest === 1 ? '' : 's'}`;
+}

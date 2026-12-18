@@ -1580,3 +1580,136 @@
 .xp-plan-change {
   padding-top: var(--space-3);
 }
+
+/* ---- the total as one sentence, with what it means beside it ---- */
+
+.xp-total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+.xp-sentence {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 2.1;
+  letter-spacing: -0.01em;
+  max-width: 44ch;
+}
+
+/* Raised above the shared text-input rule, which stretches every input to the full width. */
+.xp-sentence input.xp-sentence-box {
+  width: auto;
+  min-width: 3.2ch;
+  min-height: 0;
+  height: 2.6rem;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--border-field);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--accent);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  vertical-align: baseline;
+}
+
+.xp-sentence input.xp-sentence-box::placeholder {
+  color: var(--text-faint);
+  font-weight: var(--weight-normal);
+}
+
+.xp-sentence input.xp-sentence-box[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.xp-sentence-errors {
+  margin: var(--space-3) 0 0;
+  padding-left: var(--space-5);
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+.xp-pace {
+  display: grid;
+  gap: var(--space-3);
+  padding-left: var(--space-6);
+  border-left: var(--border-width) solid var(--border-subtle);
+}
+
+.xp-pace h4 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.xp-pace-count {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.xp-pace-cells {
+  display: grid;
+  gap: 3px;
+}
+
+.xp-pace-cells span {
+  position: relative;
+  height: 20px;
+  border-radius: 3px;
+  background: var(--surface-active);
+}
+
+.xp-pace-cells span[data-used] {
+  background: var(--accent);
+}
+
+/* A rest falls between two cells: a line in the gap, a little taller than the cells. */
+.xp-pace-cells span[data-rest]::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  right: -2.5px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--warning);
+}
+
+.xp-pace ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-base);
+}
+
+.xp-pace li {
+  padding: var(--space-2) 0;
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+.xp-pace .hint {
+  margin: 0;
+}
+
+@media (max-width: 1099px) {
+  .xp-total {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .xp-pace {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .xp-sentence,
+  .xp-sentence input.xp-sentence-box {
+    font-size: var(--text-lg);
+  }
+}
