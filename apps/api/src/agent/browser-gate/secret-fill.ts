@@ -232,38 +232,31 @@ function spaced(text: string): RegExp {
   return new RegExp(chars.map(escapeRegExp).join('\\s*'), 'gi');
 }
 
-/** A piece of a password this long is hidden wherever it appears. */
-export const PIECE_LENGTH = 4;
-
 interface Hidden {
   placeholder: string;
   /** The value without whitespace. */
   value: string;
   patterns: RegExp[];
-  /** The squeezed writings, for a value cut off at the end of a text. */
-  heads: string[];
-  /** For a password: every piece of PIECE_LENGTH characters, so that a part is hidden too. */
-  pieces: Set<string> | null;
+  /** The longest writing, so that a longer value is hidden before a shorter one inside it. */
+  length: number;
 }
 
 /**
  * The keys of the browser tool's secrets file: `LOGIN_U_<hex>` for a user name and
- * `LOGIN_S_<hex>` for a password, so whatever reads the file knows which is which.
+ * `LOGIN_S_<hex>` for a password.
  */
 export function loginKey(part: SecretPart, hex: string): string {
   return `LOGIN_${part === 'username' ? 'U' : 'S'}_${hex}`;
 }
 
-/** Which part a key of the secrets file holds; a key of another shape counts as a password. */
-export function keyPart(key: string): SecretPart {
-  return key.startsWith('LOGIN_U_') ? 'username' : 'secret';
-}
-
 /**
  * Hides the values of this task's logins, in memory only, in any output: strings,
- * arrays and objects alike, returned as a copy of the same shape. A password is
- * hidden even in pieces; a user name only whole, as it may share words with
- * ordinary text such as an email domain.
+ * arrays and objects alike, returned as a copy of the same shape.
+ *
+ * Only whole values are hidden, in every way a page or the tool writes them. Hiding a
+ * piece of a value would tell the model, which can type any text and see it come back,
+ * which pieces the value holds. A part of a value never shows instead: the relay cuts
+ * element previews out of errors, and after a fill nothing may edit a login's field.
  */
 export class SecretMasker {
   private hidden: Hidden[] = [];
@@ -274,30 +267,22 @@ export class SecretMasker {
   }
 
   add(name: string, part: SecretPart, value: string): void {
-    this.addAs(placeholderOf(name, part), part, value);
+    this.addAs(placeholderOf(name, part), value);
   }
 
   /** Hides the value behind the given text. */
-  addAs(placeholder: string, part: SecretPart, value: string): void {
+  addAs(placeholder: string, value: string): void {
     const squeezed = value.replace(/\s+/g, '');
     if (squeezed === '') return;
     if (this.hidden.some((h) => h.placeholder === placeholder && h.value === squeezed)) return;
     const forms = writings(value).filter((form) => form.replace(/\s+/g, '') !== '');
-    let pieces: Set<string> | null = null;
-    if (part === 'secret' && squeezed.length >= PIECE_LENGTH) {
-      pieces = new Set();
-      for (let i = 0; i + PIECE_LENGTH <= squeezed.length; i += 1) {
-        pieces.add(squeezed.slice(i, i + PIECE_LENGTH));
-      }
-    }
     this.hidden.push({
       placeholder,
       value: squeezed,
       patterns: forms.map(spaced),
-      heads: forms.map((form) => form.replace(/\s+/g, '')),
-      pieces,
+      length: Math.max(...forms.map((form) => form.length)),
     });
-    this.hidden.sort((a, b) => longest(b) - longest(a));
+    this.hidden.sort((a, b) => b.length - a.length);
   }
 
   /** The browser tool writes `<secret>KEY</secret>` for a value; the model sees the placeholder. */
@@ -308,7 +293,7 @@ export class SecretMasker {
     });
   }
 
-  /** True when the text holds a value, a piece of a password or a key. */
+  /** True when the text holds a value or a key. */
   exposes(text: string): boolean {
     return this.maskText(text) !== text;
   }
@@ -326,10 +311,7 @@ export class SecretMasker {
         out = out.replace(pattern, entry.placeholder);
       }
     }
-    for (const entry of this.hidden) {
-      out = maskPieces(out, entry);
-    }
-    return this.maskCutEnd(out);
+    return out;
   }
 
   /** A copy of the value with every string masked; the same shape comes back. */
@@ -348,82 +330,4 @@ export class SecretMasker {
     }
     return value;
   }
-
-  /**
-   * Output is often cut to a length. When a text ends with the first characters of a
-   * value (at least 4), that end is hidden as well.
-   */
-  private maskCutEnd(text: string): string {
-    const tail = text.slice(-400);
-    const offset = text.length - tail.length;
-    // The characters of the end without whitespace, and where each one stands.
-    const at: number[] = [];
-    let chars = '';
-    for (let i = 0; i < tail.length; i += 1) {
-      const char = tail.charAt(i);
-      if (!/\s/.test(char)) {
-        at.push(i);
-        chars += char;
-      }
-    }
-    for (const entry of this.hidden) {
-      for (const head of entry.heads) {
-        for (let n = Math.min(head.length - 1, chars.length); n >= 4; n -= 1) {
-          if (chars.endsWith(head.slice(0, n))) {
-            const from = offset + (at[at.length - n] ?? 0);
-            return `${text.slice(0, from)}${entry.placeholder}`;
-          }
-        }
-      }
-    }
-    return text;
-  }
-}
-
-/**
- * Hides every run of characters that is a piece of the password, at least
- * PIECE_LENGTH long: a value cut by the page, or with letters taken away, still
- * shows nothing of it. Whitespace inside a run is passed over.
- */
-function maskPieces(text: string, entry: Hidden): string {
-  const { pieces } = entry;
-  if (!pieces) return text;
-  let out = '';
-  let i = 0;
-  while (i < text.length) {
-    const first = text.charAt(i);
-    if (!/\s/.test(first)) {
-      // The next PIECE_LENGTH characters that are not whitespace, and where they end.
-      let seen = '';
-      let j = i;
-      while (j < text.length && seen.length < PIECE_LENGTH) {
-        const char = text.charAt(j);
-        if (!/\s/.test(char)) seen += char;
-        j += 1;
-      }
-      if (seen.length === PIECE_LENGTH && pieces.has(seen)) {
-        // Grow the run while it stays a piece of the value.
-        let run = seen;
-        let end = j;
-        while (end < text.length) {
-          const char = text.charAt(end);
-          if (!/\s/.test(char)) {
-            if (!entry.value.includes(run + char)) break;
-            run += char;
-          }
-          end += 1;
-        }
-        out += entry.placeholder;
-        i = end;
-        continue;
-      }
-    }
-    out += first;
-    i += 1;
-  }
-  return out;
-}
-
-function longest(entry: Hidden): number {
-  return Math.max(0, ...entry.heads.map((head) => head.length));
 }

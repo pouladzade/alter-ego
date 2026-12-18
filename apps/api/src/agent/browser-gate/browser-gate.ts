@@ -167,6 +167,8 @@ export class BrowserGate {
   private hasFilled = false;
   /** The calls that typed a login; when one fails, its error may quote the value. */
   private readonly fillCalls = new Set<string>();
+  /** The fields that hold a login: typing into one could leave a part of it to read. */
+  private readonly filledRefs = new Set<string>();
   private currentId = '';
 
   constructor(
@@ -834,6 +836,7 @@ export class BrowserGate {
     }
     this.hasFilled = true;
     this.fillCalls.add(this.currentId);
+    if (node.ref) this.filledRefs.add(node.ref);
     this.recordFill({ name: login.name, host, allowed: true, reason: '' });
     return { allow: true, value: login.key };
   }
@@ -856,6 +859,23 @@ export class BrowserGate {
       return `This key ${off} Click instead.`;
     }
     if (name === 'browser_type' && input['slowly'] === true) return `Typing slowly ${off}`;
+    const fields =
+      name === 'browser_type'
+        ? [{ target: input['target'], value: input['text'] }]
+        : name === 'browser_fill_form' && Array.isArray(input['fields'])
+          ? (input['fields'] as unknown[]).map((field) => {
+              const f = (field ?? {}) as Record<string, unknown>;
+              return { target: f['target'], value: f['value'] };
+            })
+          : [];
+    if (
+      fields.some(
+        ({ target, value }) =>
+          this.filledRefs.has(text(target)) && parsePlaceholder(text(value)) === null,
+      )
+    ) {
+      return 'This field holds a saved login. Only its placeholder may be typed into it.';
+    }
     if (
       name === 'browser_wait_for' &&
       (input['text'] !== undefined || input['textGone'] !== undefined)

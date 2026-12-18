@@ -134,8 +134,11 @@ Grep), and the app hides any trace of it in what the agent reads back and in eve
 placeholder anywhere else is refused, and so is pressing Enter with it. The secrets file lies in a folder
 of its own that the agent cannot read or search. The browser tool does not hide values in its error
 messages, so when a task has logins it runs behind a relay
-(`apps/api/src/agent/browser-gate/tool-relay.ts`) that hides them, also in pieces and however escaped,
-in every message the tool sends back. As a second safeguard, a fill that fails, or an error that still
+(`apps/api/src/agent/browser-gate/tool-relay.ts`) that hides them, however escaped,
+in every message the tool sends back, and leaves the call log and element previews out of its errors,
+where a value could be cut. Only whole values are hidden: hiding a piece would tell the agent, which can
+type any text and see it come back, which pieces a value holds. After a fill, nothing but the placeholder
+may be typed into the login's field, so no part of it can be left to read. As a second safeguard, a fill that fails, or an error that still
 holds a value, ends the session. Line and paragraph separators are refused in every step and count as spaces when the gate reads an
 answer, so typed text cannot pose as the page address. While the vault is locked, also when it is locked
 during a task, nothing is filled and the agent reports that it must be opened. Specification: `tasks/22-fill-secrets-on-their-own-site.md`.

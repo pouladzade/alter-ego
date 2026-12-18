@@ -33,7 +33,7 @@ import {
   relayCommand,
   removeLeftSessions,
 } from '../src/agent/agent-session';
-import { maskLine, relayMasker } from '../src/agent/browser-gate/tool-relay';
+import { maskLine, relayMasker, withoutElements } from '../src/agent/browser-gate/tool-relay';
 import { spawn } from 'node:child_process';
 import type { AgentSession, SessionEvent, SessionFactory } from '../src/agent/agent-session';
 import { buildTaskPrompt, loginsPart } from '../src/agent/agent-prompt';
@@ -160,16 +160,21 @@ describe('the masker', () => {
     }
   });
 
-  it('hides a password cut off, shortened or with letters taken away', () => {
+  it('hides only whole values, so text the model types tells it nothing about a piece', () => {
     const masker = new SecretMasker();
     masker.add('LinkedIn', 'secret', PASSWORD);
-    expect(masker.maskText(`typed ${PASSWORD}`.slice(0, 14))).toBe('typed {{secret:LinkedIn}}');
-    // What Backspace, Home and a field shorter than the value would leave.
-    for (const piece of [PASSWORD.slice(0, -1), PASSWORD.slice(1), PASSWORD.slice(0, 9)]) {
-      const shown = masker.maskText(`- textbox "Password": ${piece}\n- button "Sign in"`);
-      expect(shown).not.toContain(piece.replace(/\s/g, '').slice(0, 4));
-      expect(shown).toContain('button "Sign in"');
+    for (const probe of [
+      PASSWORD.slice(0, 4),
+      PASSWORD.slice(-4),
+      PASSWORD.slice(0, -1),
+      'Made 2024 qwer',
+    ]) {
+      expect(masker.maskText(`- searchbox "Search": ${probe}`)).toBe(
+        `- searchbox "Search": ${probe}`,
+      );
+      expect(masker.exposes(probe)).toBe(false);
     }
+    expect(masker.maskText(`typed ${PASSWORD.toUpperCase()}`)).toBe('typed {{secret:LinkedIn}}');
   });
 
   it('hides a user name only whole, so its domain stays readable elsewhere', () => {
@@ -195,31 +200,57 @@ describe('the relay in front of the browser tool', () => {
   const key = 'LOGIN_S_ABC';
   const userKey = 'LOGIN_U_DEF';
 
-  it('hides a value however a message escapes or cuts it', () => {
+  it('hides whole values however a message escapes them, and changes nothing else', () => {
     const masker = relayMasker({ [key]: PASSWORD, [userKey]: USERNAME });
-    const error = {
+    const answer = {
       jsonrpc: '2.0',
       id: 3,
+      result: {
+        content: [
+          {
+            type: 'text',
+            text: `${JSON.stringify(JSON.stringify(PASSWORD))}\n${new URLSearchParams({ p: PASSWORD }).toString()}\nas ${USERNAME.toUpperCase()}\nsearch: ${PASSWORD.slice(0, 4)}`,
+          },
+        ],
+      },
+    };
+    const shown = JSON.parse(maskLine(JSON.stringify(answer), masker)) as typeof answer;
+    const text = shown.result.content[0]?.text ?? '';
+    expect(text).toBe(
+      `"\\"<secret>${key}</secret>\\""\np=<secret>${key}</secret>\nas <secret>${userKey}</secret>\nsearch: ${PASSWORD.slice(0, 4)}`,
+    );
+    // Names in a message and the tool's description of itself are never changed.
+    const named = relayMasker({ [key]: 'content' });
+    expect(maskLine('{"id":1,"result":{"content":[]}}', named)).toBe(
+      '{"id":1,"result":{"content":[]}}',
+    );
+    const tools = '{"id":2,"result":{"tools":[{"name":"browser_type","description":"content"}]}}';
+    expect(maskLine(tools, named)).toBe(tools);
+    expect(maskLine('mail boss@example.test', masker)).toBe('mail boss@example.test');
+    expect(maskLine(`not json ${PASSWORD}`, masker)).toBe(`not json <secret>${key}</secret>`);
+  });
+
+  it('leaves the call log and element previews out of an error, where a value may be cut', () => {
+    const masker = relayMasker({ [key]: PASSWORD });
+    const error = {
+      id: 4,
       result: {
         isError: true,
         content: [
           {
             type: 'text',
-            text: `### Error\nCall log:\n  fill("${PASSWORD}")\n  <input value="${PASSWORD.slice(0, 7)}…">\n${JSON.stringify(JSON.stringify(PASSWORD))}\n${new URLSearchParams({ p: PASSWORD }).toString()}\nas ${USERNAME.toUpperCase()}`,
+            text: `### Error\nTimeoutError: locator.click: Timeout 15000ms exceeded.\n  1) <input value="${PASSWORD.slice(0, 7)}…"> aka getByRole('textbox')\nCall log:\n  fill("${PASSWORD}")`,
           },
         ],
       },
     };
-    const shown = maskLine(JSON.stringify(error), masker);
-    expect(JSON.parse(shown)).toMatchObject({ id: 3, result: { isError: true } });
-    for (const piece of [PASSWORD.slice(0, 4), PASSWORD.slice(-4), 'Made', USERNAME, 'made.up']) {
-      expect(shown.toLowerCase()).not.toContain(piece.toLowerCase());
-    }
-    expect(shown).toContain(`<secret>${key}</secret>`);
-    expect(shown).toContain(`<secret>${userKey}</secret>`);
-    // A user name is hidden only whole: its domain stays readable elsewhere.
-    expect(maskLine('mail boss@example.test', masker)).toBe('mail boss@example.test');
-    expect(maskLine(`not json ${PASSWORD}`, masker)).toBe(`not json <secret>${key}</secret>`);
+    const text =
+      (JSON.parse(maskLine(JSON.stringify(error), masker)) as typeof error).result.content[0]
+        ?.text ?? '';
+    expect(text).toBe(
+      '### Error\nTimeoutError: locator.click: Timeout 15000ms exceeded.\n  1) <element>\nCall log: (left out)',
+    );
+    expect(withoutElements('a < b and 2<3')).toBe('a < b and 2<3');
   });
 
   it('runs the tool with the secrets file and lets no value out, errors and logs included', async () => {
@@ -251,7 +282,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     expect(code).toBe(0);
     expect(out + err).not.toContain('Made-up');
     expect(out + err).not.toContain('7731');
-    expect(out).toContain(`<secret>${key}</secret>`);
+    expect(out).toContain('Call log: (left out)');
     expect(err).toContain(`typing <secret>${key}</secret>`);
     const lines = out
       .trim()
@@ -495,6 +526,17 @@ describe('the gate fills a saved login', () => {
     expect(use('mcp__playwright__browser_take_screenshot', {}).allow).toBe(false);
     expect(use('mcp__playwright__browser_wait_for', { text: 'Made' }).allow).toBe(false);
     expect(type('e2', 'abc', { slowly: true }).allow).toBe(false);
+    // The password field now holds the login: only its placeholder may go there again.
+    expect(type('e3', 'x')).toEqual({
+      allow: false,
+      reason: 'This field holds a saved login. Only its placeholder may be typed into it.',
+    });
+    expect(
+      use('mcp__playwright__browser_fill_form', {
+        fields: [{ target: 'e3', name: 'Password', type: 'textbox', value: 'x' }],
+      }).allow,
+    ).toBe(false);
+    expect(type('e3', '{{secret:LinkedIn}}').allow).toBe(true);
     expect(use('mcp__playwright__browser_wait_for', { time: 2 }).allow).toBe(true);
     expect(use('mcp__playwright__browser_snapshot', {}).allow).toBe(true);
   });
@@ -634,7 +676,7 @@ describe('the gate fills a saved login', () => {
         tool_response: [
           {
             type: 'text',
-            text: `### Ran Playwright code\nawait page.fill(process.env['${PASS_KEY}']);\n- textbox "Password": ${PASSWORD.slice(0, 9)}`,
+            text: `### Ran Playwright code\nawait page.fill(process.env['${PASS_KEY}']);\n- textbox "Password": ${PASSWORD}`,
           },
         ],
         tool_use_id: 'c',
@@ -708,14 +750,12 @@ describe('the gate fills a saved login', () => {
     ).toBe(true);
     expect(await fail('f', 'Timeout 15000ms exceeded.')).toMatchObject({ continue: false });
     expect(ended).toBe(1);
-    // A piece of the value in any other error ends it too.
-    expect(await fail('p', `<input value="${PASSWORD.slice(0, 6)}">`)).toMatchObject({
-      continue: false,
-    });
-    expect(ended).toBe(2);
+    // A piece of a value tells nothing and ends nothing.
+    expect(await fail('p', `searched ${PASSWORD.slice(0, 6)}`)).toEqual({});
+    expect(ended).toBe(1);
     // Any other error that quotes the value ends it as well.
     expect(await fail('b', `Call log:\n  fill("${PASSWORD}")`)).toMatchObject({ continue: false });
-    expect(ended).toBe(3);
+    expect(ended).toBe(2);
   });
 });
 
@@ -793,8 +833,12 @@ describe('a whole task that fills a login', () => {
             { kind: 'tool', name: 'mcp__playwright__browser_type', input: { text: typedKey } },
             { kind: 'tool_result', summary: `fill(<secret>${typedKey}</secret>)`, isError: false },
             { kind: 'tool_result', summary: `await page.fill('${PASSWORD}')`, isError: false },
-            { kind: 'tool_result', summary: `cut short: ${PASSWORD}`.slice(0, 15), isError: false },
-            { kind: 'assistant', text: `The field shows ${PASSWORD.slice(0, -1)}.` },
+            {
+              kind: 'tool_result',
+              summary: `spaced: ${PASSWORD.split('').join(' ')}`,
+              isError: false,
+            },
+            { kind: 'assistant', text: `The field shows ${PASSWORD.toUpperCase()}.` },
             { kind: 'error', message: `locator.fill failed for ${PASSWORD}` },
           ];
           request.onReport({

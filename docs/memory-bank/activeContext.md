@@ -12,15 +12,18 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   the task's logins under random `LOGIN_<hex>` keys (checked with the tool's own dotenv parser, 0600, in an
   `alter-ego-browser-keys-*` folder outside the readable session folder; `removeLeftSessions` clears crash leftovers); the gate maps a placeholder to the key, so the value
   never passes the hooks. The tool redacts it as `<secret>KEY</secret>` in replies, errors and files; `SecretMasker`
-  turns keys into placeholders and hides values (a password also in 4-character pieces). Gate rules: own host or
+  turns keys into placeholders and hides whole values. Gate rules: own host or
   subdomain, sign-in page (Sign in button, no final button), matching field label, no dialog, no frame ref; after a
   fill no find, screenshot, editing keys, slow typing, wait-for-text or Grep; no line breaks in non-typing inputs;
   `pageAddress` makes two address lines "unclear". A second review (2026-12-18) found four more holes, all fixed: Grep
   on the secrets file (moved out of the readable folder); the tool's error path is not redacted (`fill("value")` in its
   call log) and PostToolUseFailure cannot rewrite. A third review showed that closing the query inside the hook
   drops its `continue: false` and leaves the CLI 2 s, so the fix is `tool-relay.ts`: Playwright MCP runs behind a stdio
-  relay that masks every JSON-RPC line and stderr line (values to `<secret>KEY</secret>`, pieces, form and double-JSON
-  writings; keys `LOGIN_S_`/`LOGIN_U_` say the part). A failed fill or an error with a value still returns
+  relay that masks every JSON-RPC line and stderr line (values to `<secret>KEY</secret>`, form and double-JSON writings;
+  values only, never JSON keys or the initialize/tools result; errors lose call log and `<element>` previews). A fourth
+  review found that piece masking (4-character pieces, cut ends) was itself an oracle: the model types text and sees
+  which pieces get hidden. Now only whole values are masked, and after a fill only the placeholder may be typed into
+  the login's field (`filledRefs`). A failed fill or an error with a value still returns
   `continue: false` and closes the query on the next tick; `^` with `/m` matches after U+2028/U+2029/CR, so answers are normalized
   and those separators refused in every input; a vault locked mid-task now stops fills (`vaultOpen`). User names are
   masked case-insensitively; "Sign in with …" no longer counts as a sign-in button. Known limits: company websites still refuse sign-in ("needs an
