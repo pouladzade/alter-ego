@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Home gives the conversation more room: while you talk, the core is smaller and higher, its status line is
+  smaller, and the conversation fills the column down to the message box. The top bar is lower.
+- Home's right column (Needs you, What's new, Today) can be hidden like the menu. A button at the right edge brings
+  it back and shows how many things wait for you.
 - The clone can look at this computer: disk, memory, busy programs, failed services, recent errors, the log of one
   service, network, waiting updates and boot time. It picks from a fixed list of read-only looks, never types a
   command of its own, and changes nothing.

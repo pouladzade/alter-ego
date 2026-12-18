@@ -5,6 +5,12 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-18)
 
+- **Passwords and secrets (branch `feat/secrets`, on top of `feat/roadmap-wave-1`, 2026-12-18):** Settings has a
+  "Passwords and secrets" panel. Setup uses the sign-in passphrase and shows a recovery code once; signing in opens
+  the vault, signing out locks it, a restart starts locked. Values are sealed per entry (AES-256-GCM, bound to the
+  entry id) in `vault_secret` (migration 21); backups carry the keyring. No agent or chat tool can read a value yet;
+  filling a password on its own site is the next step. Home also got more room for the conversation, a lower top
+  bar, and a hideable right column.
 - **Roadmap wave 1 (branch `feat/roadmap-wave-1`, local, on `fix/approved-tasks`; owner 2026-12-18: "start the
   others", shopping postponed, Cline DeepSeek workers under review):** specs `tasks/16` to `tasks/19`. Built and
   reviewed: checks that remember (server, `apps/api/src/news/`, migration 20; the Home panel is next and is built by
