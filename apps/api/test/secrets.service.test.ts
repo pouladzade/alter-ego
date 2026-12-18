@@ -355,6 +355,30 @@ describe('sign-in and sign-out drive the vault', () => {
       f.cleanup();
     }
   });
+
+  it('after an alarm the vault stays locked at sign-in until the owner opens it on its page', async () => {
+    const f = makeFixture();
+    try {
+      await f.service.setup(OWNER, PASS);
+      f.service.lockForAlarm('task-1');
+      expect(f.service.status().open).toBe(false);
+      f.service.unlockAtSignIn(PASS);
+      await new Promise((done) => setTimeout(done, 200));
+      expect(f.service.status().open).toBe(false);
+      await f.service.unlock(OWNER, { passphrase: PASS });
+      expect(f.service.status().open).toBe(true);
+      // Answered: the next sign-in opens it again.
+      f.service.lock(OWNER);
+      f.service.unlockAtSignIn(PASS);
+      await vi.waitFor(() => {
+        expect(f.service.status().open).toBe(true);
+      });
+      const rows = f.db.prepare("SELECT reason FROM audit_log WHERE action = 'secrets.lock'").all();
+      expect(JSON.stringify(rows)).toContain('task-1');
+    } finally {
+      f.cleanup();
+    }
+  });
 });
 
 describe('backup restores the keyring', () => {

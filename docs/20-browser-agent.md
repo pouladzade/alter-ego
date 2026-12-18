@@ -138,9 +138,10 @@ messages, so when a task has logins it runs behind a relay
 in every message the tool sends back, and leaves the call log and element previews out of its errors,
 where a value could be cut. Only whole values are hidden: hiding a piece would tell the agent, which can
 type any text and see it come back, which pieces a value holds. Hiding a whole value would still answer a
-guess, so a saved password may show only as its key in the field the gate filled: anywhere else in what
-comes back (a search address the page decoded, letters typed one by one) it ends the session with the
-output hidden and locks the vault, so no task gets a login again until the owner opens it. A step that
+guess, so a saved password may show only as its key in the field the gate filled or in the code line of
+its own fill: anywhere else in what comes back, in any writing the masker would hide, (a search address the page decoded, letters typed one by one) it ends the session with the
+output hidden and locks the vault, so no task gets a login again until the owner opens it on its page (signing in does
+not open it after an alarm). A step that
 holds a saved password ends the session the same way (the gate, and the relay before the tool sees it),
 and so does a login field that shows only a part of its value. Pages may not add tools
 of their own (`--no-webmcp`). After a fill, nothing but the placeholder

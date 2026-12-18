@@ -1,3 +1,5 @@
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type {
   SecretEntry,
@@ -124,7 +126,14 @@ export class SecretsService {
       throw err;
     }
     this.audit('secrets.unlock', 'allow', null, null, 'vault');
+    // Opening it on its page is how the owner answers an alarm.
+    rmSync(this.alarmFile, { force: true });
     return this.status();
+  }
+
+  /** Set by an alarm; while it exists, signing in does not open the vault. */
+  private get alarmFile(): string {
+    return join(this.dataDir, 'vault-alarm');
   }
 
   /** Locks and returns the status. */
@@ -283,6 +292,11 @@ export class SecretsService {
     if (!keyringExists(this.dataDir) || this.key !== null) {
       return;
     }
+    if (existsSync(this.alarmFile)) {
+      // After an alarm only the owner opens the vault, on its page, having seen why.
+      this.logger.warn('the vault stays locked after an alarm until it is opened on its page');
+      return;
+    }
     void this.openWith({ passphrase }).catch(() => {
       this.logger.error('the vault did not open at sign-in');
     });
@@ -294,6 +308,7 @@ export class SecretsService {
    */
   lockForAlarm(taskId: string): void {
     this.lockInternal();
+    writeFileSync(this.alarmFile, `${taskId}\n`, { mode: 0o600 });
     this.auditLog.record({
       actor: 'agent',
       action: 'secrets.lock',

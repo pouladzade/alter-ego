@@ -269,7 +269,7 @@ export class BrowserGate {
   ): void {
     // Only a line feed starts a line: other line breaks inside typed or page text must not.
     const result = oneKindOfLineBreak(responseText(response));
-    if (!this.fillCalls.has(id) && this.showsPassword(result)) {
+    if (this.showsPassword(result, this.fillCalls.has(id))) {
       this.raiseAlarm();
       return;
     }
@@ -330,29 +330,39 @@ export class BrowserGate {
 
   /**
    * A saved password shows only where the browser tool typed it: as its key, in the
-   * field the gate filled. Anywhere else it answers a guess, however the page decoded
-   * it (a search address, letters typed one by one), so the output is never read.
+   * field the gate filled, and in the code line of the fill itself. Anywhere else, in
+   * any writing the masker would hide (another case, spaces, a link), it answers a
+   * guess, however the page decoded it, so the output is never read. The masker never
+   * hides a password the gate has not checked here.
    */
-  private showsPassword(text: string): boolean {
+  private showsPassword(text: string, fillCall = false): boolean {
     const keys = this.logins
       .filter((login) => login.part === 'secret' && login.key !== null)
       .map((login) => login.key as string);
-    if (keys.length === 0) return false;
-    return text.split('\n').some((raw) => {
-      if (!keys.some((key) => raw.includes(key))) return false;
-      // A page file read with Read has a line number in front.
-      const line = raw.replace(/^\s*\d+(?:→|\t)/, '');
-      const node = parseSnapshot(line)[0];
-      const inner = /^<secret>(.*)<\/secret>$/.exec(node?.text.trim() ?? '')?.[1];
-      return !(
-        node !== undefined &&
-        node.role === 'textbox' &&
-        node.ref !== null &&
-        this.filledRefs.has(node.ref) &&
-        inner !== undefined &&
-        keys.includes(inner)
-      );
-    });
+    const rest = text
+      .split('\n')
+      .filter((raw) => !this.isOwnKeyLine(raw, keys, fillCall))
+      .join('\n');
+    return keys.some((key) => rest.includes(key)) || this.masker.holdsSecret(rest);
+  }
+
+  /** The one line a password may show on: its own field, or the code of its own fill. */
+  private isOwnKeyLine(raw: string, keys: readonly string[], fillCall: boolean): boolean {
+    // A page file read with Read has a line number in front.
+    const line = raw.replace(/^\s*\d+(?:→|\t)/, '').trim();
+    const count = keys.reduce((n, key) => n + line.split(key).length - 1, 0);
+    if (count !== 1 || this.masker.holdsSecret(line)) return false;
+    if (fillCall && /^await [^\n]*\.(fill|pressSequentially)\(/.test(line)) return true;
+    const node = parseSnapshot(line)[0];
+    const inner = /^<secret>(.*)<\/secret>$/.exec(node?.text.trim() ?? '')?.[1];
+    return (
+      node !== undefined &&
+      node.role === 'textbox' &&
+      node.ref !== null &&
+      this.filledRefs.has(node.ref) &&
+      inner !== undefined &&
+      keys.includes(inner)
+    );
   }
 
   private raiseAlarm(): void {

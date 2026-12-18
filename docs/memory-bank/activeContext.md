@@ -32,7 +32,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   (%-encoded search URLs, letters typed one by one) and that the chat agent's `add_task` could binary-search with one
   bit per task. Now the gate's `showsPassword` ends the session when a password key shows anywhere but the filled
   field's own snapshot line (checked in every output, Read included, and page files), and `gate.alarm` makes the runner
-  call `SecretsService.lockForAlarm`: one bit per owner unlock. A failed fill or an error with a value still returns
+  call `SecretsService.lockForAlarm`: one bit per owner unlock. A seventh review: page files are redacted exactly only,
+  so `showsPassword` now also alarms on any writing `masker.holdsSecret` finds, and a fill reply is exempt only for its
+  `await ….fill(` code line (one key, nothing else); after an alarm a `vault-alarm` file in the data dir stops
+  `unlockAtSignIn` until the owner opens the vault on its page. A failed fill or an error with a value still returns
   `continue: false` and closes the query on the next tick; `^` with `/m` matches after U+2028/U+2029/CR, so answers are normalized
   and those separators refused in every input; a vault locked mid-task now stops fills (`vaultOpen`). User names are
   masked case-insensitively; "Sign in with …" no longer counts as a sign-in button. Known limits: company websites still refuse sign-in ("needs an

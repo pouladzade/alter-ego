@@ -777,6 +777,45 @@ describe('the gate fills a saved login', () => {
     expect(ended).toBe(1);
   });
 
+  it('raises the alarm for a password written otherwise, and checks all of a fill reply but its code', () => {
+    // A page file is written with the exact value hidden only: another case still shows.
+    const caseOnly = gateFor('linkedin_search');
+    caseOnly.gate.masker.add('LinkedIn', 'secret', PASSWORD);
+    caseOnly.page(LOGIN_PAGE, [
+      ...LOGIN_FORM,
+      `  - searchbox "Find" [ref=e9]: x|${PASSWORD.toLowerCase()}|y`,
+    ]);
+    expect(caseOnly.gate.alarm).toBe(true);
+    // A fill reply: its code line may hold the key, a tab title may not.
+    const tabs = gateFor('linkedin_search');
+    tabs.page(LOGIN_PAGE);
+    expect(tabs.type('e3', '{{secret:LinkedIn}}').allow).toBe(true);
+    tabs.gate.after(
+      'mcp__playwright__browser_type',
+      {},
+      [
+        {
+          type: 'text',
+          text: `### Ran Playwright code\nawait page.getByRole('textbox').fill(process.env['${PASS_KEY}']);`,
+        },
+      ],
+      'c',
+    );
+    expect(tabs.gate.alarm).toBe(false);
+    tabs.gate.after(
+      'mcp__playwright__browser_type',
+      {},
+      [
+        {
+          type: 'text',
+          text: `### Ran Playwright code\nawait page.getByRole('textbox').fill(process.env['${PASS_KEY}']);\n### Open tabs\n- 1: [Winter|<secret>${PASS_KEY}</secret> - Search](https://www.linkedin.com/)`,
+        },
+      ],
+      'c',
+    );
+    expect(tabs.gate.alarm).toBe(true);
+  });
+
   it('raises the alarm before any fill, when a page file shows a password', () => {
     const { gate, page } = gateFor('linkedin_search');
     page(LOGIN_PAGE, [
@@ -835,7 +874,7 @@ describe('the gate fills a saved login', () => {
         tool_response: [
           {
             type: 'text',
-            text: `### Ran Playwright code\nawait page.fill(process.env['${PASS_KEY}']);\n- textbox "Password": ${PASSWORD}`,
+            text: `### Ran Playwright code\nawait page.fill(process.env['${PASS_KEY}']);\n- textbox "Password" [ref=e3]: <secret>${PASS_KEY}</secret>`,
           },
         ],
         tool_use_id: 'c',
