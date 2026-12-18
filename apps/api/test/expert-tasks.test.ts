@@ -92,7 +92,10 @@ function setup(
     n += 1;
     writeFileSync(join(dir, 'pages', `${n}.yml`), lines.join('\n'));
     gate.after('mcp__playwright__browser_click', {}, [
-      { type: 'text', text: `- Page URL: ${address}\n- [Snapshot](pages/${n}.yml)` },
+      {
+        type: 'text',
+        text: `### Page\n- Page URL: ${address}\n### Snapshot\n- [Snapshot](pages/${n}.yml)`,
+      },
     ]);
   };
   const use = (tool: string, input: Record<string, unknown>): string => {

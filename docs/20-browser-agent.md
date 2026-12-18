@@ -124,9 +124,13 @@ queued behind it.
 
 A task may sign in with a login saved under Settings, Passwords and secrets. The task's instructions
 name the saved logins whose site belongs to the task, names and sites only. The agent types
-`{{secret:NAME|username}}` and `{{secret:NAME}}`, each alone in its field; the gate fills in the value
-only on the login's own site and only in a sign-in field (`apps/api/src/agent/browser-gate/secret-fill.ts`),
-and hides every filled value in what the agent reads back and in everything the app records. A
+`{{secret:NAME|username}}` and `{{secret:NAME}}`, each alone in its field. The gate
+(`apps/api/src/agent/browser-gate/secret-fill.ts`) turns the placeholder into a random key of the
+browser tool's secrets file, and the tool types the value; the value never passes through the app's
+hooks or reaches the agent. It is allowed only on the login's own site, on a sign-in page with nothing to
+send, and only in the matching sign-in field. After a fill the gate switches off whatever could read
+the value piece by piece (page search, pictures, editing keys, typing letter by letter, waiting for text,
+Grep), and the app hides any trace of it in what the agent reads back and in everything it records. A
 placeholder anywhere else is refused, and so is pressing Enter with it. While the vault is locked the
 agent reports that it must be opened. Specification: `tasks/22-fill-secrets-on-their-own-site.md`.
 

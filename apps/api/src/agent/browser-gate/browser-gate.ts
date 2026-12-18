@@ -20,8 +20,7 @@ import type { PageNode } from './page-snapshot';
 import { ancestors, descendants, fullText, parseSnapshot, visibleText } from './page-snapshot';
 import { Trail, isOpenWebsite, tabsIn } from './trail';
 import {
-  MIN_SECRET_LENGTH,
-  MIN_USERNAME_LENGTH,
+  SIGN_IN_BUTTON,
   SecretMasker,
   fieldTakes,
   findLogin,
@@ -30,7 +29,7 @@ import {
   parsePlaceholder,
   siteHost,
 } from './secret-fill';
-import type { TaskSecrets } from './secret-fill';
+import type { GateLogin, RecordFill } from './secret-fill';
 
 export type Verdict =
   { allow: true; input?: Record<string, unknown> } | { allow: false; reason: string };
@@ -173,9 +172,11 @@ export class BrowserGate {
     private readonly readable: readonly string[] = [],
     /** Where the files lie that this task may upload. */
     private readonly uploads: readonly string[] = [],
-    /** The saved logins this task may fill in; absent where there is no vault. */
-    private readonly secrets: TaskSecrets | null = null,
-    /** Hides every filled value in what comes back. Shared with the runner's event log. */
+    /** The saved logins of this task, each with the key the browser tool types its value for. */
+    private readonly logins: readonly GateLogin[] = [],
+    /** Records every fill, allowed or refused; never given a value. */
+    private readonly recordFill: RecordFill | null = null,
+    /** Hides the values of this task's logins in what comes back. Shared with the runner. */
     readonly masker: SecretMasker = new SecretMasker(),
   ) {
     const { kind, payload } = guard.task;
@@ -216,9 +217,11 @@ export class BrowserGate {
         'A saved login is typed only with browser_type or browser_fill_form, alone in its own field.',
       );
     }
-    if (tool === 'Grep' && this.hasFilled) {
-      // A count of matches would tell the letters of a filled value.
-      return refuse('Read the page file instead.');
+    if (this.hasFilled) {
+      const locked = this.afterFill(tool, input);
+      if (locked !== null) {
+        return refuse(locked);
+      }
     }
     if (tool === 'Read' || tool === 'Grep') {
       return this.checkFile(text(input['file_path'] ?? input['path']));
@@ -255,9 +258,15 @@ export class BrowserGate {
       this.nodes.clear();
       this.focus = null;
     }
-    const address =
-      /^- Page URL: (\S+)/m.exec(result)?.[1] ??
-      /^- \d+: \(current\) \[.*\]\((\S+)\)$/m.exec(result)?.[1];
+    const address = pageAddress(result);
+    if (address === null) {
+      // Text of the model or of a page can imitate the address line. Then nothing is
+      // known about the page until a clean answer, and every step on it is refused.
+      this.address = null;
+      this.nodes.clear();
+      this.focus = null;
+      return;
+    }
     if (address !== undefined) {
       this.address = address;
       this.visited += `\n${address}`;
@@ -270,8 +279,11 @@ export class BrowserGate {
       this.trail?.arrived(address, tabs);
       this.jobId = linkedinJobId(address) ?? (this.isOnSite(address) ? this.jobId : null);
     }
-    const file = /\[Snapshot\]\(([^)]+)\)/.exec(result)?.[1];
-    const inline = /```yaml\n([\s\S]*?)\n```/.exec(result)?.[1];
+    // Only the snapshot section holds the page; a title elsewhere can imitate its link.
+    const section = /^### Snapshot[^\n]*\n/m.exec(result);
+    const body = section ? result.slice(section.index + section[0].length) : '';
+    const file = /^- \[Snapshot\]\(([^)]+)\)$/m.exec(body)?.[1];
+    const inline = /```yaml\n([\s\S]*?)\n```/.exec(body)?.[1];
     // A partial snapshot hides what is around an element, so only complete ones count.
     const partial = input['target'] !== undefined || input['depth'] !== undefined;
     if (file !== undefined) {
@@ -284,6 +296,10 @@ export class BrowserGate {
   /* ---------------------------------------------------------------------- */
 
   private checkBrowser(name: string, input: Record<string, unknown>, id: string): Verdict {
+    if (name !== 'browser_type' && name !== 'browser_fill_form' && hasLineBreak(input)) {
+      // A line break could make the answer of the tool look like another page.
+      return refuse('Leave line breaks out of this step.');
+    }
     if (name === 'browser_snapshot') {
       // Always the complete page: a part of it hides what is around a button.
       return { allow: true, input: PAGE_TO_FILE };
@@ -677,6 +693,9 @@ export class BrowserGate {
       if (input['slowly'] === true && /[\r\n]/.test(value)) {
         return refuse('Text with line breaks must be typed without slowly.');
       }
+      if (this.isKey(value)) {
+        return refuse('Type a saved login only as its placeholder, such as {{secret:NAME}}.');
+      }
       if (hasPlaceholder(value)) {
         const filled = this.fillLogin(node, value);
         if (!filled.allow) {
@@ -702,6 +721,9 @@ export class BrowserGate {
       const typed = field['type'] === 'textbox';
       let value: string | null = null;
       const verdict = this.withElement(field, (node) => {
+        if (this.isKey(text(field['value']))) {
+          return refuse('Type a saved login only as its placeholder, such as {{secret:NAME}}.');
+        }
         if (!hasPlaceholder(field['value'])) {
           return typed ? this.checkText(node, text(field['value'])) : allow;
         }
@@ -749,50 +771,88 @@ export class BrowserGate {
       // withElement has checked that a page of this task is open.
     }
     const deny = (reason: string): { allow: false; reason: string } => {
-      this.secrets?.recordFill({ name, host, allowed: false, reason });
+      this.recordFill?.({ name, host, allowed: false, reason });
       return { allow: false, reason };
     };
-    if (this.secrets === null) {
+    if (this.recordFill === null) {
       return { allow: false, reason: 'Saved logins are not available in this task.' };
     }
-    if (!this.secrets.isOpen()) {
-      return deny(
-        'The vault is locked. Your Master opens it under Settings, Passwords and secrets.',
-      );
-    }
-    const login = findLogin(this.secrets.names(), name);
+    const login = findLogin(
+      this.logins.filter((l) => l.part === part),
+      name,
+    );
     if (login === 'ambiguous') {
       return deny(`There are two saved logins called ${name}. Your Master gives one another name.`);
     }
     if (login === null || siteHost(login.site) === null) {
-      return deny(`There is no saved login called ${name} for a site.`);
+      return deny(`There is no saved login called ${name} for the websites of this task.`);
     }
     if (!pageMatchesSite(this.address ?? '', login.site)) {
       return deny(`${name} belongs to ${siteHost(login.site) ?? login.site}, not to this page.`);
     }
+    if (node.ref?.startsWith('f')) {
+      // An element inside a frame may come from another website than the page.
+      return deny('A saved login is not typed into a frame inside the page.');
+    }
     const label = normalize(`${node.name} ${node.placeholder}`);
-    if (node.role !== 'textbox' || this.isSearch(node) || !fieldTakes(label, part)) {
+    if (
+      node.role !== 'textbox' ||
+      this.isSearch(node) ||
+      inDialog(node) ||
+      !fieldTakes(label, part)
+    ) {
       return deny(
         part === 'secret'
           ? 'A saved password goes only into the password field of a sign-in form.'
           : 'A saved user name goes only into the user name or email field of a sign-in form.',
       );
     }
-    const value = this.secrets.valueOf(login.name, part);
-    if (value === null) {
+    const buttons = [...this.nodes.values()].filter((n) => BUTTONS.has(n.role));
+    const signIn = buttons.some((n) => SIGN_IN_BUTTON.test(this.label(n)));
+    const sends = buttons.some((n) => isFinalButton(this.label(n)) || this.isPlannedFinal(n));
+    if (!signIn || sends) {
       return deny(
-        part === 'username'
-          ? `${name} has no saved user name.`
-          : 'The vault is locked. Your Master opens it under Settings, Passwords and secrets.',
+        'A saved login is typed only on a sign-in page, with a Sign in button and nothing to send.',
       );
     }
-    if (value.length < (part === 'username' ? MIN_USERNAME_LENGTH : MIN_SECRET_LENGTH)) {
-      return deny('This value is too short to hide; your Master types it.');
+    if (login.key === null) {
+      return deny(login.problem ?? 'This saved login cannot be typed; your Master types it.');
     }
-    this.masker.add(name, part, value);
     this.hasFilled = true;
-    this.secrets.recordFill({ name: login.name, host, allowed: true, reason: '' });
-    return { allow: true, value };
+    this.recordFill({ name: login.name, host, allowed: true, reason: '' });
+    return { allow: true, value: login.key };
+  }
+
+  /**
+   * Once a login was typed, its value is on the page. Whatever could read it piece by
+   * piece is switched off for the rest of the task: searching the page, pictures of it,
+   * keys that move or delete inside a field, typing letter by letter, waiting for text,
+   * and Grep, whose count of matches would tell its letters.
+   */
+  private afterFill(tool: string, input: Record<string, unknown>): string | null {
+    const name = tool.startsWith(PREFIX) ? tool.slice(PREFIX.length) : tool;
+    const off = 'is switched off after a saved login was typed in this task.';
+    if (name === 'Grep') return 'Read the page file instead.';
+    if (name === 'browser_find' || name === 'browser_take_screenshot') return `${name} ${off}`;
+    if (
+      name === 'browser_press_key' &&
+      !/^(Enter|Tab|Shift\+Tab|Escape)$/i.test(text(input['key']))
+    ) {
+      return `This key ${off} Click instead.`;
+    }
+    if (name === 'browser_type' && input['slowly'] === true) return `Typing slowly ${off}`;
+    if (
+      name === 'browser_wait_for' &&
+      (input['text'] !== undefined || input['textGone'] !== undefined)
+    ) {
+      return `Waiting for text ${off} Wait for a time, then take a snapshot.`;
+    }
+    return null;
+  }
+
+  /** The browser tool types the value of any text that is exactly one of its keys. */
+  private isKey(value: string): boolean {
+    return this.logins.some((login) => login.key !== null && login.key === value);
   }
 
   /** The tool output with every filled value hidden, in the same shape. */
@@ -967,7 +1027,12 @@ export class BrowserGate {
 
   private readPage(file: string): string {
     const path = resolve(this.workDir, file);
-    return this.inside(this.workDir, path) ? readFileSync(path, 'utf8') : '';
+    if (!this.inside(this.workDir, path)) return '';
+    try {
+      return readFileSync(path, 'utf8');
+    } catch {
+      return '';
+    }
   }
 
   private checkFile(path: string): Verdict {
@@ -988,4 +1053,32 @@ export class BrowserGate {
       ? allow
       : refuse('Only the page files of this session can be read.');
   }
+}
+
+/**
+ * The address of the open page in an answer of the browser tool. Its own line comes
+ * once, before any dialog text and before the snapshot, which a page controls; text
+ * the model sent cannot hold a line break (see `before`). Two such lines make the
+ * address unclear, and nothing is learned from what follows a dialog or a snapshot.
+ */
+/** Null when the address is unclear, undefined when the answer has none. */
+export function pageAddress(result: string): string | null | undefined {
+  const cut = /^### (Modal state|Snapshot)/m.exec(result);
+  const head = cut ? result.slice(0, cut.index) : result;
+  const pages = [...head.matchAll(/^- Page URL: (\S+)/gm)].map((m) => m[1]);
+  if (pages.length > 1) return null;
+  if (pages.length === 1) return pages[0];
+  const tabs = [...head.matchAll(/^- \d+: \(current\) \[.*\]\((\S+)\)$/gm)].map((m) => m[1]);
+  if (tabs.length > 1) return null;
+  return tabs[0];
+}
+
+function hasLineBreak(value: unknown, depth = 0): boolean {
+  if (depth > 20) return true;
+  if (typeof value === 'string') return /[\r\n\u2028\u2029]/.test(value);
+  if (Array.isArray(value)) return value.some((item) => hasLineBreak(item, depth + 1));
+  if (value !== null && typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>).some((v) => hasLineBreak(v, depth + 1));
+  }
+  return false;
 }

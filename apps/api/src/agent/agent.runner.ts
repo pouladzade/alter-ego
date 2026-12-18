@@ -20,8 +20,8 @@ import {
 } from './agent-prompt';
 import type { AgentSession, SessionEvent, SessionFactory } from './agent-session';
 import { SESSION_FACTORY } from './agent-session';
-import { SecretMasker, loginsFor } from './browser-gate/secret-fill';
-import type { TaskSecrets } from './browser-gate/secret-fill';
+import { LOCKED_REASON, SecretMasker, fillProblem, loginsFor } from './browser-gate/secret-fill';
+import type { RecordFill, SessionLogin } from './browser-gate/secret-fill';
 import { SecretsService } from '../secrets/secrets.service';
 import { AgentService } from './agent.service';
 
@@ -130,26 +130,46 @@ export class AgentRunner
     > | null = null,
   ) {}
 
-  /** What a task may know of the vault: names and sites, and a value only through the gate. */
-  private secretsFor(taskId: string): TaskSecrets | null {
+  /**
+   * The saved logins of this task's websites, each part with its value or why it
+   * cannot be filled. The values go to the session's secrets file and the masker only.
+   */
+  private loginsFor(hosts: readonly string[]): SessionLogin[] {
+    const vault = this.secrets;
+    if (!vault) {
+      return [];
+    }
+    const open = vault.isOpen();
+    return loginsFor(vault.logins(), hosts).flatMap((login) =>
+      (['username', 'secret'] as const).map((part): SessionLogin => {
+        const value = open ? vault.valueForFill(login.name, part) : null;
+        const problem = !open
+          ? LOCKED_REASON
+          : value === null
+            ? part === 'username'
+              ? `${login.name} has no saved user name.`
+              : `${login.name} could not be opened.`
+            : fillProblem(part, value);
+        return { ...login, part, value: problem === null ? value : null, problem };
+      }),
+    );
+  }
+
+  /** One audit row and one line in the timeline per fill; never a value. */
+  private fillRecorder(taskId: string): RecordFill | null {
     const vault = this.secrets;
     if (!vault) {
       return null;
     }
-    return {
-      names: () => vault.logins(),
-      isOpen: () => vault.isOpen(),
-      valueOf: (name, part) => vault.valueForFill(name, part),
-      recordFill: ({ name, host, allowed, reason }) => {
-        vault.recordFill({ name, host, taskId, allowed, reason });
-        this.agent.recordEvent(
-          'status',
-          allowed
-            ? `Filled the saved login ${name} on ${host}.`
-            : `Did not fill the saved login ${name}: ${reason}`,
-          { taskId },
-        );
-      },
+    return ({ name, host, allowed, reason }) => {
+      vault.recordFill({ name, host, taskId, allowed, reason });
+      this.agent.recordEvent(
+        'status',
+        allowed
+          ? `Filled the saved login ${name} on ${host}.`
+          : `Did not fill the saved login ${name}: ${reason}`,
+        { taskId },
+      );
     };
   }
 
@@ -395,7 +415,11 @@ export class AgentRunner
       const files = await this.briefs.files(task);
       await this.prepare?.();
       const brief = this.briefs.brief(task);
-      const secrets = this.secretsFor(taskId);
+      const logins = this.loginsFor(taskHosts(task, brief.sites));
+      // Names and sites only, once per login.
+      const named = [
+        ...new Map(logins.map((l) => [l.name, { name: l.name, site: l.site }])).values(),
+      ];
       session = this.factory({
         prompt: buildTaskPrompt(
           taskId,
@@ -404,10 +428,11 @@ export class AgentRunner
           files,
           task.approvedAt,
           this.agent.identity(),
-          secrets ? loginsFor(secrets.names(), taskHosts(task, brief.sites)) : [],
+          named,
         ),
         files,
-        secrets,
+        logins,
+        recordFill: this.fillRecorder(taskId),
         masker,
         guard: {
           task,

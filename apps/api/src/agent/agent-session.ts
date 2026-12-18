@@ -1,9 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { createSdkMcpServer, query, tool } from '@anthropic-ai/claude-agent-sdk';
-import type { SecretMasker, TaskSecrets } from './browser-gate/secret-fill';
+import { randomBytes } from 'node:crypto';
+import { placeholderOf, secretsLine } from './browser-gate/secret-fill';
+import type { GateLogin, RecordFill, SecretMasker, SessionLogin } from './browser-gate/secret-fill';
 import type { HookCallback, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { ASK_TOOL, REPORT_TOOL } from './agent-prompt';
@@ -49,10 +51,76 @@ export interface SessionRequest {
   onReport: (report: { ok: boolean; summary: string; warning: boolean; details: unknown }) => void;
   /** Called when the agent asks the owner a question; returns what the agent is told now. */
   onAsk?: (question: string) => string;
-  /** The saved logins this task may fill in on their own sites. */
-  secrets?: TaskSecrets | null;
-  /** Hides filled values; the runner masks its event log with the same one. */
+  /** The saved logins of this task's websites; only the session puts their values anywhere. */
+  logins?: readonly SessionLogin[];
+  /** Records every fill, allowed or refused. */
+  recordFill?: RecordFill | null;
+  /** Hides the values of the logins; the runner masks its event log with the same one. */
   masker?: SecretMasker;
+}
+
+/**
+ * Session folders hold page files and the secrets file. They are removed when a
+ * session ends; one left by a crash is removed when the app starts, before any task.
+ */
+export function removeLeftSessions(dir: string = tmpdir()): void {
+  try {
+    for (const name of readdirSync(dir)) {
+      if (name.startsWith('alter-ego-browser-')) {
+        rmSync(join(dir, name), { recursive: true, force: true });
+      }
+    }
+  } catch {
+    // Nothing to remove, or not allowed to look.
+  }
+}
+
+/** Reads a secrets file the way the browser tool does, to check every line before it is used. */
+function browserToolDotenv(): (text: string) => Record<string, string> {
+  const fromTool = createRequire(createRequire(__filename).resolve('@playwright/mcp/package.json'));
+  const utils = fromTool('playwright-core/lib/utilsBundle') as {
+    dotenv: { parse: (text: string) => Record<string, string> };
+  };
+  return (text) => utils.dotenv.parse(text);
+}
+
+/**
+ * Writes the browser tool's secrets file for this session (owner-only, deleted with
+ * the session folder) under random keys, and gives back what the gate may know: the
+ * keys, never the values. A value the file cannot carry exactly is left out.
+ */
+export function prepareLogins(
+  logins: readonly SessionLogin[],
+  workDir: string,
+  masker: SecretMasker | undefined,
+  parse: (text: string) => Record<string, string> = browserToolDotenv(),
+): { gate: GateLogin[]; file: string | null } {
+  const lines: string[] = [];
+  const gate = logins.map((login): GateLogin => {
+    const base = { name: login.name, site: login.site, part: login.part };
+    if (login.value === null) {
+      return { ...base, key: null, problem: login.problem };
+    }
+    masker?.add(login.name, login.part, login.value);
+    const key = `LOGIN_${randomBytes(12).toString('hex').toUpperCase()}`;
+    const line = secretsLine(key, login.value);
+    if (line === null || parse(line)[key] !== login.value) {
+      return {
+        ...base,
+        key: null,
+        problem: 'This value cannot be typed by the app; your Master types it.',
+      };
+    }
+    lines.push(line);
+    masker?.addKey(key, placeholderOf(login.name, login.part));
+    return { ...base, key, problem: null };
+  });
+  if (lines.length === 0) {
+    return { gate, file: null };
+  }
+  const file = join(workDir, 'logins.env');
+  writeFileSync(file, `${lines.join('\n')}\n`, { mode: 0o600, flag: 'wx' });
+  return { gate, file };
 }
 
 export type SessionFactory = (request: SessionRequest) => AgentSession;
@@ -238,7 +306,11 @@ export function gateHooks(gate: BrowserGate, seen: Set<string>) {
   const after: HookCallback = (event) => {
     if (event.hook_event_name === 'PostToolUse') {
       const { tool_name, tool_input, tool_response, tool_use_id } = event;
-      gate.after(tool_name, inputOf(tool_input), tool_response, tool_use_id);
+      try {
+        gate.after(tool_name, inputOf(tool_input), tool_response, tool_use_id);
+      } catch {
+        // What the gate could not read it does not know; the next step on it is refused.
+      }
       if (gate.masker.size > 0) {
         // What the model reads back never holds a filled value. A fault hides it all.
         let shown: unknown;
@@ -253,7 +325,11 @@ export function gateHooks(gate: BrowserGate, seen: Set<string>) {
       }
     } else if (event.hook_event_name === 'PostToolUseFailure') {
       const { tool_name, tool_input, error, tool_use_id } = event;
-      gate.after(tool_name, inputOf(tool_input), error, tool_use_id, true);
+      try {
+        gate.after(tool_name, inputOf(tool_input), error, tool_use_id, true);
+      } catch {
+        // As above.
+      }
     }
     return Promise.resolve({});
   };
@@ -277,6 +353,7 @@ export function ranUnchecked(message: SDKMessage, seen: ReadonlySet<string>): bo
 
 /** Real session: Claude Agent SDK driving the owner's browser through Playwright MCP. */
 export function createSdkSessionFactory(options: SdkSessionOptions): SessionFactory {
+  removeLeftSessions();
   return (request) => {
     const input = new InputQueue();
     const report = tool(
@@ -333,12 +410,14 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
     mkdirSync(pages);
     const seen = new Set<string>();
     const longOutput = longOutputDir(workDir);
+    const logins = prepareLogins(request.logins ?? [], workDir, request.masker);
     const gate = new BrowserGate(
       request.guard,
       workDir,
       [longOutput],
       layOut(workDir, request.files ?? []),
-      request.secrets ?? null,
+      logins.gate,
+      request.recordFill ?? null,
       request.masker,
     );
 
@@ -378,6 +457,8 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
               // Heavy pages such as Gmail need more than the default 5 seconds before a button can be clicked.
               '--timeout-action',
               String(BROWSER_ACTION_TIMEOUT_MS),
+              // The tool types a saved login by its key and hides the value in all it writes.
+              ...(logins.file ? ['--secrets', logins.file] : []),
             ],
           },
           alterego: createSdkMcpServer({ name: 'alterego', tools: [report, ask] }),
