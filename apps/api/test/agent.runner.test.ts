@@ -85,7 +85,12 @@ function scripted(
   return { session, sent, wasStopped: () => stopped };
 }
 
-function setup(factory: (onReport: (r: ReportArg) => void, prompt: string) => AgentSession) {
+function setup(
+  factory: (onReport: (r: ReportArg) => void, prompt: string) => AgentSession,
+  news?: {
+    recordFinish: (taskId: string, seen: ReadonlySet<string>) => { added: number; skipped: number };
+  },
+) {
   const db = openDatabase(':memory:');
   runMigrations(db, allMigrations);
   const service = new AgentService(
@@ -105,7 +110,7 @@ function setup(factory: (onReport: (r: ReportArg) => void, prompt: string) => Ag
   };
   const briefs = createExpertBriefs(db, () => new Date());
   const meta = new AppMetaRepository(db);
-  const newRunner = (): AgentRunner => new AgentRunner(service, briefs, sessionFactory, meta);
+  const newRunner = (): AgentRunner => new AgentRunner(service, briefs, sessionFactory, meta, news);
   const runner = newRunner();
   const prompt = (input: CreateAgentTaskInput, profile?: string): string => {
     const task = service.create(OWNER, input);

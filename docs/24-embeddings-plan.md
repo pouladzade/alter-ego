@@ -140,17 +140,27 @@ Gate decision: the embedder gate closes in favour of `multilingual-e5-small`.
   the synthetic set, queries with no relevant passage (seven off-topic ones) top
   out at 0.799 and queries with one score at least 0.808 at the top. Such queries
   now return keyword hits only. The limit is specific to this model.
+- Short passages: upload cuts each page into passages of about 250 words (at most 350) with a 40-word overlap, at paragraph, then sentence, then word boundaries
+  (`packages/storage/src/extraction/passages.ts`). A one-time, idempotent,
+  resumable backfill (`PassageBackfillService`) replaces existing long passages
+  the way deletion already invalidates them, so FTS and vectors stay in step.
+  Pages and page hashes are unchanged.
+- Question words: the keyword path drops question and filler words in English and
+  German and searches the remaining words together before its any-word fallback,
+  so "What is my notice period?" finds a passage with "notice period".
 - Not done: tuning the keyword and vector mix on a larger real corpus; the
   synthetic set cannot show how the mix behaves on the owner's documents.
 
 ## Next (from the review of 2026-12-17)
 
-1. Short passages of about 200 to 400 tokens, then measure again. The 0.93 recall above used
-   short synthetic passages and does not carry over to whole pages
-   ([05](05-documents-retrieval.md)).
+1. Short passages of about 200 to 400 tokens, then measure again. **Done
+   (2026-12-18):** pages are cut into short passages on upload and existing long
+   passages are backfilled; the follow-up measurement on real documents is still
+   open.
 2. Search facts, messages, and events too ([03](03-memory-knowledge-graph.md)).
 3. Turn plain questions into usable keyword queries: today "What is my notice period?" finds
-   nothing by keyword while "notice period" does.
+   nothing by keyword while "notice period" does. **Done (2026-12-18):** question and
+   filler words are dropped and the remaining words are searched together.
 4. `sqlite-vec` from about 20,000 passages.
 5. Compare larger models only with the clone test ([12](12-roadmap-validation.md)).
 

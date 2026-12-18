@@ -5,6 +5,18 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-18)
 
+- **Roadmap wave 1 (branch `feat/roadmap-wave-1`, local, on `fix/approved-tasks`; owner 2026-12-18: "start the
+  others", shopping postponed, Cline DeepSeek workers under review):** specs `tasks/16` to `tasks/19`. Built and
+  reviewed: checks that remember (server, `apps/api/src/news/`, migration 20; the Home panel is next and is built by
+  the lead), whole-page search (`cutPassages`, `PassageBackfillService`, one-transaction `replacePassage`), the Linux
+  look (`apps/api/src/system/`, chat tool `system_look`). The vault keyring (`tasks/19`, library only, `packages/storage/src/crypto/keyring.ts`):
+  one vault key wrapped by the passphrase and a recovery code. Owner 2026-12-18: only passwords and secrets are
+  encrypted, never documents, so the encrypted document store was removed. An independent review of all the
+  workers' code followed (2026-12-18) and every confirmed finding is fixed on the branch: the Linux look kills a
+  stuck command and uses an allowlist; the passage backfill runs once and skips deleted files; checks prove the
+  opened page's own address, count a new reply by its full date and time only, and Clear all clears only what is
+  shown. Open: whether the Gmail page gives a stable link per message (needs one real look by the owner); the
+  Documents page redesign waits for the owner's yes.
 - **Approved tasks and the sending agent (branch `fix/approved-tasks`, on top of `feat/voice-speed`):** an
   email to a provider failed three times (2026-12-18). A rule in words ("ask before sending any email") made the
   agent stop, and it never learned of the owner's yes: the task prompt now states `approvedAt`
@@ -128,8 +140,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 - **Open work is on the private board** ([alter-ego](https://github.com/users/pouladzade/projects/1), created 2026-12-17, 25 drafts). This file
   keeps no task list ([25](../25-backlog-practice.md)).
 - **Architecture review findings** about limits, repeats, Stop and backups are closed
-  ([20](../20-browser-agent.md)). Still open: text after the first 512 tokens of a page is invisible to
-  search by meaning.
+  ([20](../20-browser-agent.md)). The long-standing search gap — text after the first 512 tokens of a
+  page was invisible to search by meaning — is closed by short passages on upload, a one-time backfill
+  for existing long passages, and dropping question words from keyword queries
+  ([24](../24-embeddings-plan.md), task 17 on `feat/search-whole-page`).
 - **In use:** the owner's agent already applies to LinkedIn jobs with the CV. No change may
   interrupt that ([20](../20-browser-agent.md), [27](../27-expert-platform.md)).
 - **All documents were reviewed together on 2026-12-17** and made consistent: one home per topic

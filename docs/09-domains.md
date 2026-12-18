@@ -67,6 +67,13 @@ The first new expert after the main prototype, by the owner's choice: an AI shel
 Most of this expert is the shell capability in the core; the file adds know-how. It therefore comes
 after the platform has been proven with jobs and email.
 
+### Built
+
+The first level, Look, is built ([15](15-api-tool-contracts.md)): from the chat, the clone runs one of
+a fixed set of read-only looks (overview, disk, memory, busy, services, errors, unit log, network,
+updates, boot), each over exact argument lists with a narrow environment. It changes nothing; the
+files-with-undo and routine-repair levels come later.
+
 ## Owner control
 
 Every expert respects: pause and stop, the owner's limits, visible activity, and the rule that

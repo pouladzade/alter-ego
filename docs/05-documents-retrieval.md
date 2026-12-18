@@ -84,11 +84,10 @@ sequence; publication is atomic so a failed rebuild never replaces a serving
 index, and the active generation flips only after row counts and hashes are
 verified.
 
-**Passages must become short.** Today one page, or one whole text file, is one passage,
-and the model reads only its first 512 tokens. Measured with the real model on synthetic
-text: a fact alone scored 0.838, the same fact at the start of 60 sentences 0.791, and at
-the end 0.769. The cut-off is 0.80, so both long cases were lost. Target: passages of
-about 200 to 400 tokens with overlap, and a new measurement afterwards.
+**Passages are short.** Each page is cut into passages of about 250 words (at most 350) with a 40-word overlap at paragraph, then sentence, then word boundaries, so a fact in a
+long page is whole in one passage and the model reads it. A short page stays one passage. The
+measurement that motivated this is recorded in [24](24-embeddings-plan.md); a follow-up
+measurement on real documents is still open.
 
 **Scale.** The exact scan took a median of 39 ms for 10,000 vectors, 233 ms for 50,000,
 and 508 ms for 100,000 (synthetic data), and blocks the server meanwhile. `sqlite-vec` is

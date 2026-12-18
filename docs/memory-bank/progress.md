@@ -123,6 +123,12 @@ not a working feature.
   vectors and nearest search, model store with pinned checksums, background
   indexing, async hybrid search (vector first), Settings panel. Still open:
   fusion tuning on a larger corpus, similarity cut-off, owner's own download.
+- **Whole-page meaning search (done, verified by tests, task 17 on
+  `feat/search-whole-page`)** — pages are cut into short passages of about 250
+  words with 40-word overlap at upload, existing long passages are replaced once
+  by an idempotent, resumable backfill, and the keyword path drops question and
+  filler words before its any-word fallback. Still open: a follow-up recall
+  measurement on real documents.
 
 ## Confirmed non-goals during development
 

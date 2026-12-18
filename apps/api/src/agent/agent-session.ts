@@ -27,6 +27,8 @@ export interface AgentSession {
   send(text: string): void;
   /** Interrupts the current turn and closes the session. */
   stop(): Promise<void>;
+  /** The absolute link addresses the gate saw while this task ran. */
+  seenAddresses?(): ReadonlySet<string>;
 }
 
 /** A file the owner chose for a task. `name` is what a website sees. */
@@ -368,6 +370,7 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
     return {
       events: events(),
       send: (text) => input.push(text),
+      seenAddresses: () => gate.seenAddresses(),
       stop: async () => {
         input.close();
         try {

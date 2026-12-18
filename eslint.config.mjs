@@ -5,6 +5,8 @@ export default tseslint.config(
   {
     ignores: [
       '**/node_modules/**',
+      // Worker checkouts (docs/23) are whole copies of the repository.
+      '.worktrees/**',
       '**/dist/**',
       '**/coverage/**',
       'tools/**',

@@ -21,8 +21,10 @@ import { CsrfGuard } from './auth/csrf.guard';
 import { BootstrapGuard } from './auth/bootstrap.guard';
 import { ModelsModule } from './models/models.module';
 import { ReportsModule } from './reports/reports.module';
+import { NewsModule } from './news/news.module';
 import { ProblemsModule } from './problems/problems.module';
 import { LogsModule } from './logs/logs.module';
+import { SystemModule } from './system/system.module';
 import { ServerProblemFilter } from './problems/server-problems';
 import { MulterExceptionFilter } from './filters/multer-exception.filter';
 
@@ -42,12 +44,14 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     ReportsModule,
     ModelsModule,
     ProviderModule,
+    NewsModule,
     VoiceModule,
     EmbeddingsModule,
     KnowledgeModule,
     DocumentsModule,
     RetrievalModule,
     ProblemsModule,
+    SystemModule,
   ],
   providers: [
     // The last one is asked first, so the special filter comes after the general one.

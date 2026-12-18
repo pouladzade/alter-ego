@@ -61,17 +61,17 @@ function makePdf(text: string): Buffer {
 }
 
 describe('memory-core schema', () => {
-  it('applies all migrations 001–019 in order on a fresh fixture database', () => {
+  it('applies all migrations 001–020 in order on a fresh fixture database', () => {
     const applied = db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get() as {
       n: number;
     };
-    expect(applied.n).toBe(19);
+    expect(applied.n).toBe(20);
 
     const rows = db
       .prepare('SELECT version, name FROM schema_migrations ORDER BY version')
       .all() as Array<{ version: number; name: string }>;
     expect(rows.map((r) => r.version)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
     ]);
     expect(rows.map((r) => r.name)).toEqual([
       'initial',
@@ -93,6 +93,7 @@ describe('memory-core schema', () => {
       'expert-packages',
       'schedules',
       'reports',
+      'checks',
     ]);
   });
 

@@ -51,6 +51,8 @@ const PLAIN = new Set(['generic', 'img', 'link']);
  * note, and every new button would then be unknown.
  */
 const PAGE_TO_FILE = { filename: '<auto>' };
+/** At most this many link addresses are kept; the oldest drop. */
+const MAX_SEEN_ADDRESSES = 5000;
 const FREE_TOOLS = new Set([
   'browser_find',
   'browser_wait_for',
@@ -140,6 +142,8 @@ export class BrowserGate {
   /** Actions that were allowed and that no page has shown as done yet. */
   private readonly unseen = new Map<string, string>();
   private visited = '';
+  /** Absolute link addresses seen on the pages of this task, newest kept. */
+  private readonly seen = new Set<string>();
   /** For a task that may go where a link leads; null for one that stays on its websites. */
   private readonly trail: Trail | null;
   /** Whether a form has something in it, so that "Apply" now sends it. */
@@ -762,13 +766,51 @@ export class BrowserGate {
   private learn(yaml: string): void {
     const found = parseSnapshot(yaml).filter((n) => n.ref !== null);
     this.nodes = new Map(found.map((n) => [n.ref as string, n]));
-    if (this.trail && this.address !== null && this.isOnSite(this.address)) {
-      this.trail.saw(
-        found.flatMap((n) => (n.url === null ? [] : [n.url])),
-        this.address,
-      );
+    const links = found.flatMap((n) => (n.url === null ? [] : [n.url]));
+    if (this.address !== null && this.isOnSite(this.address)) {
+      this.collectSeen(links, this.address);
+      this.trail?.saw(links, this.address);
     }
     this.noticeDone(found);
+  }
+
+  /** Remembers the page's own address and every absolute link address seen on it. */
+  private collectSeen(links: readonly string[], page: string): void {
+    // The address bar of the open page proves an item's own address (an opened message, for
+    // example) the same way its links prove the items on it.
+    if (/^https:\/\//i.test(page) && this.isOnSite(page)) {
+      this.addSeen(page);
+    }
+    for (const link of links) {
+      let full: string;
+      try {
+        full = new URL(link, page).href;
+      } catch {
+        continue;
+      }
+      if (/^https:\/\//i.test(full) && this.isOnSite(full)) {
+        this.addSeen(full);
+      }
+    }
+  }
+
+  private addSeen(address: string): void {
+    if (this.seen.has(address)) {
+      return;
+    }
+    this.seen.add(address);
+    while (this.seen.size > MAX_SEEN_ADDRESSES) {
+      const oldest = this.seen.values().next().value;
+      if (oldest === undefined) {
+        break;
+      }
+      this.seen.delete(oldest);
+    }
+  }
+
+  /** Every absolute link address the gate saw while this task ran. */
+  seenAddresses(): ReadonlySet<string> {
+    return this.seen;
   }
 
   /** Looks for items of this task that the page now shows as done. */

@@ -19,6 +19,10 @@
             "type": "string",
             "title": "Subject"
           },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          },
           "summary": {
             "type": "string",
             "title": "Summary"
@@ -26,6 +30,10 @@
           "date": {
             "type": "string",
             "title": "Date"
+          },
+          "latest_message_at": {
+            "type": "string",
+            "title": "Latest message at"
           }
         }
       }

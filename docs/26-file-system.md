@@ -6,6 +6,11 @@ passport, deeds. Other documents, photos and videos follow rules. This document 
 tried on synthetic data; everything else is intended behavior with a gate in
 [12](12-roadmap-validation.md).
 
+**Decided by the owner on 2026-12-18:** only passwords and secrets are encrypted. Documents,
+photos and videos are **not** encrypted by the app; they stay plain files, protected by the
+owner-only data directory and full-disk encryption. Keep it simple for now. Where this document
+still describes encrypted document files, that part is dropped.
+
 ## The idea in five rules
 
 1. **The database is the working memory.** While the app runs, SQLite is the only
@@ -32,8 +37,8 @@ because they do not have alter-ego. It is a [share package](#share-packages).
 ```text
 <data directory>/
 ├── alter-ego.sqlite        all records: facts, history, document records, limits, log
-├── keys/keyring.json       wrapped keys only, never a usable key
-├── objects/ab/<object id>  original files, encrypted, never edited in place
+├── keys/keyring.json       the wrapped vault key only, never a usable key
+├── vault/blobs/ab/<sha256> original documents, plain files, never edited in place
 ├── sealed/<section>.records  names and values in the vault, encrypted
 ├── sealed/<section>.index    its keyword index, encrypted, can be rebuilt
 ├── experts/<id>/<version>/ installed experts, read-only (today in the database)
@@ -45,8 +50,8 @@ because they do not have alter-ego. It is a [share package](#share-packages).
 ```
 
 - The directory belongs to the owner only (`0700`, files `0600`).
-- `objects/` replaces today's `vault/blobs/`. Names and folders live in the database,
-  so a file name can never escape the directory. This is how the store works today.
+- Document names and folders live in the database, so a file name can never escape the
+  directory. This is how the store works today.
 - There are no readable folders inside the data directory, because they would become a
   second truth. `ops export --plain` writes a normal folder tree on request.
 - The browser profile stays outside, as today ([16](16-operations.md)).
@@ -55,11 +60,11 @@ because they do not have alter-ego. It is a [share package](#share-packages).
 
 Decided by the owner on 2026-12-17: the vault is for secrets, not for pictures and videos.
 
-|               | Vault                                              | Documents                                       | Photos and videos               |
-| ------------- | -------------------------------------------------- | ----------------------------------------------- | ------------------------------- |
-| Holds         | Credentials, cards, passport and ID, deeds, health | CV, payslips, tax papers, contracts, letters    | The owner's normal folders      |
-| Stored        | Encrypted, sealed                                  | Encrypted files, readable while the app is open | Where they are, as normal files |
-| Controlled by | Unlock, or a pass for one task                     | A sharing rule per group                        | Rules, later also gatekeepers   |
+|               | Vault                                              | Documents                                    | Photos and videos               |
+| ------------- | -------------------------------------------------- | -------------------------------------------- | ------------------------------- |
+| Holds         | Credentials, cards, passport and ID, deeds, health | CV, payslips, tax papers, contracts, letters | The owner's normal folders      |
+| Stored        | Encrypted, sealed                                  | Plain files in the data directory            | Where they are, as normal files |
+| Controlled by | Unlock, or a pass for one task                     | A sharing rule per group                     | Rules, later also gatekeepers   |
 
 ### The vault
 
@@ -113,7 +118,7 @@ once, and it names everything:
 | Ends      | After one use, or after 48 hours |
 
 When the owner approves the pass, the app copies just those items into a small packet,
-encrypted with the documents key. The task reads the packet; the vault stays locked. The packet
+encrypted with a key made for that pass. The task reads the packet; the vault stays locked. The packet
 is deleted when the pass ends.
 
 A sealed value can be filled in only on the site and in the field named by the pass. Each use
@@ -232,38 +237,25 @@ before it is moved, shared or posted.
 
 ## Encryption
 
+Only the vault is encrypted: passwords, keys, card and ID numbers and other secrets.
+
 ```mermaid
 flowchart TD
-    P[Passphrase] --> W1[Wraps the documents key]
-    P --> W2[Wraps the vault key]
-    R[Printed recovery code] --> W3[Wraps both keys again]
-    W1 --> O[Documents key: from sign-in until the app stops]
-    W2 --> C[Vault key: asked again, time limited]
-    O --> F1[Document files]
-    C --> V2[One key per vault section]
-    V2 --> F2[Files, sealed records, sealed index]
+    P[Passphrase] --> W1[Wraps the vault key]
+    R[Recovery code, on paper] --> W2[Wraps the vault key again]
+    W1 --> V[Vault key: while the vault is open]
+    W2 --> V
+    V --> S[Each secret: AES-256-GCM in the database]
 ```
 
-- **Two separate keys.** Each is random and wrapped on its own. Signing in unwraps only the
-  documents key and then forgets the passphrase, so the running app cannot open the vault by
-  itself. There is no master key above both.
-- **Recovery.** Changing the passphrase rewraps the two keys; no file is rewritten. **If the
-  passphrase and the recovery code are both lost, the data is lost.** The app says so at setup.
-- **Files.** Each file starts with a random salt. Its key is derived from the documents key or
-  the section key, and the salt (HKDF-SHA256). The content is AES-256-GCM in 64 KiB chunks; the nonce holds the chunk
-  number and a last-chunk mark, and the header is authenticated. Large videos use little memory
-  and a cut-off file is detected. Checked: 256 MiB in 0.14 s.
-- **Names.** A live object id is a keyed hash (HMAC) of the content, so nobody can check from
-  outside whether a known document is stored. Identical files are stored once, but
-  never shared between documents and the vault. The plain SHA-256 and the size are kept in the
-  records (for the vault, in its sealed records), because exports need them.
-- **Passphrase.** scrypt with N = 2^17 (checked: 0.25 s; the memory limit must be raised).
+- **One key.** The vault key is random and stored only wrapped, in `keys/keyring.json`: once with
+  a key derived from the passphrase, once with a key derived from the recovery code.
+- **Recovery.** Changing the passphrase rewraps the key; no secret is rewritten. **If the
+  passphrase and the recovery code are both lost, the secrets are lost.** The app says so at setup.
+- **Secrets.** Each value is sealed on its own with AES-256-GCM and a fresh nonce, bound to its
+  record, and kept in the database. Names are readable so the clone can find a secret; values are not.
+- **Passphrase.** scrypt with N = 2^17, run off the main thread (checked: about 0.3 s).
   Argon2 is not available in the supported Node.js 22.
-- **Vault search.** Vault text never enters the main database. Each section has its own
-  index of names and keywords, opened in memory while unlocked and written back encrypted
-  in one atomic replace. Checked: SQLite opens such an index, with full-text search, from
-  memory. Secrets are found by name, so the vault has no search by meaning. Ordinary documents,
-  tax papers included, have both.
 
 **Honest limits.** The main database holds facts, history and document text, tax papers
 included, in readable form, so **full-disk encryption is the required baseline**, and `ops doctor` will warn when
@@ -430,28 +422,22 @@ backups still contain it, and the app says so.
 
 ## Moving from today's layout
 
-Today there is one document store: `vault/blobs/<2 hex>/<sha256>`, unencrypted by the app,
-PDF and text only, 20 MB per file. It is called a vault in the code but it is a document store.
-
-1. Back up automatically.
-2. Create the keyring, the document groups and an empty vault.
-3. Encrypt each blob into `objects/` and verify it by reading it back.
-4. Put every existing document in the group `personal` and let the owner sort them.
-5. Remove the old blobs only after every object verifies.
-
-Until this is built, the owner should not store secrets, identity, tax or health documents in the
-app.
+Documents stay where they are (`vault/blobs/<2 hex>/<sha256>`, PDF and text, 20 MB per file);
+nothing is moved or rewritten. It is called a vault in the code but it is a document store.
+The secrets vault starts empty.
 
 ## Build slices and gates
 
 | Slice               | Gate                                                                                                                                                                                      |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Objects and keys | A 5 GB file in bounded memory; one changed byte is refused; the recovery code works                                                                                                       |
+| 1. Keys             | The recovery code and the passphrase both open the vault key; a second setup cannot replace the keyring                                                                                   |
 | 2. Vault, records   | Text, titles and values of the locked vault appear nowhere in the database, its log files, the app logs or search, also after moving a document in; a secret is refused on any other site |
 | 3. `.ego`           | Export, import into an empty app, export again: everything under `records/` is byte-for-byte identical                                                                                    |
 | 4. Sets, reminders  | A test tax year lists exactly the missing documents                                                                                                                                       |
 | 5. Catalogue, rules | Move, rename, duplicate and unplugged drive are all recognised; every change is undone; no photo is shared against a rule                                                                 |
 | 6. Sharing          | A share package opens with standard tools and is in the disclosure log                                                                                                                    |
+
+**Built, slice 1 (library only, not yet used):** `packages/storage/src/crypto/keyring.ts`: one vault key wrapped by the passphrase and a printed recovery code, created only once, replaced only with the previous copy kept. The encrypted document store built first was removed after the owner's decision of 2026-12-18.
 
 **Left out of version 1:** merging clones, signatures, synchronising two laptops, photo and
 video gatekeepers (they come with media understanding in phase 7), and face recognition.

@@ -124,6 +124,21 @@ trust level.
 **Files** (designed, [26](26-file-system.md)): `unlockVault()`, `lockVault()`, `store`, `open`,
 `export(kind, scope)`, `inspectImport(file)`, `import(review)`, `addRoot(path)`, `undo(id)`.
 
+## News routes (built)
+
+The checks of [29](29-checks-and-connectors.md) expose these owner-only routes, with zod schemas in
+`packages/shared/src/news.ts`:
+
+- `GET /api/news` → `{ items: NewsItem[], checks: CheckState[] }`: items not dismissed and due now,
+  newest first, at most 50; checks, one per schedule whose task has `news`.
+- `POST /api/news/:id/dismiss`
+- `POST /api/news/dismiss-all`
+- `GET /api/news/quiet-hours`
+- `PUT /api/news/quiet-hours` (body validated; `null` is allowed)
+
+Chat tool `read_news` reads one item by id as data. Its title and line are marked as text from outside
+and are never instructions; no tool starts a task because of an item.
+
 ## Provider adapter contract
 
 ```ts
@@ -179,6 +194,13 @@ interface ToolDefinition {
   failures are `VALIDATION` errors, never partial executions.
 - Tools that touch the browser route through the Accounts module and respect
   account locks ([07](07-agents-workflows.md)).
+
+**Chat tools** (`apps/api/src/agent/`): the owner chat exposes the same actions as the screens
+(`get_profile`, `memory_*`, `list_tasks`, the expert and schedule tools, `read_log`, ...).
+`system_look({ look, unit? })` runs one read-only look at this computer ([09](09-domains.md), the
+Linux expert): the look is chosen by id and runs over exact argument lists, the returned text is
+marked as output of this computer, and each use is audited as `system.look` with the look id and
+unit only — never the output.
 
 ## Dispatch contract
 

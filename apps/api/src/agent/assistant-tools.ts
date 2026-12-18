@@ -26,6 +26,10 @@ import type { AddFollowUp } from './follow-up-tools';
 import { followUpTool } from './follow-up-tools';
 import { buildScheduleTools } from './schedule-tools';
 import type { SchedulesForChat } from './schedule-tools';
+import { buildSystemTools } from './system-tools';
+import type { SystemForChat } from './system-tools';
+import { buildNewsTools } from './news-tools';
+import type { NewsForChat } from './news-tools';
 import type { ProblemsService } from '../problems/problems.service';
 import type { LogsService } from '../logs/logs.service';
 import type { RetrievalService } from '../retrieval/retrieval.service';
@@ -54,6 +58,8 @@ export interface AssistantDeps {
   /** Absent where no expert can be started, such as the clone test. */
   experts?: ExpertsForChat | null;
   schedules?: SchedulesForChat | null;
+  system?: SystemForChat | null;
+  news?: NewsForChat | null;
   problems?: Pick<ProblemsService, 'list'> | null;
   logs?: Pick<LogsService, 'read'> | null;
   /** Absent when the clone has gone on by itself often enough. */
@@ -171,6 +177,8 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
   return [
     ...(deps.experts ? buildExpertTools(ctx, deps.experts) : []),
     ...(deps.schedules ? buildScheduleTools(ctx, deps.schedules) : []),
+    ...(deps.system ? buildSystemTools(ctx, deps.system) : []),
+    ...(deps.news ? buildNewsTools(ctx, deps.news) : []),
     ...(deps.addFollowUp ? [followUpTool(ctx, agent, deps.addFollowUp)] : []),
     ...(deps.problems ? [problemsTool(ctx, deps.problems)] : []),
     ...(deps.logs ? [logTool(ctx, deps.logs)] : []),

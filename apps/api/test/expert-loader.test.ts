@@ -334,6 +334,42 @@ describe('report files', () => {
   });
 });
 
+describe('news in the expert file', () => {
+  const emailDir = join(BUILTIN, 'email');
+
+  function emailWithNewsOnSend(): string {
+    const root = mkdtempSync(join(tmpdir(), 'alter-ego-expert-'));
+    roots.push(root);
+    const dir = join(root, 'email');
+    cpSync(emailDir, dir, { recursive: true });
+    const manifestPath = join(dir, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      expert: { tasks: Array<Record<string, unknown> & { id: string }> };
+    };
+    const send = manifest.expert.tasks.find((t) => t.id === 'send');
+    if (!send) throw new Error('the email expert has no send task');
+    send['news'] = {
+      items: 'messages',
+      address: 'link',
+      link: '#inbox/',
+      title: 'subject',
+      line: 'summary',
+    };
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    return dir;
+  }
+
+  it('refuses news on a task that sends', () => {
+    const result = loadExpertFolder(emailWithNewsOnSend());
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.problems.join('\n')).toContain(
+        'news belongs only to a task whose only effect is observe',
+      );
+    }
+  });
+});
+
 describe('the registry', () => {
   it('skips a bad expert, loads the good ones and switches built-in experts on', () => {
     const root = mkdtempSync(join(tmpdir(), 'alter-ego-experts-'));

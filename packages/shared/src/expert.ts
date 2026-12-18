@@ -241,6 +241,27 @@ export const expertTaskSchema = z.strictObject({
     .array(z.string().regex(/^settings\.[a-z][a-z0-9_]*$/))
     .max(5)
     .default([]),
+  /**
+   * A task whose only effect is `observe` may name the list in its result that holds the items it
+   * found. The core remembers what it has seen and shows only what is new. `address` is the field
+   * of one item that holds its full address on the site, `link` a part of that address that marks
+   * one item, `title` the headline and `line` the line below it. `changes` names a value that
+   * changes when the item has new content (for mail: the time of the latest message); the key
+   * then includes it, so a new reply in a thread already seen counts as news.
+   */
+  news: z
+    .strictObject({
+      items: fieldName,
+      address: fieldName,
+      link: z
+        .string()
+        .regex(/^[#/][a-z0-9/_#-]*\/$/i)
+        .max(60),
+      title: fieldName,
+      line: fieldName.optional(),
+      changes: fieldName.optional(),
+    })
+    .optional(),
   confirm: z.string().min(1).max(400),
   /** Where the task may be started from. Leave out `schedule` when repeating it makes no sense. */
   can_start: z.array(z.enum(['owner', 'chat', 'schedule'])).default(['owner', 'chat', 'schedule']),

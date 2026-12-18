@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ExpertLimitsModule } from '../experts/expert-limits.module';
+import { NewsModule } from '../news/news.module';
 import { requireClaudePath } from '../models/claude-code';
 import { ModelsModule } from '../models/models.module';
 import { ModelsService } from '../models/models.service';
@@ -32,7 +33,7 @@ const profileExtractor =
 
 /** Browser-first agent: task queue, limits, event log and the session runner. */
 @Module({
-  imports: [ExpertLimitsModule, ModelsModule],
+  imports: [ExpertLimitsModule, NewsModule, ModelsModule],
   controllers: [AgentController],
   providers: [
     AgentService,

@@ -19,3 +19,8 @@ export function queryWords(query: string): string[] {
 export function anyOf(words: readonly string[]): string {
   return words.map((word) => `"${word}"`).join(' OR ');
 }
+
+/** A full-text query that matches every word. Each one is quoted, so it is never syntax. */
+export function allOf(words: readonly string[]): string {
+  return words.map((word) => `"${word}"`).join(' ');
+}

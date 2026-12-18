@@ -364,6 +364,26 @@ describe('sending an email', () => {
   });
 });
 
+describe('seen addresses', () => {
+  it('counts the open page itself, not only its links', () => {
+    const f = setup('gmail_read');
+    f.page(
+      'https://mail.google.com/mail/u/0/#inbox/m1/',
+      '- link "Thread m1" [ref=e1]:',
+      '  - /url: https://mail.google.com/mail/u/0/#inbox/m1/',
+    );
+    const seen = f.gate.seenAddresses();
+    expect(seen.has('https://mail.google.com/mail/u/0/#inbox/m1/')).toBe(true);
+    expect(seen.has('https://other.example/x')).toBe(false);
+  });
+
+  it('keeps addresses off the expert sites out', () => {
+    const f = setup('gmail_read');
+    f.page('https://evil.example/thread/', '- link [ref=e1]:', '  - /url: https://evil.example/x');
+    expect([...f.gate.seenAddresses()]).toEqual([]);
+  });
+});
+
 describe('files and tools around the browser', () => {
   it('reads page files of this session and nothing else', () => {
     const f = setup('gmail_read');
