@@ -390,7 +390,15 @@ export class AgentRunner
                 : {};
             this.agent.complete(taskId, { summary: report.summary, ...details });
             this.agent.recordEvent('status', `Task succeeded: ${report.summary}`, { taskId });
-            this.news?.recordFinish(taskId, box.session?.seenAddresses?.() ?? new Set<string>());
+            const seen = box.session?.seenAddresses?.() ?? new Set<string>();
+            const recorded = this.news?.recordFinish(taskId, seen);
+            if (recorded && recorded.added === 0 && recorded.skipped > 0) {
+              this.agent.recordEvent(
+                'error',
+                `A check reported results but none could be remembered (${recorded.added} added, ${recorded.skipped} skipped).`,
+                { taskId },
+              );
+            }
           } else {
             this.agent.fail(taskId, report.summary, report.warning);
             this.agent.recordEvent('error', `Task failed: ${report.summary}`, { taskId });

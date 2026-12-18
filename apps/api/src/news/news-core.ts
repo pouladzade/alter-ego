@@ -20,9 +20,14 @@ export function normalizeAddress(address: string): string {
   return href;
 }
 
-/** SHA-256 hex of the normalized address: the key of one item. */
-export function keyOfAddress(address: string): string {
-  return createHash('sha256').update(address).digest('hex');
+/**
+ * SHA-256 hex of the normalized address: the key of one item. When a value that
+ * changes with new content (the time of the latest message) is given, it is mixed
+ * in, so a new reply in a thread already seen counts as news again.
+ */
+export function keyOfAddress(address: string, changes?: string): string {
+  const text = changes === undefined ? address : `${address}\n${changes}`;
+  return createHash('sha256').update(text).digest('hex');
 }
 
 function minutes(time: string): number {

@@ -9,6 +9,6 @@ export function dismissNews(id: string): Promise<{ dismissed: boolean }> {
   return postJson<{ dismissed: boolean }>(`/api/news/${encodeURIComponent(id)}/dismiss`, {});
 }
 
-export function dismissAllNews(): Promise<{ dismissed: true }> {
-  return postJson<{ dismissed: true }>('/api/news/dismiss-all', {});
+export function dismissAllNews(ids: readonly string[]): Promise<{ dismissed: true }> {
+  return postJson<{ dismissed: true }>('/api/news/dismiss-all', { ids });
 }

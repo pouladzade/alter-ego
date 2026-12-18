@@ -91,7 +91,7 @@ describe('ChecksRepository', () => {
     ]);
   });
 
-  it('dismisses one or all, and leaves dismissed items out', () => {
+  it('dismisses one or the given ids, and leaves dismissed items out', () => {
     const { checks, schedule } = setup();
     const id = schedule();
     checks.record(
@@ -125,8 +125,63 @@ describe('ChecksRepository', () => {
     expect(first).toBeDefined();
     expect(checks.dismiss(first?.id ?? '', AT)).toBe(true);
     expect(checks.dismiss(first?.id ?? '', AT)).toBe(false);
-    checks.dismissAll(AT);
+    checks.dismissMany(
+      checks.listVisible(AT, 10).map((n) => n.id),
+      AT,
+    );
     expect(checks.listVisible(AT, 10)).toEqual([]);
+  });
+
+  it('dismisses only the ids it is given', () => {
+    const { checks, schedule } = setup();
+    const id = schedule();
+    checks.record(
+      [
+        {
+          scheduleId: id,
+          expertId: 'email',
+          taskId: 'read',
+          title: 'one',
+          line: '',
+          address: 'https://mail.google.com/mail/u/0/#one',
+          foundAt: AT,
+          showFrom: AT,
+          key: 'one',
+        },
+        {
+          scheduleId: id,
+          expertId: 'email',
+          taskId: 'read',
+          title: 'two',
+          line: '',
+          address: 'https://mail.google.com/mail/u/0/#two',
+          foundAt: AT,
+          showFrom: AT,
+          key: 'two',
+        },
+        {
+          scheduleId: id,
+          expertId: 'email',
+          taskId: 'read',
+          title: 'three',
+          line: '',
+          address: 'https://mail.google.com/mail/u/0/#three',
+          foundAt: AT,
+          showFrom: AT,
+          key: 'three',
+        },
+      ],
+      AT,
+    );
+    const visible = checks.listVisible(AT, 10);
+    expect(visible.map((n) => n.title).sort()).toEqual(['one', 'three', 'two']);
+    const kept = visible[2];
+    expect(kept).toBeDefined();
+    checks.dismissMany(
+      visible.slice(0, 2).map((n) => n.id),
+      AT,
+    );
+    expect(checks.listVisible(AT, 10).map((n) => n.id)).toEqual([kept?.id ?? '']);
   });
 
   it('deleting the schedule deletes its memory', () => {

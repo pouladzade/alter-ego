@@ -774,8 +774,13 @@ export class BrowserGate {
     this.noticeDone(found);
   }
 
-  /** Remembers every absolute link address seen on this page, resolved against it. */
+  /** Remembers the page's own address and every absolute link address seen on it. */
   private collectSeen(links: readonly string[], page: string): void {
+    // The address bar of the open page proves an item's own address (an opened message, for
+    // example) the same way its links prove the items on it.
+    if (/^https:\/\//i.test(page) && this.isOnSite(page)) {
+      this.addSeen(page);
+    }
     for (const link of links) {
       let full: string;
       try {

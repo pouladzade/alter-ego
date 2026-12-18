@@ -91,10 +91,12 @@ function NeedsYou(): JSX.Element {
  * text and never read as words of the clone. Nothing here starts a task.
  */
 function WhatsNew(): JSX.Element | null {
-  const { tasks } = useCore();
-  // Read again whenever a task ends: a finished check may have found something.
+  const { tasks, now } = useCore();
+  // Read again whenever a task ends: a finished check may have found something. The coarse
+  // clock reloads every few minutes, so items held for quiet hours appear once they are due.
   const ended = (tasks ?? []).filter((t) => t.finishedAt !== null).length;
-  const news = useLoad(fetchNews, `news-${ended}`);
+  const slot = Math.floor(now / (5 * 60_000));
+  const news = useLoad(fetchNews, `news-${ended}-${slot}`);
   const [problem, setProblem] = useState<string | null>(null);
   if (news.result.state !== 'ready') return null;
   const { items, checks } = news.result.data;
@@ -110,7 +112,7 @@ function WhatsNew(): JSX.Element | null {
       setProblem(error instanceof Error ? error.message : String(error));
     }
   };
-  const now = Date.now();
+  const shownAt = Date.now();
   return (
     <section className="home-block" aria-labelledby="home-news">
       <div className="home-block-head">
@@ -119,7 +121,11 @@ function WhatsNew(): JSX.Element | null {
           {items.length > 0 && <span className="rail-count">{items.length}</span>}
         </h2>
         {items.length > 1 && (
-          <button type="button" className="btn quiet" onClick={() => void act(dismissAllNews)}>
+          <button
+            type="button"
+            className="btn quiet"
+            onClick={() => void act(() => dismissAllNews(items.map((item) => item.id)))}
+          >
             Clear all
           </button>
         )}
@@ -165,7 +171,7 @@ function WhatsNew(): JSX.Element | null {
               key={check.scheduleId}
               data-failed={check.lastFailed || check.missed ? '' : undefined}
             >
-              {checkWords(check, now)}
+              {checkWords(check, shownAt)}
             </li>
           ))}
         </ul>

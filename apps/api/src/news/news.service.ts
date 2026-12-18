@@ -6,7 +6,11 @@ import type {
   QuietHours,
   QuietHoursSetting,
 } from '@alter-ego/shared';
-import { DEFAULT_QUIET_HOURS, quietHoursSettingSchema } from '@alter-ego/shared';
+import {
+  DEFAULT_QUIET_HOURS,
+  dismissAllNewsInputSchema,
+  quietHoursSettingSchema,
+} from '@alter-ego/shared';
 import type { NewNewsItem, StoredNewsItem } from '@alter-ego/storage';
 import {
   AgentTaskRepository,
@@ -42,6 +46,18 @@ function cut(value: unknown, max: number): string {
  * the model: a run that finished hands over the addresses its gate saw, and this
  * service keeps only items that are new and that those addresses prove.
  */
+/**
+ * The value that marks new content, used only when it is a full date and time
+ * (ISO 8601, cut to the minute). A page shows the same time differently from day
+ * to day ("10:30" today, "17 Dec" later); such a value would make old items look
+ * new again, so anything else falls back to the address alone.
+ */
+export function changeStamp(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(value.trim());
+  return match ? `${match[1]}T${match[2]}` : undefined;
+}
+
 @Injectable()
 export class NewsService {
   constructor(
@@ -120,7 +136,8 @@ export class NewsService {
         skipped += 1;
         continue;
       }
-      const key = keyOfAddress(normalized);
+      const changes = news.changes === undefined ? undefined : changeStamp(item[news.changes]);
+      const key = keyOfAddress(normalized, changes);
       if (known.has(key) || fresh.has(key)) {
         continue;
       }
@@ -141,6 +158,12 @@ export class NewsService {
 
     if (entries.length > 0) {
       this.checks.record(entries, foundAt);
+    }
+    // Results were reported but none could be remembered. Saying "nothing new" here would
+    // hide work the check could not prove, so leave the result untold: it still reaches the
+    // conversation, and the runner writes a warning with the counts.
+    if (entries.length === 0 && skipped > 0) {
+      return { added: entries.length, skipped };
     }
     this.tasks.markTold([taskId]);
     return { added: entries.length, skipped };
@@ -178,16 +201,20 @@ export class NewsService {
     return { dismissed: true };
   }
 
-  dismissAll(ctx: AuthorizationContext): { dismissed: true } {
+  dismissAll(ctx: AuthorizationContext, value: unknown): { dismissed: true } {
     requireOwner(ctx);
-    this.checks.dismissAll(this.clock().toISOString());
+    const parsed = dismissAllNewsInputSchema.safeParse(value);
+    if (!parsed.success) {
+      throw validation('invalid dismiss-all body');
+    }
+    this.checks.dismissMany(parsed.data.ids, this.clock().toISOString());
     this.audit.record({
       actor: 'owner',
       action: 'news.dismiss_all',
       decision: 'allow',
       targetType: 'news_item',
       targetId: null,
-      reason: 'dismissed all',
+      reason: `dismissed ${parsed.data.ids.length} items`,
     });
     return { dismissed: true };
   }

@@ -30,6 +30,8 @@ export interface CoreContextValue {
   experts: ExpertSummary[] | null;
   /** Why the last read failed; null when it worked. */
   error: string | null;
+  /** The shared clock (ms), for coarse reloads such as the news panel. */
+  now: number;
   /** Why the last message could not be read aloud, or null. */
   readingError: string | null;
   /** Resolves when everything the clone said until now has been read aloud. */
@@ -132,6 +134,7 @@ export function CoreProvider({ children }: { children: ReactNode }): JSX.Element
       settings,
       experts,
       error,
+      now,
       readingError,
       allRead,
       refresh,
@@ -146,6 +149,7 @@ export function CoreProvider({ children }: { children: ReactNode }): JSX.Element
       settings,
       experts,
       error,
+      now,
       readingError,
       allRead,
       refresh,

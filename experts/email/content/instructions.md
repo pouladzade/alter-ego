@@ -19,7 +19,9 @@ type a password.
 Reading is read only: do not send, delete, archive or label anything. For each message return the
 sender, the subject, the date, a summary of one or two lines, and in `link` the full address of that
 message as it stands in the browser's address bar (the complete URL, including the `#inbox/...` part).
-A run is remembered by these links: only messages whose link really appeared on a page count.
+Also return in `latest_message_at` the full date and time of the latest message in the thread, as
+shown inside the opened thread, written as `YYYY-MM-DDTHH:MM` (for example `2026-12-17T10:30`), so that a
+new reply counts as new. Leave it out if you cannot see the full date. A run is remembered by these links: only messages whose link really appeared on a page count.
 
 ## Send
 

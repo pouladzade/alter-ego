@@ -43,13 +43,14 @@ A task whose only effect is `observe` may name the list in its result that holds
 "news": { "items": "messages", "address": "link", "link": "#inbox/", "title": "subject", "line": "summary" }
 ```
 
-| Field     | Meaning                                               |
-| --------- | ----------------------------------------------------- |
-| `items`   | The list in the result                                |
-| `address` | The field of one item that holds its full address     |
-| `link`    | Part of the address that marks one item, as in `each` |
-| `title`   | The field shown as the headline                       |
-| `line`    | The field shown below it                              |
+| Field     | Meaning                                                                                                         |
+| --------- | --------------------------------------------------------------------------------------------------------------- |
+| `items`   | The list in the result                                                                                          |
+| `address` | The field of one item that holds its full address                                                               |
+| `link`    | Part of the address that marks one item, as in `each`                                                           |
+| `title`   | The field shown as the headline                                                                                 |
+| `line`    | The field shown below it                                                                                        |
+| `changes` | A value that changes when the item has new content, such as the time of the latest message; the key includes it |
 
 The loader refuses `news` on a task with any other effect. A task without `news` can still be scheduled; its result
 is told in the conversation as today.

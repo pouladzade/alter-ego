@@ -34,7 +34,8 @@
           "address": "link",
           "link": "#inbox/",
           "title": "subject",
-          "line": "summary"
+          "line": "summary",
+          "changes": "latest_message_at"
         },
         "confirm": "The result lists sender, subject, date and a summary."
       }

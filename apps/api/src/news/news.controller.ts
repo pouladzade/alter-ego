@@ -20,8 +20,8 @@ export class NewsController {
   }
 
   @Post('dismiss-all')
-  dismissAll(@Req() req: AuthenticatedRequest): { dismissed: true } {
-    return this.news.dismissAll(ownerContextFor(req, 'news.dismiss-all'));
+  dismissAll(@Req() req: AuthenticatedRequest, @Body() body: unknown): { dismissed: true } {
+    return this.news.dismissAll(ownerContextFor(req, 'news.dismiss-all'), body);
   }
 
   @Get('quiet-hours')

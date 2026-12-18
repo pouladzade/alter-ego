@@ -30,6 +30,11 @@ describe('keyOfAddress', () => {
   it('is the sha256 hex of the address', () => {
     expect(keyOfAddress('x')).toBe(createHash('sha256').update('x').digest('hex'));
   });
+
+  it('mixes a value that changes with new content into the key', () => {
+    expect(keyOfAddress('x', 'a')).toBe(createHash('sha256').update('x\na').digest('hex'));
+    expect(keyOfAddress('x', 'a')).not.toBe(keyOfAddress('x', 'b'));
+  });
 });
 
 describe('isOnSites', () => {

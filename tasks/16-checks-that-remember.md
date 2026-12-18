@@ -34,6 +34,9 @@ and `experts/email/content/tasks/read.result.schema.json` gets a `link` string p
 "Link". Tell the browser agent in that task's brief (find where task briefs live for email) to put the full
 address of each message into `link`.
 
+The optional `changes` field names a result value that changes when the item has new content (for email, the
+time of the latest message); the key includes it, so a new reply in a thread already seen still counts as news.
+
 ## 2. Addresses the gate saw
 
 The key of an item counts only if the browser gate saw that address on a page during the task

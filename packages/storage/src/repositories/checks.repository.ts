@@ -123,7 +123,13 @@ export class ChecksRepository {
     );
   }
 
-  dismissAll(at: string): void {
-    this.db.prepare('UPDATE news_item SET dismissed_at = ? WHERE dismissed_at IS NULL').run(at);
+  /** Dismisses only the given visible items; the rest, including what the owner never saw, stay. */
+  dismissMany(ids: readonly string[], at: string): void {
+    const dismiss = this.db.prepare(
+      'UPDATE news_item SET dismissed_at = ? WHERE id = ? AND dismissed_at IS NULL',
+    );
+    this.db.transaction(() => {
+      for (const id of ids) dismiss.run(at, id);
+    })();
   }
 }

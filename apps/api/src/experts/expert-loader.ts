@@ -239,6 +239,7 @@ function crossCheck(
       task.news.address,
       task.news.title,
       ...(task.news.line === undefined ? [] : [task.news.line]),
+      ...(task.news.changes === undefined ? [] : [task.news.changes]),
     ];
     for (const name of wanted) {
       if (fields[name]?.type !== 'string') {

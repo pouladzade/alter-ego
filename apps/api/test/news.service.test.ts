@@ -12,7 +12,7 @@ import {
 } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { ExpertRegistry, defaultExpertSources } from '../src/experts/expert-registry';
-import { NewsService } from '../src/news/news.service';
+import { NewsService, changeStamp } from '../src/news/news.service';
 
 const OWNER: AuthorizationContext = {
   principal: 'owner',
@@ -30,6 +30,7 @@ function message(id: string): Record<string, unknown> {
     summary: `Summary ${id}`,
     date: 'yesterday',
     link: `https://mail.google.com/mail/u/0/#inbox/${id}/`,
+    latest_message_at: '2026-12-17T09:00:00.000Z',
   };
 }
 
@@ -173,5 +174,71 @@ describe('checks that remember', () => {
     t.schedules.remove(schedule);
     expect(t.news.list(OWNER).items).toEqual([]);
     expect(t.news.list(OWNER).checks).toEqual([]);
+  });
+
+  it('leaves the result untold when every reported item was skipped', () => {
+    const t = setup();
+    const schedule = t.makeSchedule();
+    const id = t.finish(schedule, 'succeeded', { messages: [message('m1')] });
+    // Nothing was seen, so the one item is skipped and nothing is remembered.
+    expect(t.news.recordFinish(id, new Set())).toEqual({ added: 0, skipped: 1 });
+    // Still untold: its result reaches the conversation instead of a quiet "nothing new".
+    expect(t.tasks.untold().map((task) => task.id)).toContain(id);
+  });
+
+  it('marks the result told when something is remembered or nothing was skipped', () => {
+    const t = setup();
+    const schedule = t.makeSchedule();
+    const seen = ['https://mail.google.com/mail/u/0/#inbox/m1/'];
+    const id = t.finish(schedule, 'succeeded', { messages: [message('m1')] });
+    t.news.recordFinish(id, new Set(seen));
+    expect(t.tasks.untold().map((task) => task.id)).not.toContain(id);
+  });
+
+  it('counts a new reply in a thread already seen as news again', () => {
+    const t = setup();
+    const schedule = t.makeSchedule();
+    const seen = ['https://mail.google.com/mail/u/0/#inbox/thread/'];
+    const first = { ...message('thread'), latest_message_at: '2026-12-17T09:00:00.000Z' };
+    expect(t.run(schedule, seen, { messages: [first] })).toEqual({ added: 1, skipped: 0 });
+    // Same thread, later message: the key includes the latest message time, so it is news again.
+    const second = { ...first, latest_message_at: '2026-12-17T10:30:00.000Z' };
+    expect(t.run(schedule, seen, { messages: [second] })).toEqual({ added: 1, skipped: 0 });
+    expect(t.news.list(OWNER).items).toHaveLength(2);
+  });
+
+  it('dismisses only the ids the panel sends', () => {
+    const t = setup();
+    const schedule = t.makeSchedule();
+    const seen = [
+      'https://mail.google.com/mail/u/0/#inbox/m1/',
+      'https://mail.google.com/mail/u/0/#inbox/m2/',
+    ];
+    t.run(schedule, seen, { messages: [message('m1'), message('m2')] });
+    const [first, second] = t.news.list(OWNER).items;
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    expect(() => t.news.dismissAll(OWNER, { ids: [] })).toThrow();
+    expect(() => t.news.dismissAll(OWNER, null)).toThrow();
+    t.news.dismissAll(OWNER, { ids: [first?.id ?? ''] });
+    expect(t.news.list(OWNER).items.map((n) => n.id)).toEqual([second?.id]);
+  });
+
+  it('ignores a change value that is not a full date and time', () => {
+    const t = setup();
+    const schedule = t.makeSchedule();
+    const seen = ['https://mail.google.com/mail/u/0/#inbox/thread/'];
+    const today = { ...message('thread'), latest_message_at: '10:30 AM' };
+    expect(t.run(schedule, seen, { messages: [today] })).toEqual({ added: 1, skipped: 0 });
+    // The next day the page shows a date instead of a time: the same thread, not news.
+    const later = { ...today, latest_message_at: 'Dec 17' };
+    expect(t.run(schedule, seen, { messages: [later] })).toEqual({ added: 0, skipped: 0 });
+  });
+
+  it('reads a full date and time to the minute only', () => {
+    expect(changeStamp('2026-12-17T10:30:59.000Z')).toBe('2026-12-17T10:30');
+    expect(changeStamp('2026-12-17 10:30')).toBe('2026-12-17T10:30');
+    expect(changeStamp('Dec 17')).toBeUndefined();
+    expect(changeStamp(42)).toBeUndefined();
   });
 });

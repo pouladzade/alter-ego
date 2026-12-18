@@ -21,6 +21,12 @@ export type QuietHoursSetting = z.infer<typeof quietHoursSettingSchema>;
 /** What holds when the owner never changed it. */
 export const DEFAULT_QUIET_HOURS: QuietHours = { from: '22:00', to: '07:00' };
 
+/** POST /api/news/dismiss-all: only the items the Home panel shows are dismissed. */
+export const dismissAllNewsInputSchema = z.strictObject({
+  ids: z.array(z.string().trim().min(1)).min(1).max(200),
+});
+export type DismissAllNewsInput = z.infer<typeof dismissAllNewsInputSchema>;
+
 /** One item on the Home panel. Its text is drawn as text, from outside the app. */
 export const newsItemSchema = z.object({
   id: z.string(),

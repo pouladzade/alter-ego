@@ -30,6 +30,10 @@
           "date": {
             "type": "string",
             "title": "Date"
+          },
+          "latest_message_at": {
+            "type": "string",
+            "title": "Latest message at"
           }
         }
       }
