@@ -4,7 +4,16 @@ import { describe, expect, it } from 'vitest';
 import type { ExpertField, LimitValues } from '@alter-ego/shared';
 import { csvCell, toCsv } from './csv';
 import { controlFor, initialDraft, toInput, withoutEmpty } from './fields';
-import { checkTotal, limitDraft, limitValues, loosenings, ruleInForce, usageText } from './limits';
+import {
+  checkTotal,
+  dayPace,
+  durationWords,
+  limitDraft,
+  limitValues,
+  loosenings,
+  ruleInForce,
+  usageText,
+} from './limits';
 import { safeLink } from './links';
 import { currencyDecimals, formatMinor, formatMinorAmount, parseMinor } from './money';
 import {
@@ -19,7 +28,7 @@ import {
   tableCsv,
   unclearText,
 } from './reports';
-import { expertHash, parseExpertHash } from './route';
+import { EXPERT_TABS, TAB_GROUPS, expertHash, parseExpertHash, shownGroups } from './route';
 
 const root = resolve(__dirname, '../../../..');
 function schema(path: string): ExpertField {
@@ -387,5 +396,71 @@ describe('withoutEmpty', () => {
     expect(withoutEmpty(errors, { to: 'ada', subject: '', items: [] })).toEqual({
       to: 'is not an address',
     });
+  });
+});
+
+describe('shownGroups', () => {
+  it('puts every tab into one of five groups', () => {
+    const all = TAB_GROUPS.flatMap((g) => [...g.tabs]);
+    expect([...all].sort()).toEqual([...EXPERT_TABS].sort());
+    expect(TAB_GROUPS).toHaveLength(5);
+  });
+
+  it('leaves out groups the expert has nothing for and opens the group of the tab', () => {
+    const { groups, open } = shownGroups(
+      ['start', 'rules', 'limits', 'permissions', 'activity', 'file'],
+      'limits',
+    );
+    expect(groups.map((g) => g.id)).toEqual(['work', 'rules', 'file']);
+    expect(open?.id).toBe('rules');
+    expect(open?.tabs).toEqual(['rules', 'limits', 'permissions']);
+  });
+
+  it('opens the first group for a tab the expert does not have', () => {
+    expect(shownGroups(['rules', 'file'], 'start').open?.id).toBe('rules');
+  });
+});
+
+describe('dayPace', () => {
+  const rule: LimitValues = {
+    mode: 'alone',
+    perDay: 20,
+    minSecondsBetween: 60,
+    breakAfter: { count: 10, minutes: 15 },
+  };
+
+  it('counts what is left and the least time it takes', () => {
+    const pace = dayPace(rule, 6);
+    expect(pace.left).toBe(14);
+    // Actions 7 to 20: 13 gaps, one of them the rest after the tenth.
+    expect(pace.restsLeft).toBe(1);
+    expect(pace.leftSeconds).toBe(12 * 60 + 15 * 60);
+    expect(pace.daySeconds).toBe(18 * 60 + 15 * 60);
+  });
+
+  it('marks the used actions and the rests in the cells', () => {
+    const cells = dayPace(rule, 6).cells ?? [];
+    expect(cells).toHaveLength(20);
+    expect(cells.filter((c) => c.used)).toHaveLength(6);
+    expect(cells.findIndex((c) => c.restAfter)).toBe(9);
+    // No rest after the last action of the day.
+    expect(cells[19]?.restAfter).toBe(false);
+  });
+
+  it('says nothing about the day without a daily number', () => {
+    expect(dayPace({ mode: 'alone' }, 3).left).toBeNull();
+  });
+
+  it('has nothing left once the day is used up', () => {
+    expect(dayPace(rule, 25)).toMatchObject({ left: 0, leftSeconds: 0 });
+  });
+});
+
+describe('durationWords', () => {
+  it('reads like speech', () => {
+    expect(durationWords(45)).toBe('45 seconds');
+    expect(durationWords(27 * 60)).toBe('27 minutes');
+    expect(durationWords(60 * 60)).toBe('1 hour');
+    expect(durationWords(125 * 60)).toBe('2 hours 5 minutes');
   });
 });

@@ -1,5 +1,54 @@
 # screens.md — Cortex
 
+## Clear desk (2026-12-18)
+
+Built in `apps/web`; the screens below this section are the earlier Agent board and stay as history. Light
+surface #f5f6f3, raised white, one teal accent (#0a6b70 light, #5cc8cc dark), Instrument Sans for everything,
+numbers in tabular figures. Every colour pair passes WCAG AA; the tokens are in [tokens.css](tokens.css).
+
+### Frame and Home, 1440px
+
+```text
++-------------+-------------------------------------------------------------+
+| o alter-ego |  state  Problem      Sound   Autopilot [ ]   [Start]  (me)  |
+|             +--------------------------------------+----------------------+
+| Needs you 2 |                                      | Needs you            |
+| Home        |            living core               | [card] [card]        |
+| Experts     |        state in words                | Today                |
+|  Email      |                                      | 6 of 20 outgoing     |
+|  Jobs  work |   conversation ...                   | [meter]  rest at ... |
+|  Network    |                                      | 14:02 Applied ...    |
+|  All experts|   [message box            ] (mic)    | Everything in History|
+| Knowledge   |                                      |                      |
+| Control     |                                      |                      |
+| Settings    |                                      |                      |
++-------------+--------------------------------------+----------------------+
+```
+
+Rail 248px, hidden with the button beside the name and shown again from the menu button; Experts, Knowledge and
+Control fold. Every link has a short help on hover and keyboard focus. Side column 320 to 420px. Below 1100px the column goes under the conversation; below 960px
+the rail is a drawer behind a menu button with the count of what needs the owner.
+
+### An expert's page
+
+Five places as tabs: Work, Results, Rules and limits, Settings, Expert file. A place with more than one
+part shows each part under its own heading. Work has two columns: the task form and, beside it, the
+activity of this expert.
+
+### Limits
+
+```text
+Your clone may take up to [20] outgoing actions   | What this means today
+a day and [any] a month, waits [60] seconds        | 6 used          14 left
+between two, and rests [15] minutes after [10]     | [######....|..........]
+in a row.                                          | The 14 left take at least ...
+[Save]  Back to the start                          | Change a number and this changes
+```
+
+The numbers are typed into the sentence; the aside follows them before saving. A line between two cells
+marks a rest.
+
+
 ## Agent board, 1440px
 
 ```text

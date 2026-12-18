@@ -23,7 +23,11 @@ export function SoundButton(): JSX.Element | null {
         type="button"
         className="sound-button"
         aria-pressed={spoken.enabled}
-        title={spoken.enabled ? 'Turn the sound off' : 'Read replies aloud'}
+        data-tip={
+          spoken.enabled
+            ? 'Replies and reports are read aloud. Turn it off to stop at once.'
+            : 'Read replies and reports aloud.'
+        }
         onClick={toggle}
       >
         <Icon name={spoken.enabled ? 'sound-on' : 'sound-off'} />

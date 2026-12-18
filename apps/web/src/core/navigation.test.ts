@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { AREAS, areaForScreen, hashFor, hashForArea, parseHash } from './navigation';
+import {
+  AREAS,
+  HISTORY_SCREENS,
+  OLDER_SCREENS,
+  RAIL,
+  areaForScreen,
+  hashFor,
+  hashForArea,
+  parseHash,
+} from './navigation';
 import type { ScreenId } from './navigation';
 
 describe('parseHash', () => {
@@ -84,5 +93,34 @@ describe('areas', () => {
     expect(all).toHaveLength(17);
     expect(areaForScreen('activity')).toBe('control');
     expect(areaForScreen('memory')).toBe('knowledge');
+  });
+});
+
+describe('RAIL', () => {
+  it('reaches every screen exactly once, besides experts, settings and the older pages', () => {
+    const covered = RAIL.flatMap((group) => group.links.flatMap((l) => l.covers));
+    const all = AREAS.flatMap((area) => area.screens).filter(
+      (screen) => screen !== 'experts' && screen !== 'settings' && !OLDER_SCREENS.includes(screen),
+    );
+    expect([...covered].sort()).toEqual([...all].sort());
+    expect(new Set(covered).size).toBe(covered.length);
+  });
+
+  it('keeps the older pages out of the rail, and they still open', () => {
+    const covered = RAIL.flatMap((group) => group.links.flatMap((l) => l.covers));
+    for (const screen of OLDER_SCREENS) {
+      expect(covered).not.toContain(screen);
+      expect(parseHash(hashFor(screen))).toMatchObject({ screen, unknown: false });
+    }
+  });
+
+  it('opens History on its first screen and marks it for all of its tabs', () => {
+    const history = RAIL.flatMap((g) => g.links).find((l) => l.label === 'History');
+    expect(history?.screen).toBe('tasks');
+    expect(history?.covers).toEqual(HISTORY_SCREENS);
+  });
+
+  it('leaves the experts group to the installed experts', () => {
+    expect(RAIL.find((g) => g.id === 'experts')?.links).toEqual([]);
   });
 });
