@@ -1,11 +1,11 @@
 # Active context — alter-ego
 
-Updated **2026-12-18** (redesign "Clear desk"). This file records current engineering state; the
+Updated **2026-12-18** (redesign "Clear desk", design skills). This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-18)
 
-- **Redesign "Clear desk" (branch `feat/clear-desk`, local):** the owner approved the proposal canvas and its five
+- **Redesign "Clear desk" (merged into `main` 2026-12-18, pull request #24):** the owner approved the proposal canvas and its five
   steps (2026-12-18): colours and font (Instrument Sans replaces Space Grotesk and Inter), the rail with every place
   (`components/Rail.tsx`, `RAIL` in `core/navigation.ts`, History tabs in `core/AreaNav.tsx`), Home with Needs you
   and Today (`components/homeDesk.ts`), five places per expert (`TAB_GROUPS` in `experts/route.ts`), and the
@@ -16,8 +16,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   remembered, `core/railState.ts`), every link and header control has help on hover and keyboard focus
   (`components/TipLayer.tsx`, `data-tip`), and Cases, Earlier chats, Activity and Access left the rail for Settings,
   Older pages (`OLDER_SCREENS`). Header and Home were brought closer to the design canvas. Installed on the laptop.
-- **Design skills (branch `docs/design-skills`, local):** taste, frontend design, web design guidelines and the
-  DESIGN.md library are installed for design work ([10](../10-engineering.md), Design and frontend work).
+- **Design skills (2026-12-18, pull request #25):** the owner asked for design and frontend skills
+  for coding agents. Installed for the user (not in the repo): `design-taste-frontend` (Taste Skill 2.6) and
+  `awesome-design-md` (134 reference DESIGN.md files); `frontend-design`, `web-design-guidelines`, `ui-ux-pro-max`
+  and `vercel-react-best-practices` were already there. When to use each, the order for a screen and the install
+  commands: [10](../10-engineering.md), Design and frontend work; CLAUDE.md points there. Cortex stays the source of truth.
 - **Release 0.3.0 (2026-12-17):** the owner approved publishing everything since 0.2.0 (the local branches up to
   `feat/system-log`) as 0.3.0: one pull request into `main`, tag `v0.3.0`, GitHub release with the changelog.
 - **System log (branch `feat/system-log`, local):** the owner asked for a comprehensive log of backend and frontend

@@ -154,6 +154,9 @@ a locked vault, proposed facts, site warnings, and questions.
 
 ## Interaction requirements
 
+- The look is Cortex (`design/cortex/`, [UX notes](../design/cortex/ux-notes.md)); how UI work is done and which design
+  skills coding agents use is in [10](10-engineering.md), section "Design and frontend work".
+
 - Local desktop-first UI served by the application; usable on laptop screens.
   Phone access is a later authenticated client of the same installation
   ([02](02-architecture.md)).

@@ -104,7 +104,7 @@ When two documents differ, the home wins and the other is corrected.
 
 | Document                                                          | Purpose                                              |
 | ----------------------------------------------------------------- | ---------------------------------------------------- |
-| [10 — Engineering](10-engineering.md)                             | TypeScript, repository layout, conventions, checks   |
+| [10 — Engineering](10-engineering.md)                             | TypeScript, layout, conventions, checks, UI skills   |
 | [11 — Installation and operations](11-installation-operations.md) | Packaging, backups, updates, diagnostics             |
 | [16 — Operations implementation](16-operations.md)                | Installer, launch, backup and restore, configuration |
 | [17 — Provider execution](17-provider-execution.md)               | Codex adapter, isolation, runs, usage                |

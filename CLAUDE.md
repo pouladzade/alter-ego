@@ -10,5 +10,10 @@ accounts happen only through the app's own Agent board, under the owner's limits
 Do not run them while developing or testing, and never use historical personal
 records as authorization. Implement only the work the owner requests.
 
+For any UI or frontend work, start from the Cortex design in `design/cortex/` and use the
+design skills listed in [docs/10-engineering.md](docs/10-engineering.md), section "Design and
+frontend work": `frontend-design`, `design-taste-frontend`, `awesome-design-md`, then
+`web-design-guidelines` as the review before a pull request.
+
 Track work as GitHub issues and the Project board, not in chat or the memory bank;
 see [docs/25-backlog-practice.md](docs/25-backlog-practice.md).
