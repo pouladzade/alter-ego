@@ -13,8 +13,9 @@ All notable changes are recorded here. The format follows
   command of its own, and changes nothing.
 - Checks that remember: a regular look, such as reading email, remembers what it has seen and keeps only what is
   new, as news. An item counts only when the browser really saw its address on the expert's site. What is found
-  during quiet hours (22:00 to 07:00 unless changed) waits for the morning. News is never told as words of the
-  clone, and no item starts a task. The list on Home comes next.
+  during quiet hours (22:00 to 07:00 unless changed) waits for the morning. News is shown in "What's new" on Home, as plain
+  text with a link to the message, and is cleared one by one or all at once. It is never told as words of the clone,
+  and no item starts a task.
 - Search by meaning reaches the whole page: documents are cut into short passages, also the ones you uploaded
   before. A plain question such as "What is my notice period?" now also finds matching words.
 

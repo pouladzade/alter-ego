@@ -57,7 +57,9 @@ Rules for new screens:
 **Sign in** — the core, one field, one button, and Stop, which works without signing in.
 
 **Home** — the core, the state of the clone in words with the expert that works now, the conversation, and the message box with the microphone.
-A column beside it shows what needs the owner (unclear results, questions, approvals) and Today: the outgoing
+A column beside it shows what needs the owner (unclear results, questions, approvals), What's new (news from regular
+checks: headline, one line, the expert and a link to the source, each cleared by hand; below it how each check last
+went, failed, or was missed because the computer was off; hidden while no check exists) and Today: the outgoing
 actions used against the total limit, the next rest, and what finished today. Below 1100px the column moves under
 the conversation.
 With something to read, the core gets smaller and the answer gets the room; the message box never covers it.

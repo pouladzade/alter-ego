@@ -1,4 +1,4 @@
-import type { AgentTask, Approval } from '@alter-ego/shared';
+import type { AgentTask, Approval, CheckState } from '@alter-ego/shared';
 import { askingTasks } from './taskAttention';
 import { clockTime } from './cortexState';
 import { firstErrorLine, taskKindName, taskTitle } from './taskDetail';
@@ -88,4 +88,20 @@ export function doneToday(tasks: readonly AgentTask[] | null, now: number, max =
         failed,
       };
     });
+}
+
+/** How one regular check went, in a few words: when it last looked, or why it did not. */
+export function checkWords(check: CheckState, now: number): string {
+  const what = `${check.expertName}, ${check.taskTitle.toLowerCase()}`;
+  if (check.missed) return `${what}: missed, the computer was off`;
+  if (check.lastRunAt === null) return `${what}: has not looked yet`;
+  const when = sameDay(check.lastRunAt, now)
+    ? clockTime(check.lastRunAt)
+    : new Date(check.lastRunAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return check.lastFailed ? `${what}: failed at ${when}` : `${what}: looked at ${when}`;
+}
+
+/** Only a web address can be opened from news; anything else stays text. */
+export function newsLink(address: string): string | null {
+  return /^https:\/\/[^\s]+$/i.test(address) ? address : null;
 }

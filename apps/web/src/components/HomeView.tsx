@@ -1,5 +1,6 @@
-import type { JSX } from 'react';
+import { useState, type JSX } from 'react';
 import { listApprovals } from '../api/authority';
+import { dismissAllNews, dismissNews, fetchNews } from '../api/news';
 import { fetchExpertPage } from '../api/experts';
 import { useCore } from '../core/CoreContext';
 import { hashFor } from '../core/navigation';
@@ -9,7 +10,7 @@ import { Conversation } from './Conversation';
 import { conversationOf } from './conversation';
 import { CortexField } from './CortexField';
 import { clockTime } from './cortexState';
-import { doneToday, needItems } from './homeDesk';
+import { checkWords, doneToday, needItems, newsLink } from './homeDesk';
 import { askingTasks } from './taskAttention';
 import './agent.css';
 
@@ -43,6 +44,7 @@ export function HomeView(): JSX.Element {
       </div>
       <aside className="home-side" aria-label="Needs you and today">
         <NeedsYou />
+        <WhatsNew />
         <Today />
       </aside>
     </div>
@@ -79,6 +81,99 @@ function NeedsYou(): JSX.Element {
             </li>
           )}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/**
+ * What regular checks found that is new. The text comes from websites, so it is shown as plain
+ * text and never read as words of the clone. Nothing here starts a task.
+ */
+function WhatsNew(): JSX.Element | null {
+  const { tasks } = useCore();
+  // Read again whenever a task ends: a finished check may have found something.
+  const ended = (tasks ?? []).filter((t) => t.finishedAt !== null).length;
+  const news = useLoad(fetchNews, `news-${ended}`);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (news.result.state !== 'ready') return null;
+  const { items, checks } = news.result.data;
+  // Without any regular check there is nothing to say here.
+  if (checks.length === 0 && items.length === 0) return null;
+
+  const act = async (work: () => Promise<unknown>): Promise<void> => {
+    setProblem(null);
+    try {
+      await work();
+      news.reload();
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const now = Date.now();
+  return (
+    <section className="home-block" aria-labelledby="home-news">
+      <div className="home-block-head">
+        <h2 id="home-news">
+          What's new
+          {items.length > 0 && <span className="rail-count">{items.length}</span>}
+        </h2>
+        {items.length > 1 && (
+          <button type="button" className="btn quiet" onClick={() => void act(dismissAllNews)}>
+            Clear all
+          </button>
+        )}
+      </div>
+      {items.length === 0 ? (
+        <p className="muted">Nothing new since the last look.</p>
+      ) : (
+        <ul className="news-list">
+          {items.slice(0, 6).map((item) => {
+            const link = newsLink(item.address);
+            return (
+              <li key={item.id} className="news-item">
+                <p className="news-title">
+                  {link ? (
+                    <a href={link} target="_blank" rel="noopener noreferrer">
+                      {item.title || 'Without a title'}
+                    </a>
+                  ) : (
+                    item.title || 'Without a title'
+                  )}
+                </p>
+                {item.line && <p className="news-line">{item.line}</p>}
+                <p className="news-meta">
+                  {item.expertName} · {clockTime(item.foundAt)}
+                  <button
+                    type="button"
+                    className="btn quiet news-done"
+                    aria-label={`Clear ${item.title || 'this item'}`}
+                    onClick={() => void act(() => dismissNews(item.id))}
+                  >
+                    Clear
+                  </button>
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {checks.length > 0 && (
+        <ul className="news-checks">
+          {checks.map((check) => (
+            <li
+              key={check.scheduleId}
+              data-failed={check.lastFailed || check.missed ? '' : undefined}
+            >
+              {checkWords(check, now)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {problem && (
+        <p className="error-block" role="alert">
+          {problem}
+        </p>
       )}
     </section>
   );

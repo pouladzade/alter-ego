@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentTask, Approval } from '@alter-ego/shared';
-import { doneToday, needItems } from './homeDesk';
+import type { AgentTask, Approval, CheckState } from '@alter-ego/shared';
+import { checkWords, doneToday, needItems, newsLink } from './homeDesk';
 
 function task(overrides: Partial<AgentTask>): AgentTask {
   return {
@@ -110,5 +110,43 @@ describe('doneToday', () => {
       task({ id: `t${i}`, status: 'succeeded', finishedAt: `2026-12-17T1${i % 5}:00:00` }),
     );
     expect(doneToday(many, now, 4)).toHaveLength(4);
+  });
+});
+
+describe('checkWords', () => {
+  const check = (over: Partial<CheckState>): CheckState => ({
+    scheduleId: 's1',
+    expertId: 'email',
+    expertName: 'Email',
+    taskId: 'read',
+    taskTitle: 'Read email',
+    lastRunAt: null,
+    lastFailed: false,
+    missed: false,
+    ...over,
+  });
+  const now = Date.parse('2026-12-18T09:30:00');
+
+  it('says when it looked, failed, missed or never looked', () => {
+    expect(checkWords(check({}), now)).toBe('Email, read email: has not looked yet');
+    expect(checkWords(check({ lastRunAt: '2026-12-18T07:00:00' }), now)).toBe(
+      'Email, read email: looked at 07:00',
+    );
+    expect(checkWords(check({ lastRunAt: '2026-12-18T07:00:00', lastFailed: true }), now)).toBe(
+      'Email, read email: failed at 07:00',
+    );
+    expect(checkWords(check({ missed: true }), now)).toBe(
+      'Email, read email: missed, the computer was off',
+    );
+  });
+});
+
+describe('newsLink', () => {
+  it('opens only web addresses', () => {
+    expect(newsLink('https://mail.google.com/mail/u/0/#inbox/abc')).toBe(
+      'https://mail.google.com/mail/u/0/#inbox/abc',
+    );
+    expect(newsLink('javascript:alert(1)')).toBeNull();
+    expect(newsLink('http://mail.google.com/')).toBeNull();
   });
 });

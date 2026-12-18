@@ -1,6 +1,6 @@
 # 29 — Checks and connectors
 
-**Slices 1 to 3 are built on the server** (owner, 2026-12-17); the Home panel comes from the lead. The clone
+**Slices 1 to 3 are built** (planned with the owner 2026-12-17, built 2026-12-18), with "What's new" on Home. Open: whether the Gmail page gives a stable link per message. The clone
 looks at things regularly and tells the owner only what is new. Later it can also reach some services without
 the browser. The browser stays the main way to act.
 
