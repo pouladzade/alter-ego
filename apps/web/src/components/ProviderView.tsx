@@ -7,6 +7,7 @@ import { SECTIONS } from '../sections';
 import { ModelSettings } from './ModelSettings';
 import { ReportSettings } from './ReportSettings';
 import { SearchSettings } from './SearchSettings';
+import { SecretsSettings } from './SecretsSettings';
 import { VoiceSettings } from './VoiceSettings';
 import type {
   CandidateClaim,
@@ -148,6 +149,7 @@ export function ProviderView({ children }: { children?: ReactNode }) {
         <ThemeControl />
       </section>
 
+      <SecretsSettings />
       <ModelSettings />
       <ReportSettings />
       <SearchSettings />
