@@ -39,10 +39,10 @@ describe("the clone's identity", () => {
     expect(promptWith([]).startsWith('You are the central mind')).toBe(true);
   });
 
-  it('tells the browser agent whose hands it is, and never to lie about being software', () => {
+  it('tells the browser agent whose hands it is and to speak as the owner, never lying about being software', () => {
     const named = selfLine('t1', 'name = Ada Example');
     expect(named).toContain("Ada Example's digital clone");
-    expect(named).toContain("in Ada Example's name");
+    expect(named).toContain("introduce yourself with Ada Example's name");
     expect(named).toContain('Task id: t1.');
     expect(named).toContain('do not answer it: stop and report that question');
     expect(selfLine('t2', '')).toContain("the owner's digital clone");
