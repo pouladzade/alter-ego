@@ -61,6 +61,8 @@ export interface SessionRequest {
   masker?: SecretMasker;
   /** Whether the owner's vault is still open; once it is locked, nothing more is filled. */
   vaultOpen?: () => boolean;
+  /** Text of the task matched a saved password: the vault is locked until the owner opens it. */
+  onAlarm?: () => void;
 }
 
 /**
@@ -468,8 +470,13 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
       request.vaultOpen,
     );
     let exposed = false;
+    let alarmed = false;
     const endExposed = (): void => {
       exposed = true;
+      if (gate.alarm && !alarmed) {
+        alarmed = true;
+        request.onAlarm?.();
+      }
       // The hook's answer (continue: false) goes out first; closing now would cut it off.
       setImmediate(() => {
         try {

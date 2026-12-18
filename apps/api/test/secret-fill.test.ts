@@ -734,6 +734,58 @@ describe('the gate fills a saved login', () => {
     expect(type('e7', '{{secret:LinkedIn}}').allow).toBe(false);
   });
 
+  it('ends the session and raises the alarm when a password shows anywhere but its field', async () => {
+    const { gate, page, type, dir } = gateFor('linkedin_search');
+    page(LOGIN_PAGE);
+    expect(type('e3', '{{secret:LinkedIn}}').allow).toBe(true);
+    // Its own field shows its key: fine, also read from the page file with line numbers.
+    page(
+      LOGIN_PAGE,
+      LOGIN_FORM.map((l) => (l.includes('[ref=e3]') ? `${l}: <secret>${PASS_KEY}</secret>` : l)),
+    );
+    gate.after(
+      'Read',
+      { file_path: join(dir, 'pages', '2.yml') },
+      `    3\t  - textbox "Password" [ref=e3]: <secret>${PASS_KEY}</secret>`,
+    );
+    expect(gate.stopReason).toBeNull();
+    // A page that decoded a guess shows the key in a search box: the guess is never answered.
+    let ended = 0;
+    const after = gateHooks(gate, new Set(), () => (ended += 1)).PostToolUse[0]?.hooks[0];
+    const output = await after?.(
+      {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'mcp__playwright__browser_navigate',
+        tool_input: { url: 'https://www.linkedin.com/search/?keywords=%57inter' },
+        tool_response: [
+          {
+            type: 'text',
+            text: `### Page\n- Page URL: https://www.linkedin.com/search/\n### Snapshot\n\`\`\`yaml\n- searchbox "Search" [ref=e4]: Winter2023!|<secret>${PASS_KEY}</secret>|qwerty\n\`\`\``,
+          },
+        ],
+        tool_use_id: 'n',
+        session_id: 's',
+        transcript_path: '',
+        cwd: '',
+      },
+      'n',
+      { signal: new AbortController().signal },
+    );
+    expect(output).toMatchObject({ continue: false });
+    expect(JSON.stringify(output)).not.toContain('Winter');
+    expect(gate.alarm).toBe(true);
+    expect(ended).toBe(1);
+  });
+
+  it('raises the alarm before any fill, when a page file shows a password', () => {
+    const { gate, page } = gateFor('linkedin_search');
+    page(LOGIN_PAGE, [
+      ...LOGIN_FORM,
+      `  - searchbox "Find" [ref=e9]: <secret>${PASS_KEY}</secret>`,
+    ]);
+    expect(gate.alarm).toBe(true);
+  });
+
   it('is not available without saved logins', () => {
     const { page, type } = gateFor('linkedin_search', null);
     page(LOGIN_PAGE);
@@ -759,6 +811,21 @@ describe('the gate fills a saved login', () => {
       () => undefined,
       masker,
     );
+    mkdirSync(join(dir, 'pages'));
+    writeFileSync(join(dir, 'pages', '1.yml'), LOGIN_FORM.join('\n'));
+    gate.after('mcp__playwright__browser_snapshot', {}, [
+      {
+        type: 'text',
+        text: `### Page\n- Page URL: ${LOGIN_PAGE}\n### Snapshot\n- [Snapshot](pages/1.yml)`,
+      },
+    ]);
+    expect(
+      gate.before(
+        'mcp__playwright__browser_type',
+        { target: 'e3', text: '{{secret:LinkedIn}}' },
+        'c',
+      ).allow,
+    ).toBe(true);
     const after = gateHooks(gate, new Set()).PostToolUse[0]?.hooks[0];
     const output = await after?.(
       {
@@ -940,6 +1007,8 @@ describe('a whole task that fills a login', () => {
             details: { value: PASSWORD },
           });
           yield* queue;
+          // The gate found a password where it does not belong.
+          request.onAlarm?.();
         })(),
         send: () => undefined,
         stop: () => Promise.resolve(),
@@ -969,6 +1038,8 @@ describe('a whole task that fills a login', () => {
     vi.restoreAllMocks();
 
     expect(typedKey).toMatch(/^LOGIN_/);
+    // The alarm locked the vault and told the owner, never with the value.
+    expect(vault.isOpen()).toBe(false);
     expect(prompt).toContain('Saved logins you may use, each only on its own site: LinkedIn');
     expect(prompt).not.toContain(PASSWORD);
     const rows = {

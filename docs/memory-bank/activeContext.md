@@ -28,7 +28,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   (`continue: false`, output hidden); the relay kills the tool on a `tools/call` holding a password. A filled field
   showing anything but its redacted key ends it too (`checkFilledFields`); PIN and passcode boxes no longer take a
   password; errors keep only headings and their first line; the relay passes through only answers to its own
-  initialize/tools/list request ids; `--no-webmcp`. User names are not guess-checked (forms ask for the same email). A failed fill or an error with a value still returns
+  initialize/tools/list request ids; `--no-webmcp`. User names are not guess-checked (forms ask for the same email). A sixth review found guesses the page decodes
+  (%-encoded search URLs, letters typed one by one) and that the chat agent's `add_task` could binary-search with one
+  bit per task. Now the gate's `showsPassword` ends the session when a password key shows anywhere but the filled
+  field's own snapshot line (checked in every output, Read included, and page files), and `gate.alarm` makes the runner
+  call `SecretsService.lockForAlarm`: one bit per owner unlock. A failed fill or an error with a value still returns
   `continue: false` and closes the query on the next tick; `^` with `/m` matches after U+2028/U+2029/CR, so answers are normalized
   and those separators refused in every input; a vault locked mid-task now stops fills (`vaultOpen`). User names are
   masked case-insensitively; "Sign in with …" no longer counts as a sign-in button. Known limits: company websites still refuse sign-in ("needs an

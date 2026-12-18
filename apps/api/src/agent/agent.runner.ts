@@ -126,7 +126,7 @@ export class AgentRunner
     @Inject(SecretsService)
     private readonly secrets: Pick<
       SecretsService,
-      'logins' | 'isOpen' | 'valueForFill' | 'recordFill'
+      'logins' | 'isOpen' | 'valueForFill' | 'recordFill' | 'lockForAlarm'
     > | null = null,
   ) {}
 
@@ -435,6 +435,14 @@ export class AgentRunner
         recordFill: this.fillRecorder(taskId),
         masker,
         vaultOpen: () => this.secrets?.isOpen() ?? false,
+        onAlarm: () => {
+          this.secrets?.lockForAlarm(taskId);
+          this.agent.recordEvent(
+            'error',
+            'Text of this task matched a saved password. The vault is locked: look at this task before you open it again.',
+            { taskId },
+          );
+        },
         guard: {
           task,
           halted: () => {

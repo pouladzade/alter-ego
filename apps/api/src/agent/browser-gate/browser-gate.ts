@@ -32,6 +32,9 @@ import {
 } from './secret-fill';
 import type { GateLogin, RecordFill } from './secret-fill';
 
+const GUESS_REASON =
+  'Text of this task matched a saved password, so the task was stopped and the vault was locked.';
+
 export type Verdict =
   { allow: true; input?: Record<string, unknown> } | { allow: false; reason: string };
 
@@ -174,6 +177,8 @@ export class BrowserGate {
    * (a guess), or a login's field shows only a part of its value.
    */
   stopReason: string | null = null;
+  /** Whether the stop answers a guess: then the vault is locked until the owner opens it. */
+  alarm = false;
   private currentId = '';
 
   constructor(
@@ -227,8 +232,8 @@ export class BrowserGate {
     this.currentId = id;
     if (this.masker.holdsSecret(input)) {
       // Refusing alone would answer the guess; the session ends instead.
-      this.stopReason = 'The task typed a saved password itself, so it was stopped.';
-      return refuse(this.stopReason);
+      this.raiseAlarm();
+      return refuse(GUESS_REASON);
     }
     const fills = tool === `${PREFIX}browser_type` || tool === `${PREFIX}browser_fill_form`;
     if (!fills && hasPlaceholder(input)) {
@@ -264,6 +269,10 @@ export class BrowserGate {
   ): void {
     // Only a line feed starts a line: other line breaks inside typed or page text must not.
     const result = oneKindOfLineBreak(responseText(response));
+    if (!this.fillCalls.has(id) && this.showsPassword(result)) {
+      this.raiseAlarm();
+      return;
+    }
     const permitted = this.permitted !== null && this.permitted === id;
     this.permitted = permitted ? null : this.permitted;
     if (permitted && failed && /not found in the current page snapshot/i.test(result)) {
@@ -307,11 +316,48 @@ export class BrowserGate {
     // A partial snapshot hides what is around an element, so only complete ones count.
     const partial = input['target'] !== undefined || input['depth'] !== undefined;
     if (file !== undefined) {
-      this.learn(this.readPage(file));
+      const page = this.readPage(file);
+      if (this.showsPassword(page)) {
+        this.raiseAlarm();
+        return;
+      }
+      this.learn(page);
     } else if (inline !== undefined && !partial) {
       this.learn(inline);
     }
     this.checkFilledFields();
+  }
+
+  /**
+   * A saved password shows only where the browser tool typed it: as its key, in the
+   * field the gate filled. Anywhere else it answers a guess, however the page decoded
+   * it (a search address, letters typed one by one), so the output is never read.
+   */
+  private showsPassword(text: string): boolean {
+    const keys = this.logins
+      .filter((login) => login.part === 'secret' && login.key !== null)
+      .map((login) => login.key as string);
+    if (keys.length === 0) return false;
+    return text.split('\n').some((raw) => {
+      if (!keys.some((key) => raw.includes(key))) return false;
+      // A page file read with Read has a line number in front.
+      const line = raw.replace(/^\s*\d+(?:→|\t)/, '');
+      const node = parseSnapshot(line)[0];
+      const inner = /^<secret>(.*)<\/secret>$/.exec(node?.text.trim() ?? '')?.[1];
+      return !(
+        node !== undefined &&
+        node.role === 'textbox' &&
+        node.ref !== null &&
+        this.filledRefs.has(node.ref) &&
+        inner !== undefined &&
+        keys.includes(inner)
+      );
+    });
+  }
+
+  private raiseAlarm(): void {
+    this.alarm = true;
+    this.stopReason = GUESS_REASON;
   }
 
   /**
@@ -320,7 +366,16 @@ export class BrowserGate {
    * page that changes it leaves, and the session ends before the model reads it.
    */
   private checkFilledFields(): void {
-    for (const ref of this.filledRefs) {
+    // A password field drawn again under another reference is checked as well.
+    const fields = [...this.nodes.values()]
+      .filter(
+        (n) =>
+          n.role === 'textbox' &&
+          n.ref !== null &&
+          fieldTakes(normalize(`${n.name} ${n.placeholder}`), 'secret'),
+      )
+      .map((n) => n.ref as string);
+    for (const ref of this.hasFilled ? new Set([...this.filledRefs, ...fields]) : []) {
       const shown = this.nodes.get(ref)?.text.trim() ?? '';
       const inner = /^<secret>(.*)<\/secret>$/.exec(shown)?.[1] ?? shown;
       if (

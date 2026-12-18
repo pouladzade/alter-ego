@@ -288,6 +288,22 @@ export class SecretsService {
     });
   }
 
+  /**
+   * A task's text matched a saved password: a guess, or a page that echoed one. The
+   * vault locks, so no task gets a login again until the owner opens it.
+   */
+  lockForAlarm(taskId: string): void {
+    this.lockInternal();
+    this.auditLog.record({
+      actor: 'agent',
+      action: 'secrets.lock',
+      decision: 'allow',
+      targetType: 'vault',
+      targetId: null,
+      reason: `Text of task ${taskId} matched a saved password.`,
+    });
+  }
+
   /** Signing out locks the vault. */
   lockAtSignOut(): void {
     this.lockInternal();
