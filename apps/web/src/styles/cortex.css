@@ -94,7 +94,7 @@
 .command .sound-button,
 .command .switch,
 .command .menu-trigger {
-  min-height: 40px;
+  min-height: 36px;
   border: var(--border-width) solid var(--border-subtle);
   border-radius: 10px;
   background: var(--surface-raised);
@@ -109,13 +109,13 @@
 }
 
 .command .menu-trigger {
-  min-width: 40px;
+  min-width: 36px;
   justify-content: center;
   padding: 0;
 }
 
 .command .execution-button {
-  min-height: 40px;
+  min-height: 36px;
   border-radius: 10px;
 }
 
@@ -714,13 +714,34 @@
    answer scrolls, and the message box stays below it. */
 .home[data-talk] {
   --talk-room: 300px;
+  --core-size: clamp(170px, calc(100dvh - 620px), 280px);
+  padding-top: var(--space-2);
   grid-template-rows: auto auto minmax(0, 1fr);
   height: calc(100dvh - var(--header-h));
   min-height: 600px;
 }
 
 .home[data-talk] .home-core {
-  min-width: min(100%, 320px);
+  /* Smaller and lifted: the ball fills about two thirds of its canvas, so the
+     empty edge of the canvas can overlap its neighbours and the talk gets the room. */
+  width: var(--core-size);
+  min-width: 0;
+  margin-block: calc(var(--core-size) * -0.11);
+}
+
+.home[data-talk] .core-readout {
+  min-height: 0;
+  padding-block: 0 var(--space-1);
+}
+
+.home[data-talk] .core-readout h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.home[data-talk] .core-readout p {
+  margin-top: 2px;
+  font-size: var(--text-sm);
 }
 
 .home[data-talk] .talk {
@@ -731,6 +752,8 @@
 }
 
 .home[data-talk] .talk-log {
+  /* The conversation fills the column down to the message box, which stays at the bottom. */
+  flex: 1 1 auto;
   max-height: none;
   min-height: 0;
 }
@@ -1211,6 +1234,8 @@ input:-webkit-autofill:focus {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+  /* The brand sits on the same line as the top bar's title. */
+  margin-top: calc((var(--header-h) - var(--touch-target)) / 2 - var(--space-4));
   padding: 0 var(--space-2) var(--space-3);
 }
 
@@ -1692,10 +1717,7 @@ input:-webkit-autofill:focus {
 
 .home[data-waiting] {
   --talk-room: 420px;
-}
-
-.home[data-waiting] .home-core {
-  min-width: min(100%, 140px);
+  --core-size: clamp(120px, calc(100dvh - 760px), 200px);
 }
 
 /* The card below is what needs the owner, so the link to it is not repeated. */
