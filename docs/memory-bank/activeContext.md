@@ -17,8 +17,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   fill no find, screenshot, editing keys, slow typing, wait-for-text or Grep; no line breaks in non-typing inputs;
   `pageAddress` makes two address lines "unclear". A second review (2026-12-18) found four more holes, all fixed: Grep
   on the secrets file (moved out of the readable folder); the tool's error path is not redacted (`fill("value")` in its
-  call log) and PostToolUseFailure cannot rewrite, so a failed fill or an error holding a value closes the query
-  (`gateHooks` onExposed, `continue: false`); `^` with `/m` matches after U+2028/U+2029/CR, so answers are normalized
+  call log) and PostToolUseFailure cannot rewrite. A third review showed that closing the query inside the hook
+  drops its `continue: false` and leaves the CLI 2 s, so the fix is `tool-relay.ts`: Playwright MCP runs behind a stdio
+  relay that masks every JSON-RPC line and stderr line (values to `<secret>KEY</secret>`, pieces, form and double-JSON
+  writings; keys `LOGIN_S_`/`LOGIN_U_` say the part). A failed fill or an error with a value still returns
+  `continue: false` and closes the query on the next tick; `^` with `/m` matches after U+2028/U+2029/CR, so answers are normalized
   and those separators refused in every input; a vault locked mid-task now stops fills (`vaultOpen`). User names are
   masked case-insensitively; "Sign in with …" no longer counts as a sign-in button. Known limits: company websites still refuse sign-in ("needs an
   account"); Gmail's Google sign-in page is outside a Gmail task's site.

@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { createSdkMcpServer, query, tool } from '@anthropic-ai/claude-agent-sdk';
 import { randomBytes } from 'node:crypto';
-import { placeholderOf, secretsLine } from './browser-gate/secret-fill';
+import { loginKey, placeholderOf, secretsLine } from './browser-gate/secret-fill';
+import { browserToolDotenv } from './browser-gate/tool-relay';
 import type { GateLogin, RecordFill, SecretMasker, SessionLogin } from './browser-gate/secret-fill';
 import type { HookCallback, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
@@ -78,14 +80,6 @@ export function removeLeftSessions(dir: string = tmpdir()): void {
 }
 
 /** Reads a secrets file the way the browser tool does, to check every line before it is used. */
-function browserToolDotenv(): (text: string) => Record<string, string> {
-  const fromTool = createRequire(createRequire(__filename).resolve('@playwright/mcp/package.json'));
-  const utils = fromTool('playwright-core/lib/utilsBundle') as {
-    dotenv: { parse: (text: string) => Record<string, string> };
-  };
-  return (text) => utils.dotenv.parse(text);
-}
-
 /**
  * Writes the browser tool's secrets file for this session under random keys, in a
  * folder of its own outside the one the model may read (owner-only, deleted with the
@@ -105,7 +99,7 @@ export function prepareLogins(
       return { ...base, key: null, problem: login.problem };
     }
     masker?.add(login.name, login.part, login.value);
-    const key = `LOGIN_${randomBytes(12).toString('hex').toUpperCase()}`;
+    const key = loginKey(login.part, randomBytes(12).toString('hex').toUpperCase());
     const line = secretsLine(key, login.value);
     if (line === null || parse(line)[key] !== login.value) {
       return {
@@ -263,6 +257,15 @@ export interface SdkSessionOptions {
 export const BROWSER_ACTION_TIMEOUT_MS = 15_000;
 
 /** The browser tool installed with the app, always the exact version in package.json. */
+/** How to start the relay: the built file, or the source through tsx when running from source. */
+export function relayCommand(): string[] {
+  if (__filename.endsWith('.ts')) {
+    const tsx = createRequire(__filename).resolve('tsx');
+    return ['--import', pathToFileURL(tsx).href, join(__dirname, 'browser-gate', 'tool-relay.ts')];
+  }
+  return [join(__dirname, 'browser-gate', 'tool-relay.js')];
+}
+
 export function browserToolPath(): string {
   const manifest = createRequire(__filename).resolve('@playwright/mcp/package.json');
   return join(dirname(manifest), 'cli.js');
@@ -341,7 +344,7 @@ export function gateHooks(gate: BrowserGate, seen: Set<string>, onExposed: () =>
       // reads it. A fault in the check ends it too.
       let exposed = true;
       try {
-        exposed = gate.masker.size > 0 && gate.exposes(tool_use_id, error);
+        exposed = gate.exposes(tool_use_id, error);
       } catch {
         // stays true
       }
@@ -448,12 +451,14 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
     let exposed = false;
     const endExposed = (): void => {
       exposed = true;
-      // Ended at once, before the model is asked again.
-      try {
-        q.close();
-      } catch {
-        // already ended
-      }
+      // The hook's answer (continue: false) goes out first; closing now would cut it off.
+      setImmediate(() => {
+        try {
+          q.close();
+        } catch {
+          // already ended
+        }
+      });
     };
 
     input.push(request.prompt);
@@ -484,6 +489,9 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
           playwright: {
             command: process.execPath,
             args: [
+              // With logins, the tool runs behind the relay, which hides their values in
+              // everything it sends back, errors included, and hands it the secrets file.
+              ...(logins.file ? [...relayCommand(), logins.file] : []),
               browserToolPath(),
               '--cdp-endpoint',
               options.cdpEndpoint,
@@ -492,8 +500,6 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
               // Heavy pages such as Gmail need more than the default 5 seconds before a button can be clicked.
               '--timeout-action',
               String(BROWSER_ACTION_TIMEOUT_MS),
-              // The tool types a saved login by its key and hides the value in all it writes.
-              ...(logins.file ? ['--secrets', logins.file] : []),
             ],
           },
           alterego: createSdkMcpServer({ name: 'alterego', tools: [report, ask] }),

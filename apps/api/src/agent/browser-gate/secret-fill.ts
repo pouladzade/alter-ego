@@ -215,7 +215,12 @@ function writings(value: string): string[] {
   } catch {
     // A lone surrogate cannot be put in a link, so it is not written that way either.
   }
-  return [...new Set([value, json, singleQuoted, html, link, link.replace(/%20/g, '+')])];
+  // As a form sends it, and as JSON inside a JSON string.
+  const form = new URLSearchParams({ v: value }).toString().slice(2);
+  const twice = JSON.stringify(json).slice(1, -1);
+  return [
+    ...new Set([value, json, singleQuoted, html, link, link.replace(/%20/g, '+'), form, twice]),
+  ];
 }
 
 /**
@@ -242,6 +247,19 @@ interface Hidden {
 }
 
 /**
+ * The keys of the browser tool's secrets file: `LOGIN_U_<hex>` for a user name and
+ * `LOGIN_S_<hex>` for a password, so whatever reads the file knows which is which.
+ */
+export function loginKey(part: SecretPart, hex: string): string {
+  return `LOGIN_${part === 'username' ? 'U' : 'S'}_${hex}`;
+}
+
+/** Which part a key of the secrets file holds; a key of another shape counts as a password. */
+export function keyPart(key: string): SecretPart {
+  return key.startsWith('LOGIN_U_') ? 'username' : 'secret';
+}
+
+/**
  * Hides the values of this task's logins, in memory only, in any output: strings,
  * arrays and objects alike, returned as a copy of the same shape. A password is
  * hidden even in pieces; a user name only whole, as it may share words with
@@ -256,7 +274,11 @@ export class SecretMasker {
   }
 
   add(name: string, part: SecretPart, value: string): void {
-    const placeholder = placeholderOf(name, part);
+    this.addAs(placeholderOf(name, part), part, value);
+  }
+
+  /** Hides the value behind the given text. */
+  addAs(placeholder: string, part: SecretPart, value: string): void {
     const squeezed = value.replace(/\s+/g, '');
     if (squeezed === '') return;
     if (this.hidden.some((h) => h.placeholder === placeholder && h.value === squeezed)) return;
@@ -286,15 +308,9 @@ export class SecretMasker {
     });
   }
 
-  /** True when the text holds a whole value or a key: an answer the model must never read. */
+  /** True when the text holds a value, a piece of a password or a key. */
   exposes(text: string): boolean {
-    return [
-      ...this.keys,
-      ...this.hidden.flatMap((h) => h.patterns.map((pattern) => ({ pattern }))),
-    ].some(({ pattern }) => {
-      pattern.lastIndex = 0;
-      return pattern.test(text);
-    });
+    return this.maskText(text) !== text;
   }
 
   maskText(text: string): string {

@@ -26,7 +26,15 @@ import {
   siteHost,
 } from '../src/agent/browser-gate/secret-fill';
 import type { GateLogin, RecordFill } from '../src/agent/browser-gate/secret-fill';
-import { gateHooks, prepareLogins, removeLeftSessions } from '../src/agent/agent-session';
+import {
+  browserToolPath,
+  gateHooks,
+  prepareLogins,
+  relayCommand,
+  removeLeftSessions,
+} from '../src/agent/agent-session';
+import { maskLine, relayMasker } from '../src/agent/browser-gate/tool-relay';
+import { spawn } from 'node:child_process';
 import type { AgentSession, SessionEvent, SessionFactory } from '../src/agent/agent-session';
 import { buildTaskPrompt, loginsPart } from '../src/agent/agent-prompt';
 import { AgentRunner } from '../src/agent/agent.runner';
@@ -183,6 +191,81 @@ describe('the masker', () => {
   });
 });
 
+describe('the relay in front of the browser tool', () => {
+  const key = 'LOGIN_S_ABC';
+  const userKey = 'LOGIN_U_DEF';
+
+  it('hides a value however a message escapes or cuts it', () => {
+    const masker = relayMasker({ [key]: PASSWORD, [userKey]: USERNAME });
+    const error = {
+      jsonrpc: '2.0',
+      id: 3,
+      result: {
+        isError: true,
+        content: [
+          {
+            type: 'text',
+            text: `### Error\nCall log:\n  fill("${PASSWORD}")\n  <input value="${PASSWORD.slice(0, 7)}…">\n${JSON.stringify(JSON.stringify(PASSWORD))}\n${new URLSearchParams({ p: PASSWORD }).toString()}\nas ${USERNAME.toUpperCase()}`,
+          },
+        ],
+      },
+    };
+    const shown = maskLine(JSON.stringify(error), masker);
+    expect(JSON.parse(shown)).toMatchObject({ id: 3, result: { isError: true } });
+    for (const piece of [PASSWORD.slice(0, 4), PASSWORD.slice(-4), 'Made', USERNAME, 'made.up']) {
+      expect(shown.toLowerCase()).not.toContain(piece.toLowerCase());
+    }
+    expect(shown).toContain(`<secret>${key}</secret>`);
+    expect(shown).toContain(`<secret>${userKey}</secret>`);
+    // A user name is hidden only whole: its domain stays readable elsewhere.
+    expect(maskLine('mail boss@example.test', masker)).toBe('mail boss@example.test');
+    expect(maskLine(`not json ${PASSWORD}`, masker)).toBe(`not json <secret>${key}</secret>`);
+  });
+
+  it('runs the tool with the secrets file and lets no value out, errors and logs included', async () => {
+    const dir = folder('alter-ego-relay-');
+    const secrets = join(dir, 'logins.env');
+    writeFileSync(secrets, `${key}='${PASSWORD}'\n`, { mode: 0o600 });
+    const fake = join(dir, 'fake-tool.cjs');
+    writeFileSync(
+      fake,
+      `const value = ${JSON.stringify(PASSWORD)};
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id } = JSON.parse(line);
+  process.stderr.write('typing ' + value + '\\n');
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result: { isError: true,
+    content: [{ type: 'text', text: '### Error\\nCall log:\\n  fill(' + JSON.stringify(value) + ')' }] } }) + '\\n');
+  process.stdout.write(JSON.stringify({ args: process.argv.slice(2) }) + '\\n');
+  process.exit(0);
+});`,
+    );
+    const child = spawn(process.execPath, [...relayCommand(), secrets, fake, '--headless'], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    child.stderr.on('data', (chunk: Buffer) => (err += chunk.toString()));
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/call' })}\n`);
+    const code = await new Promise<number | null>((done) => child.on('close', done));
+    expect(code).toBe(0);
+    expect(out + err).not.toContain('Made-up');
+    expect(out + err).not.toContain('7731');
+    expect(out).toContain(`<secret>${key}</secret>`);
+    expect(err).toContain(`typing <secret>${key}</secret>`);
+    const lines = out
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(lines[0]).toMatchObject({ id: 7 });
+    expect(lines[1]).toEqual({ args: ['--headless', '--secrets', secrets] });
+  }, 20_000);
+
+  it('points at the real browser tool', () => {
+    expect(statSync(browserToolPath()).isFile()).toBe(true);
+  });
+});
+
 describe('the secrets file of the browser tool', () => {
   it('carries every value exactly, owner-only, under random keys', () => {
     const dir = folder('alter-ego-fill-file-');
@@ -201,7 +284,7 @@ describe('the secrets file of the browser tool', () => {
     expect(statSync(file ?? '').mode & 0o777).toBe(0o600);
     const text = readFileSync(file ?? '', 'utf8');
     expect(text).toContain(PASSWORD);
-    expect(gate[0]?.key).toMatch(/^LOGIN_[0-9A-F]{24}$/);
+    expect(gate[0]?.key).toMatch(/^LOGIN_S_[0-9A-F]{24}$/);
     expect(JSON.stringify(gate)).not.toContain(PASSWORD);
     // A value with every quote cannot be written exactly; it is left out, with a reason.
     expect(gate[1]?.key).toBeNull();
@@ -625,9 +708,14 @@ describe('the gate fills a saved login', () => {
     ).toBe(true);
     expect(await fail('f', 'Timeout 15000ms exceeded.')).toMatchObject({ continue: false });
     expect(ended).toBe(1);
+    // A piece of the value in any other error ends it too.
+    expect(await fail('p', `<input value="${PASSWORD.slice(0, 6)}">`)).toMatchObject({
+      continue: false,
+    });
+    expect(ended).toBe(2);
     // Any other error that quotes the value ends it as well.
     expect(await fail('b', `Call log:\n  fill("${PASSWORD}")`)).toMatchObject({ continue: false });
-    expect(ended).toBe(2);
+    expect(ended).toBe(3);
   });
 });
 
