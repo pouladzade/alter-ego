@@ -19,7 +19,7 @@ import {
   tableCsv,
   unclearText,
 } from './reports';
-import { expertHash, parseExpertHash } from './route';
+import { EXPERT_TABS, TAB_GROUPS, expertHash, parseExpertHash, shownGroups } from './route';
 
 const root = resolve(__dirname, '../../../..');
 function schema(path: string): ExpertField {
@@ -387,5 +387,27 @@ describe('withoutEmpty', () => {
     expect(withoutEmpty(errors, { to: 'ada', subject: '', items: [] })).toEqual({
       to: 'is not an address',
     });
+  });
+});
+
+describe('shownGroups', () => {
+  it('puts every tab into one of five groups', () => {
+    const all = TAB_GROUPS.flatMap((g) => [...g.tabs]);
+    expect([...all].sort()).toEqual([...EXPERT_TABS].sort());
+    expect(TAB_GROUPS).toHaveLength(5);
+  });
+
+  it('leaves out groups the expert has nothing for and opens the group of the tab', () => {
+    const { groups, open } = shownGroups(
+      ['start', 'rules', 'limits', 'permissions', 'activity', 'file'],
+      'limits',
+    );
+    expect(groups.map((g) => g.id)).toEqual(['work', 'rules', 'file']);
+    expect(open?.id).toBe('rules');
+    expect(open?.tabs).toEqual(['rules', 'limits', 'permissions']);
+  });
+
+  it('opens the first group for a tab the expert does not have', () => {
+    expect(shownGroups(['rules', 'file'], 'start').open?.id).toBe('rules');
   });
 });
