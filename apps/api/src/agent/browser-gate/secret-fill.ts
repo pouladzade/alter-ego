@@ -162,7 +162,8 @@ export const SIGN_IN_BUTTON =
   /^(sign ?in|log ?in|login|anmelden|einloggen)\b(?!.*\b(with|mit|using|via)\b)/;
 
 /** Labels of a field a password goes into, and of one a user name goes into. */
-const PASSWORD_FIELD = /\b(password|passwort|kennwort|passphrase|passcode|pin)\b/i;
+// Not a PIN or passcode box: one shorter than the value would keep, and show, its start.
+const PASSWORD_FIELD = /\b(password|passwort|kennwort|passphrase)\b/i;
 const USERNAME_FIELD =
   /\b(e-?mail|user ?name|user|login|log in|sign in|account|benutzer(name)?|anmeldename|phone|telefon|identifier)\b/i;
 
@@ -239,6 +240,8 @@ interface Hidden {
   patterns: RegExp[];
   /** The longest writing, so that a longer value is hidden before a shorter one inside it. */
   length: number;
+  /** A password, which the model must never be able to guess at. */
+  secret: boolean;
 }
 
 /**
@@ -247,6 +250,11 @@ interface Hidden {
  */
 export function loginKey(part: SecretPart, hex: string): string {
   return `LOGIN_${part === 'username' ? 'U' : 'S'}_${hex}`;
+}
+
+/** Which part a key of the secrets file holds; a key of another shape counts as a password. */
+export function keyPart(key: string): SecretPart {
+  return key.startsWith('LOGIN_U_') ? 'username' : 'secret';
 }
 
 /**
@@ -267,11 +275,11 @@ export class SecretMasker {
   }
 
   add(name: string, part: SecretPart, value: string): void {
-    this.addAs(placeholderOf(name, part), value);
+    this.addAs(placeholderOf(name, part), value, part);
   }
 
   /** Hides the value behind the given text. */
-  addAs(placeholder: string, value: string): void {
+  addAs(placeholder: string, value: string, part: SecretPart = 'secret'): void {
     const squeezed = value.replace(/\s+/g, '');
     if (squeezed === '') return;
     if (this.hidden.some((h) => h.placeholder === placeholder && h.value === squeezed)) return;
@@ -281,6 +289,7 @@ export class SecretMasker {
       value: squeezed,
       patterns: forms.map(spaced),
       length: Math.max(...forms.map((form) => form.length)),
+      secret: part === 'secret',
     });
     this.hidden.sort((a, b) => b.length - a.length);
   }
@@ -291,6 +300,32 @@ export class SecretMasker {
       pattern: new RegExp(`(?:<secret>)?${escapeRegExp(key)}(?:</secret>)?`, 'g'),
       placeholder,
     });
+  }
+
+  /**
+   * True when some text in the value holds a whole password. The model does not know
+   * one, so such text is a guess, and a guess must never be answered: the masker would
+   * show which one was right.
+   */
+  holdsSecret(value: unknown, depth = 0): boolean {
+    if (typeof value === 'string') {
+      return this.hidden.some(
+        (entry) =>
+          entry.secret &&
+          entry.patterns.some((pattern) => {
+            pattern.lastIndex = 0;
+            return pattern.test(value);
+          }),
+      );
+    }
+    if (depth > 40) return true;
+    if (Array.isArray(value)) return value.some((item) => this.holdsSecret(item, depth + 1));
+    if (value !== null && typeof value === 'object') {
+      return Object.entries(value as Record<string, unknown>).some(
+        ([key, item]) => this.holdsSecret(key, depth + 1) || this.holdsSecret(item, depth + 1),
+      );
+    }
+    return false;
   }
 
   /** True when the text holds a value or a key. */

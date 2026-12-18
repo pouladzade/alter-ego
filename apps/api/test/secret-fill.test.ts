@@ -225,7 +225,9 @@ describe('the relay in front of the browser tool', () => {
       '{"id":1,"result":{"content":[]}}',
     );
     const tools = '{"id":2,"result":{"tools":[{"name":"browser_type","description":"content"}]}}';
-    expect(maskLine(tools, named)).toBe(tools);
+    // Only the answer to the tool's own list request passes unchanged, never a look-alike.
+    expect(maskLine(tools, named, new Set([2]))).toBe(tools);
+    expect(maskLine(tools, named)).toContain(`"description":"<secret>${key}</secret>"`);
     expect(maskLine('mail boss@example.test', masker)).toBe('mail boss@example.test');
     expect(maskLine(`not json ${PASSWORD}`, masker)).toBe(`not json <secret>${key}</secret>`);
   });
@@ -248,7 +250,11 @@ describe('the relay in front of the browser tool', () => {
       (JSON.parse(maskLine(JSON.stringify(error), masker)) as typeof error).result.content[0]
         ?.text ?? '';
     expect(text).toBe(
-      '### Error\nTimeoutError: locator.click: Timeout 15000ms exceeded.\n  1) <element>\nCall log: (left out)',
+      '### Error\nTimeoutError: locator.click: Timeout 15000ms exceeded.\n(the rest is left out)',
+    );
+    // Text an error quotes after its first line is left out too, with or without an element.
+    expect(withoutElements(`Error: <input value="Made">\nexpected "${PASSWORD.slice(0, 8)}"`)).toBe(
+      'Error: <element>\n(the rest is left out)',
     );
     expect(withoutElements('a < b and 2<3')).toBe('a < b and 2<3');
   });
@@ -282,7 +288,7 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     expect(code).toBe(0);
     expect(out + err).not.toContain('Made-up');
     expect(out + err).not.toContain('7731');
-    expect(out).toContain('Call log: (left out)');
+    expect(out).toContain('(the rest is left out)');
     expect(err).toContain(`typing <secret>${key}</secret>`);
     const lines = out
       .trim()
@@ -290,6 +296,33 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
       .map((line) => JSON.parse(line) as Record<string, unknown>);
     expect(lines[0]).toMatchObject({ id: 7 });
     expect(lines[1]).toEqual({ args: ['--headless', '--secrets', secrets] });
+  }, 20_000);
+
+  it('ends the tool when a step holds a saved password, so a guess gets no answer', async () => {
+    const dir = folder('alter-ego-relay-guess-');
+    const secrets = join(dir, 'logins.env');
+    writeFileSync(secrets, `${key}='${PASSWORD}'\n`, { mode: 0o600 });
+    const fake = join(dir, 'echo-tool.cjs');
+    writeFileSync(
+      fake,
+      `require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: JSON.parse(line).id, result: { content: [] } }) + '\\n');
+});`,
+    );
+    const child = spawn(process.execPath, [...relayCommand(), secrets, fake], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let out = '';
+    child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()));
+    const call = (id: number, text: string) =>
+      `${JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'browser_type', arguments: { text } } })}\n`;
+    child.stdin.write(call(1, 'harmless'));
+    await new Promise((done) => setTimeout(done, 1500));
+    child.stdin.write(call(2, `123456 ${PASSWORD.toLowerCase()} qwerty`));
+    const code = await new Promise<number | null>((done) => child.on('close', done));
+    expect(code).toBe(1);
+    expect(out).toContain('"id":1');
+    expect(out).not.toContain('"id":2');
   }, 20_000);
 
   it('points at the real browser tool', () => {
@@ -640,6 +673,65 @@ describe('the gate fills a saved login', () => {
     const { page, type } = gateFor('linkedin_search');
     page(LOGIN_PAGE, [...LOGIN_FORM.slice(0, -1), '  - button "Sign in with Google" [ref=e6]']);
     expect(type('e3', '{{secret:LinkedIn}}').allow).toBe(false);
+  });
+
+  it('ends the session when the model types a saved password: a guess gets no answer', async () => {
+    const { gate, page, type } = gateFor('linkedin_search');
+    gate.masker.add('LinkedIn', 'secret', PASSWORD);
+    gate.masker.add('LinkedIn', 'username', USERNAME);
+    page(LOGIN_PAGE);
+    // A user name is no secret: a form may ask for the same email address.
+    expect(type('e4', USERNAME).allow).toBe(true);
+    expect(gate.stopReason).toBeNull();
+    let ended = 0;
+    const before = gateHooks(gate, new Set(), () => (ended += 1)).PreToolUse[0]?.hooks[0];
+    const answer = await before?.(
+      {
+        hook_event_name: 'PreToolUse',
+        tool_name: 'mcp__playwright__browser_type',
+        tool_input: { target: 'e4', text: `123456|${PASSWORD.toLowerCase()}|qwerty` },
+        tool_use_id: 'g',
+        session_id: 's',
+        transcript_path: '',
+        cwd: '',
+      },
+      'g',
+      { signal: new AbortController().signal },
+    );
+    expect(answer).toMatchObject({
+      continue: false,
+      hookSpecificOutput: { permissionDecision: 'deny' },
+    });
+    expect(ended).toBe(1);
+    expect(JSON.stringify(answer)).not.toContain('Made');
+  });
+
+  it('ends the session when a login field shows only a part of its value', () => {
+    const shows = (value: string) => {
+      const { gate, page, type } = gateFor('linkedin_search');
+      page(LOGIN_PAGE);
+      expect(type('e3', '{{secret:LinkedIn}}').allow).toBe(true);
+      const lines = LOGIN_FORM.map((line) =>
+        line.includes('[ref=e3]') ? `${line}: ${value}` : line,
+      );
+      page(LOGIN_PAGE, lines);
+      return gate.stopReason;
+    };
+    expect(shows(`<secret>${PASS_KEY}</secret>`)).toBeNull();
+    expect(shows('••••••')).toBeNull();
+    expect(shows(PASSWORD.slice(0, 6))).toContain('only a part of a saved login');
+  });
+
+  it('never types a password into a PIN or passcode box, which may keep only its start', () => {
+    const { page, type } = gateFor('linkedin_search');
+    page(LOGIN_PAGE, [
+      '- main [ref=e1]:',
+      '  - textbox "PIN" [ref=e3]',
+      '  - textbox "Passcode" [ref=e7]',
+      '  - button "Sign in" [ref=e6]',
+    ]);
+    expect(type('e3', '{{secret:LinkedIn}}').allow).toBe(false);
+    expect(type('e7', '{{secret:LinkedIn}}').allow).toBe(false);
   });
 
   it('is not available without saved logins', () => {

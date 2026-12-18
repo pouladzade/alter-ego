@@ -137,7 +137,10 @@ messages, so when a task has logins it runs behind a relay
 (`apps/api/src/agent/browser-gate/tool-relay.ts`) that hides them, however escaped,
 in every message the tool sends back, and leaves the call log and element previews out of its errors,
 where a value could be cut. Only whole values are hidden: hiding a piece would tell the agent, which can
-type any text and see it come back, which pieces a value holds. After a fill, nothing but the placeholder
+type any text and see it come back, which pieces a value holds. Hiding a whole value would still answer a
+guess, so a step that holds a saved password ends the session unanswered (the gate, and the relay before
+the tool sees it), and so does a login field that shows only a part of its value. Pages may not add tools
+of their own (`--no-webmcp`). After a fill, nothing but the placeholder
 may be typed into the login's field, so no part of it can be left to read. As a second safeguard, a fill that fails, or an error that still
 holds a value, ends the session. Line and paragraph separators are refused in every step and count as spaces when the gate reads an
 answer, so typed text cannot pose as the page address. While the vault is locked, also when it is locked

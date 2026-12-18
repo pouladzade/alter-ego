@@ -121,7 +121,7 @@ export function prepareLogins(
 }
 
 const EXPOSED_MESSAGE =
-  'A login step failed in a way that could show the saved value, so the task was stopped before it was read.';
+  'A step could have shown a saved login, so the task was stopped before it was read.';
 
 export type SessionFactory = (request: SessionRequest) => AgentSession;
 export const SESSION_FACTORY = Symbol('AGENT_SESSION_FACTORY');
@@ -303,7 +303,12 @@ export function gateHooks(gate: BrowserGate, seen: Set<string>, onExposed: () =>
       verdict = { allow: false, reason: 'This step could not be checked, so it was not done.' };
     }
     seen.add(event.tool_use_id);
+    const stop = gate.stopReason;
+    if (stop !== null) {
+      onExposed();
+    }
     return Promise.resolve({
+      ...(stop === null ? {} : { continue: false, stopReason: stop }),
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
         permissionDecision: verdict.allow ? 'allow' : 'deny',
@@ -319,6 +324,18 @@ export function gateHooks(gate: BrowserGate, seen: Set<string>, onExposed: () =>
         gate.after(tool_name, inputOf(tool_input), tool_response, tool_use_id);
       } catch {
         // What the gate could not read it does not know; the next step on it is refused.
+      }
+      const stop = gate.stopReason;
+      if (stop !== null) {
+        onExposed();
+        return Promise.resolve({
+          continue: false,
+          stopReason: stop,
+          hookSpecificOutput: {
+            hookEventName: 'PostToolUse',
+            updatedToolOutput: `This output is hidden. ${stop}`,
+          },
+        });
       }
       if (gate.masker.size > 0) {
         // What the model reads back never holds a filled value. A fault hides it all.
@@ -348,11 +365,13 @@ export function gateHooks(gate: BrowserGate, seen: Set<string>, onExposed: () =>
       } catch {
         // stays true
       }
-      if (exposed) {
+      if (exposed || gate.stopReason !== null) {
         onExposed();
         return Promise.resolve({
           continue: false,
-          stopReason: 'A login step failed; the task was stopped to keep the login hidden.',
+          stopReason:
+            gate.stopReason ??
+            'A login step failed; the task was stopped to keep the login hidden.',
         });
       }
     }
@@ -497,6 +516,8 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
               options.cdpEndpoint,
               '--output-dir',
               pages,
+              // A page may not add tools of its own, whose names and descriptions it would write.
+              '--no-webmcp',
               // Heavy pages such as Gmail need more than the default 5 seconds before a button can be clicked.
               '--timeout-action',
               String(BROWSER_ACTION_TIMEOUT_MS),
@@ -532,13 +553,13 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
           }
         }
         if (exposed) {
-          yield { kind: 'error', message: EXPOSED_MESSAGE };
+          yield { kind: 'error', message: gate.stopReason ?? EXPOSED_MESSAGE };
         }
       } catch (error) {
         yield {
           kind: 'error',
           message: exposed
-            ? EXPOSED_MESSAGE
+            ? (gate.stopReason ?? EXPOSED_MESSAGE)
             : gate.masker.maskText(error instanceof Error ? error.message : String(error)),
         };
       } finally {

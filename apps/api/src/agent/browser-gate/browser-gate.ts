@@ -169,6 +169,11 @@ export class BrowserGate {
   private readonly fillCalls = new Set<string>();
   /** The fields that hold a login: typing into one could leave a part of it to read. */
   private readonly filledRefs = new Set<string>();
+  /**
+   * Set when the session must end before the model reads on: it typed a saved password
+   * (a guess), or a login's field shows only a part of its value.
+   */
+  stopReason: string | null = null;
   private currentId = '';
 
   constructor(
@@ -220,6 +225,11 @@ export class BrowserGate {
       return refuse(halted);
     }
     this.currentId = id;
+    if (this.masker.holdsSecret(input)) {
+      // Refusing alone would answer the guess; the session ends instead.
+      this.stopReason = 'The task typed a saved password itself, so it was stopped.';
+      return refuse(this.stopReason);
+    }
     const fills = tool === `${PREFIX}browser_type` || tool === `${PREFIX}browser_fill_form`;
     if (!fills && hasPlaceholder(input)) {
       return refuse(
@@ -300,6 +310,27 @@ export class BrowserGate {
       this.learn(this.readPage(file));
     } else if (inline !== undefined && !partial) {
       this.learn(inline);
+    }
+    this.checkFilledFields();
+  }
+
+  /**
+   * A field that holds a login shows the whole value, which the browser tool has hidden,
+   * or nothing. Anything else is a part of it, as a field shorter than the value or a
+   * page that changes it leaves, and the session ends before the model reads it.
+   */
+  private checkFilledFields(): void {
+    for (const ref of this.filledRefs) {
+      const shown = this.nodes.get(ref)?.text.trim() ?? '';
+      const inner = /^<secret>(.*)<\/secret>$/.exec(shown)?.[1] ?? shown;
+      if (
+        shown !== '' &&
+        !this.isKey(inner) &&
+        parsePlaceholder(inner) === null &&
+        !/^[•●*·]+$/.test(shown)
+      ) {
+        this.stopReason = 'A field shows only a part of a saved login, so the task was stopped.';
+      }
     }
   }
 
