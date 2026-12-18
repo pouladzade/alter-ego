@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { createSdkMcpServer, query, tool } from '@anthropic-ai/claude-agent-sdk';
+import type { SecretMasker, TaskSecrets } from './browser-gate/secret-fill';
 import type { HookCallback, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { ASK_TOOL, REPORT_TOOL } from './agent-prompt';
@@ -48,6 +49,10 @@ export interface SessionRequest {
   onReport: (report: { ok: boolean; summary: string; warning: boolean; details: unknown }) => void;
   /** Called when the agent asks the owner a question; returns what the agent is told now. */
   onAsk?: (question: string) => string;
+  /** The saved logins this task may fill in on their own sites. */
+  secrets?: TaskSecrets | null;
+  /** Hides filled values; the runner masks its event log with the same one. */
+  masker?: SecretMasker;
 }
 
 export type SessionFactory = (request: SessionRequest) => AgentSession;
@@ -234,6 +239,18 @@ export function gateHooks(gate: BrowserGate, seen: Set<string>) {
     if (event.hook_event_name === 'PostToolUse') {
       const { tool_name, tool_input, tool_response, tool_use_id } = event;
       gate.after(tool_name, inputOf(tool_input), tool_response, tool_use_id);
+      if (gate.masker.size > 0) {
+        // What the model reads back never holds a filled value. A fault hides it all.
+        let shown: unknown;
+        try {
+          shown = gate.mask(tool_response);
+        } catch {
+          shown = 'This output could not be checked, so it is hidden.';
+        }
+        return Promise.resolve({
+          hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: shown },
+        });
+      }
     } else if (event.hook_event_name === 'PostToolUseFailure') {
       const { tool_name, tool_input, error, tool_use_id } = event;
       gate.after(tool_name, inputOf(tool_input), error, tool_use_id, true);
@@ -321,6 +338,8 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
       workDir,
       [longOutput],
       layOut(workDir, request.files ?? []),
+      request.secrets ?? null,
+      request.masker,
     );
 
     input.push(request.prompt);
@@ -378,7 +397,8 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
             };
             return;
           }
-          for (const event of translate(message)) {
+          // Masked whole, before any text is cut short, so no piece of a value is left.
+          for (const event of translate(gate.mask(message))) {
             yield event;
             // One task per session: it ends with the turn, unless there is something more to say to it.
             if (event.kind === 'result' && (!event.ok || input.empty)) {

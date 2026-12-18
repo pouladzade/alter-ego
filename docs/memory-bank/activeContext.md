@@ -5,6 +5,17 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-18)
 
+- **Saved logins in the browser (2026-12-18, `tasks/22-fill-secrets-on-their-own-site.md`, Phase 4 slice 2):**
+  placeholders `{{secret:NAME}}` / `{{secret:NAME|username}}` in `browser_type` and `browser_fill_form` only;
+  `BrowserGate.fillLogin` checks open vault, one entry with a site, https page on its host or a subdomain, and a
+  sign-in field by its label (stricter than the spec: a password only into a password field, a user name only
+  into an email/user field, so it can never land in a message body). `SecretMasker` hides every filled value
+  (also JSON-, JS-, URL- and HTML-escaped, whitespace-insensitive, and cut off at the end) in PostToolUse
+  `updatedToolOutput`, in each SDK message before it is cut to 300 characters, and in the runner's events,
+  reports and questions. `SecretsService.logins/isOpen/valueForFill/recordFill`; AgentModule imports SecretsModule.
+  Known limit: a PostToolUseFailure error text cannot be rewritten for the model (Playwright fill errors name
+  the call, not the value); the event log still masks it. Fills on a company website are still refused there,
+  because its sign-in buttons count as "needs an account". Begun as a Cline task; built by the lead.
 - **Identity (2026-12-18):** the clone had no self; every chat turn now opens with its character
   (`packages/shared/src/character.ts`, owner-editable under About you, stored in `agent_settings.character`,
   migration 22) and the owner's name from the answers (`name = …`). The browser agent gets `selfLine`, which since

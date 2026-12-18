@@ -217,6 +217,63 @@ export class SecretsService {
     return value;
   }
 
+  /* -------------------------------------------------------------------- */
+  /* For the browser agent: a saved login is filled in on its own site.    */
+  /* tasks/22. No owner context: the runner acts for the owner's own task. */
+  /* -------------------------------------------------------------------- */
+
+  /** Every entry that has a site: names and sites only, readable while locked. */
+  logins(): { name: string; site: string }[] {
+    return this.repo
+      .list()
+      .flatMap((record) => (record.site ? [{ name: record.name, site: record.site }] : []));
+  }
+
+  isOpen(): boolean {
+    return this.key !== null;
+  }
+
+  /**
+   * The password or user name of the one entry with this name (compared case-insensitively),
+   * for the browser to type. Null while locked, when there is no single such entry, or when the
+   * part is empty. The fill itself is audited by `recordFill`.
+   */
+  valueForFill(name: string, part: 'secret' | 'username'): string | null {
+    if (this.key === null) {
+      return null;
+    }
+    const wanted = name.trim().toLowerCase();
+    const found = this.repo.list().filter((r) => r.name.trim().toLowerCase() === wanted);
+    const record = found.length === 1 ? found[0] : undefined;
+    if (!record) {
+      return null;
+    }
+    const value = openValue(this.key, record.id, record.nonce, record.ciphertext);
+    const out = part === 'username' ? value?.username : value?.secret;
+    return out ? out : null;
+  }
+
+  /** One audit row per fill, allowed or refused, with where and for which task; never a value. */
+  recordFill(fill: {
+    name: string;
+    host: string;
+    taskId: string;
+    allowed: boolean;
+    reason: string;
+  }): void {
+    const wanted = fill.name.trim().toLowerCase();
+    const record = this.repo.list().find((r) => r.name.trim().toLowerCase() === wanted);
+    const where = `${fill.name} on ${fill.host || 'no page'} for task ${fill.taskId}`;
+    this.auditLog.record({
+      actor: 'agent',
+      action: 'secrets.fill',
+      decision: fill.allowed ? 'allow' : 'deny',
+      targetType: 'vault_secret',
+      targetId: record?.id ?? null,
+      reason: fill.allowed ? where : `${where}: ${fill.reason}`.slice(0, 500),
+    });
+  }
+
   /**
    * Sign-in opens the vault in the background: the passphrase was already
    * verified by authentication, so this must never slow or fail the sign-in.

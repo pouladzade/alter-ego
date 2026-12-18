@@ -120,6 +120,16 @@ give the OK.
 Only one task runs at a time. A blocked submission does not hold up reads
 queued behind it.
 
+## Saved logins
+
+A task may sign in with a login saved under Settings, Passwords and secrets. The task's instructions
+name the saved logins whose site belongs to the task, names and sites only. The agent types
+`{{secret:NAME|username}}` and `{{secret:NAME}}`, each alone in its field; the gate fills in the value
+only on the login's own site and only in a sign-in field (`apps/api/src/agent/browser-gate/secret-fill.ts`),
+and hides every filled value in what the agent reads back and in everything the app records. A
+placeholder anywhere else is refused, and so is pressing Enter with it. While the vault is locked the
+agent reports that it must be opened. Specification: `tasks/22-fill-secrets-on-their-own-site.md`.
+
 ## Live timeline and chat
 
 The board's Live panel shows every agent step as a timeline: owner messages

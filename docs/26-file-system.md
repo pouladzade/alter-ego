@@ -441,6 +441,8 @@ The secrets vault starts empty.
 
 **Built, slice 2 (server):** passwords and secrets are sealed with the vault key in the database (`vault_secret`), set up with the owner's sign-in passphrase and opened by that passphrase or the printed recovery code, and served by the routes in [15](15-api-tool-contracts.md). Only names are readable; a value is bound to its row and never appears in the database bytes, the audit log or the app log. Backups include the wrapped `keys/keyring.json`, so a restored backup can still open its secrets.
 
+**Built, slice 2 (browser):** the browser agent signs in with a saved login without seeing it. It types `{{secret:NAME}}` or `{{secret:NAME|username}}`; the gate puts the value in just before the browser types it, only when the vault is open, the page is `https:` on the login's own host or a subdomain of it, and the field is the password field (or the user name or email field) of a sign-in form, never a search box or a message. Values shorter than 6 characters (user names 3) are refused. Every value filled is hidden again in whatever comes back to the model, in the task's timeline, its result and the audit log, also when written in code, in a link, in HTML or cut short; Grep is refused after a fill. Each fill is audited as `secrets.fill` and shown in the timeline, never with the value ([20](20-browser-agent.md)).
+
 **Left out of version 1:** merging clones, signatures, synchronising two laptops, photo and
 video gatekeepers (they come with media understanding in phase 7), and face recognition.
 

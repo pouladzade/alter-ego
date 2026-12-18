@@ -19,6 +19,18 @@ import { inDialog, itemOfButton } from './page-item';
 import type { PageNode } from './page-snapshot';
 import { ancestors, descendants, fullText, parseSnapshot, visibleText } from './page-snapshot';
 import { Trail, isOpenWebsite, tabsIn } from './trail';
+import {
+  MIN_SECRET_LENGTH,
+  MIN_USERNAME_LENGTH,
+  SecretMasker,
+  fieldTakes,
+  findLogin,
+  hasPlaceholder,
+  pageMatchesSite,
+  parsePlaceholder,
+  siteHost,
+} from './secret-fill';
+import type { TaskSecrets } from './secret-fill';
 
 export type Verdict =
   { allow: true; input?: Record<string, unknown> } | { allow: false; reason: string };
@@ -151,6 +163,8 @@ export class BrowserGate {
   /** The one website that got the owner's files. */
   private fileSite: string | null = null;
   private tab: number | null = null;
+  /** Whether a saved login was filled in this task; Grep could then count its letters. */
+  private hasFilled = false;
 
   constructor(
     private readonly guard: TaskGuard,
@@ -159,6 +173,10 @@ export class BrowserGate {
     private readonly readable: readonly string[] = [],
     /** Where the files lie that this task may upload. */
     private readonly uploads: readonly string[] = [],
+    /** The saved logins this task may fill in; absent where there is no vault. */
+    private readonly secrets: TaskSecrets | null = null,
+    /** Hides every filled value in what comes back. Shared with the runner's event log. */
+    readonly masker: SecretMasker = new SecretMasker(),
   ) {
     const { kind, payload } = guard.task;
     this.plan = guard.plan ?? null;
@@ -191,6 +209,16 @@ export class BrowserGate {
     const halted = this.guard.halted();
     if (halted !== null) {
       return refuse(halted);
+    }
+    const fills = tool === `${PREFIX}browser_type` || tool === `${PREFIX}browser_fill_form`;
+    if (!fills && hasPlaceholder(input)) {
+      return refuse(
+        'A saved login is typed only with browser_type or browser_fill_form, alone in its own field.',
+      );
+    }
+    if (tool === 'Grep' && this.hasFilled) {
+      // A count of matches would tell the letters of a filled value.
+      return refuse('Read the page file instead.');
     }
     if (tool === 'Read' || tool === 'Grep') {
       return this.checkFile(text(input['file_path'] ?? input['path']));
@@ -649,6 +677,14 @@ export class BrowserGate {
       if (input['slowly'] === true && /[\r\n]/.test(value)) {
         return refuse('Text with line breaks must be typed without slowly.');
       }
+      if (hasPlaceholder(value)) {
+        const filled = this.fillLogin(node, value);
+        if (!filled.allow) {
+          return filled;
+        }
+        this.focus = node;
+        return { allow: true, input: { ...input, text: filled.value } };
+      }
       const verdict = this.checkText(node, value);
       if (verdict.allow) {
         this.focus = node;
@@ -659,18 +695,109 @@ export class BrowserGate {
 
   private checkForm(input: Record<string, unknown>): Verdict {
     const fields = Array.isArray(input['fields']) ? (input['fields'] as unknown[]) : [];
+    const sent: unknown[] = [];
+    let replaced = false;
     for (const entry of fields) {
       const field = (entry ?? {}) as Record<string, unknown>;
       const typed = field['type'] === 'textbox';
-      const verdict = this.withElement(field, (node) =>
-        typed ? this.checkText(node, text(field['value'])) : allow,
-      );
+      let value: string | null = null;
+      const verdict = this.withElement(field, (node) => {
+        if (!hasPlaceholder(field['value'])) {
+          return typed ? this.checkText(node, text(field['value'])) : allow;
+        }
+        if (!typed) {
+          return refuse('A saved login goes only into a text field.');
+        }
+        const filled = this.fillLogin(node, text(field['value']));
+        if (!filled.allow) {
+          return filled;
+        }
+        value = filled.value;
+        return allow;
+      });
       if (!verdict.allow) {
         return verdict;
       }
+      replaced ||= value !== null;
+      sent.push(value === null ? entry : { ...field, value });
     }
     this.focus = null;
-    return allow;
+    return replaced ? { allow: true, input: { ...input, fields: sent } } : allow;
+  }
+
+  /**
+   * Puts a saved login in place of its placeholder, only on the login's own site and
+   * only into the field it belongs in. The task's own checks on typed text never see
+   * the value; every decision is recorded, never the value.
+   */
+  private fillLogin(
+    node: PageNode,
+    typed: string,
+  ): { allow: true; value: string } | { allow: false; reason: string } {
+    const wanted = parsePlaceholder(typed);
+    if (wanted === null) {
+      return {
+        allow: false,
+        reason: 'Type the placeholder alone in its field, such as {{secret:NAME}}.',
+      };
+    }
+    const { name, part } = wanted;
+    let host = '';
+    try {
+      host = new URL(this.address ?? '').hostname;
+    } catch {
+      // withElement has checked that a page of this task is open.
+    }
+    const deny = (reason: string): { allow: false; reason: string } => {
+      this.secrets?.recordFill({ name, host, allowed: false, reason });
+      return { allow: false, reason };
+    };
+    if (this.secrets === null) {
+      return { allow: false, reason: 'Saved logins are not available in this task.' };
+    }
+    if (!this.secrets.isOpen()) {
+      return deny(
+        'The vault is locked. Your Master opens it under Settings, Passwords and secrets.',
+      );
+    }
+    const login = findLogin(this.secrets.names(), name);
+    if (login === 'ambiguous') {
+      return deny(`There are two saved logins called ${name}. Your Master gives one another name.`);
+    }
+    if (login === null || siteHost(login.site) === null) {
+      return deny(`There is no saved login called ${name} for a site.`);
+    }
+    if (!pageMatchesSite(this.address ?? '', login.site)) {
+      return deny(`${name} belongs to ${siteHost(login.site) ?? login.site}, not to this page.`);
+    }
+    const label = normalize(`${node.name} ${node.placeholder}`);
+    if (node.role !== 'textbox' || this.isSearch(node) || !fieldTakes(label, part)) {
+      return deny(
+        part === 'secret'
+          ? 'A saved password goes only into the password field of a sign-in form.'
+          : 'A saved user name goes only into the user name or email field of a sign-in form.',
+      );
+    }
+    const value = this.secrets.valueOf(login.name, part);
+    if (value === null) {
+      return deny(
+        part === 'username'
+          ? `${name} has no saved user name.`
+          : 'The vault is locked. Your Master opens it under Settings, Passwords and secrets.',
+      );
+    }
+    if (value.length < (part === 'username' ? MIN_USERNAME_LENGTH : MIN_SECRET_LENGTH)) {
+      return deny('This value is too short to hide; your Master types it.');
+    }
+    this.masker.add(name, part, value);
+    this.hasFilled = true;
+    this.secrets.recordFill({ name: login.name, host, allowed: true, reason: '' });
+    return { allow: true, value };
+  }
+
+  /** The tool output with every filled value hidden, in the same shape. */
+  mask<T>(output: T): T {
+    return this.masker.mask(output);
   }
 
   private checkText(node: PageNode, value: string): Verdict {

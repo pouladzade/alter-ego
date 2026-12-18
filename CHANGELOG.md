@@ -8,6 +8,9 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Your clone can sign in with a login you saved under Passwords and secrets, without ever seeing it. The app
+  types it in only on that login's own website and only into its sign-in fields, while the vault is open,
+  and hides it again in everything the clone reads back and in the task's history.
 - "New conversation" under the message box: the clone forgets the chat so far and starts over, also after a restart.
   What it saved in Memory stays, and History keeps every message.
 - When someone asks whether they are dealing with a person or a program, or whether AI was used, the clone asks you

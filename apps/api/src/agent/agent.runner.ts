@@ -20,6 +20,9 @@ import {
 } from './agent-prompt';
 import type { AgentSession, SessionEvent, SessionFactory } from './agent-session';
 import { SESSION_FACTORY } from './agent-session';
+import { SecretMasker, loginsFor } from './browser-gate/secret-fill';
+import type { TaskSecrets } from './browser-gate/secret-fill';
+import { SecretsService } from '../secrets/secrets.service';
 import { AgentService } from './agent.service';
 
 /** Opens the owner's signed-in browser before a session starts. */
@@ -119,7 +122,36 @@ export class AgentRunner
     @Optional()
     @Inject(BROWSER_PREPARE)
     private readonly prepare: (() => Promise<void>) | null = null,
+    @Optional()
+    @Inject(SecretsService)
+    private readonly secrets: Pick<
+      SecretsService,
+      'logins' | 'isOpen' | 'valueForFill' | 'recordFill'
+    > | null = null,
   ) {}
+
+  /** What a task may know of the vault: names and sites, and a value only through the gate. */
+  private secretsFor(taskId: string): TaskSecrets | null {
+    const vault = this.secrets;
+    if (!vault) {
+      return null;
+    }
+    return {
+      names: () => vault.logins(),
+      isOpen: () => vault.isOpen(),
+      valueOf: (name, part) => vault.valueForFill(name, part),
+      recordFill: ({ name, host, allowed, reason }) => {
+        vault.recordFill({ name, host, taskId, allowed, reason });
+        this.agent.recordEvent(
+          'status',
+          allowed
+            ? `Filled the saved login ${name} on ${host}.`
+            : `Did not fill the saved login ${name}: ${reason}`,
+          { taskId },
+        );
+      },
+    };
+  }
 
   onModuleInit(): void {
     const [again] = this.agent.recoverInterrupted(this.memory.get(STARTED_AGAIN_KEY));
@@ -347,6 +379,8 @@ export class AgentRunner
     this.agent.recordEvent('status', `Started ${name}.`, { taskId });
     let reported = false;
     let reminders = 0;
+    // Filled values of this task, hidden from the event log as from the model.
+    const masker = new SecretMasker();
     let usedUp: number | null = null;
     let session: AgentSession;
     const box: { session: AgentSession | null } = { session: null };
@@ -360,16 +394,21 @@ export class AgentRunner
     try {
       const files = await this.briefs.files(task);
       await this.prepare?.();
+      const brief = this.briefs.brief(task);
+      const secrets = this.secretsFor(taskId);
       session = this.factory({
         prompt: buildTaskPrompt(
           taskId,
-          this.briefs.brief(task),
+          brief,
           this.agent.profile(),
           files,
           task.approvedAt,
           this.agent.identity(),
+          secrets ? loginsFor(secrets.names(), taskHosts(task, brief.sites)) : [],
         ),
         files,
+        secrets,
+        masker,
         guard: {
           task,
           halted: () => {
@@ -392,7 +431,8 @@ export class AgentRunner
           release: (note) => this.agent.release(taskId, note),
           givesFile: (file, site) => this.agent.givesFile(task, file, site),
         },
-        onAsk: (question) => {
+        onAsk: (raw) => {
+          const question = masker.maskText(raw);
           if (reported || this.stopRequested) return 'This task is over. Do nothing more.';
           // No answer in time: the clone tells the truth by itself, and the task goes on.
           const waitUntil = (at: Date): void => {
@@ -426,10 +466,11 @@ export class AgentRunner
           waitUntil(until);
           return 'Your Master is asked. Do nothing now; the answer comes as a message.';
         },
-        onReport: (report) => {
+        onReport: (said) => {
           if (reported) {
             return;
           }
+          const report = masker.mask(said);
           reported = true;
           if (report.ok) {
             const details =
@@ -490,7 +531,7 @@ export class AgentRunner
         if (event.kind === 'result' && !reported && !this.stopRequested) {
           if (event.ok && askingTurn) {
             askingTurn = false;
-            this.record(event, taskId);
+            this.record(masker.mask(event), taskId);
             continue;
           }
           if (event.ok && reminders < MAX_REMINDERS) {
@@ -505,7 +546,7 @@ export class AgentRunner
             usedUp ??= Date.now() + SUBSCRIPTION_WAIT_MS;
           }
         }
-        this.record(event, taskId);
+        this.record(masker.mask(event), taskId);
       }
     } catch (error) {
       this.agent.recordEvent('error', `Agent session error: ${this.describe(error)}`, { taskId });
@@ -588,4 +629,18 @@ export class AgentRunner
         break;
     }
   }
+}
+
+/** The hosts of a task: its websites and the host of every link it carries. */
+export function taskHosts(task: AgentTask, sites: readonly string[]): string[] {
+  const hosts = new Set(sites.map((site) => site.toLowerCase()));
+  for (const value of Object.values(task.payload)) {
+    if (typeof value !== 'string' || !/^https:\/\//i.test(value)) continue;
+    try {
+      hosts.add(new URL(value).hostname.toLowerCase());
+    } catch {
+      // Not a link.
+    }
+  }
+  return [...hosts];
 }
