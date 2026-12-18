@@ -9,9 +9,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   others", shopping postponed, Cline DeepSeek workers under review):** specs `tasks/16` to `tasks/19`. Built and
   reviewed: checks that remember (server, `apps/api/src/news/`, migration 20; the Home panel is next and is built by
   the lead), whole-page search (`cutPassages`, `PassageBackfillService`, one-transaction `replacePassage`), the Linux
-  look (`apps/api/src/system/`, chat tool `system_look`). Encrypted objects and keys (`tasks/19`, library only, `packages/storage/src/crypto/`): a 5 GB
-  object went in and out with 156 MB peak memory; nothing in the app uses it yet (next: sign-in, upload, moving the
-  old blobs). Open: whether the Gmail page gives a stable link per message (needs one real look by the owner); the
+  look (`apps/api/src/system/`, chat tool `system_look`). The vault keyring (`tasks/19`, library only, `packages/storage/src/crypto/keyring.ts`):
+  one vault key wrapped by the passphrase and a recovery code. Owner 2026-12-18: only passwords and secrets are
+  encrypted, never documents, so the encrypted document store was removed. An independent review of all the
+  workers' code followed; its fixes are in `fix/review-*` worker branches. Open: whether the Gmail page gives a stable link per message (needs one real look by the owner); the
   Documents page redesign waits for the owner's yes.
 - **Approved tasks and the sending agent (branch `fix/approved-tasks`, on top of `feat/voice-speed`):** an
   email to a provider failed three times (2026-12-18). A rule in words ("ask before sending any email") made the
