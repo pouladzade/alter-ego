@@ -6,6 +6,19 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- A new look, "Clear desk": light and calm, one teal colour for what you can do, one font (Instrument Sans) for
+  everything, also in dark and high contrast.
+- One list of every place on the left: what needs you, Home, each expert by name with "working" when it runs,
+  Knowledge, Control and Settings. On a phone it opens from the menu button. Tasks, Activity, Log and Problems are
+  together under History.
+- Home shows beside the conversation what needs you and what got done today, with how much of the day's limit is
+  used and when the next rest comes.
+- An expert's page has five places instead of ten tabs: Work, Results, Rules and limits, Settings, Expert file.
+- The total limit reads as one sentence you type the numbers into, and shows what it means for today before you
+  save: how many are left, where the rests fall, and how long the rest of the day takes at least.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

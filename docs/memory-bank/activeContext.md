@@ -1,10 +1,19 @@
 # Active context — alter-ego
 
-Updated **2026-12-17** (new direction and design). This file records current engineering state; the
+Updated **2026-12-18** (redesign "Clear desk"). This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
-## Latest state (2026-12-17)
+## Latest state (2026-12-18)
 
+- **Redesign "Clear desk" (branch `feat/clear-desk`, local):** the owner approved the proposal canvas and its five
+  steps (2026-12-18): colours and font (Instrument Sans replaces Space Grotesk and Inter), the rail with every place
+  (`components/Rail.tsx`, `RAIL` in `core/navigation.ts`, History tabs in `core/AreaNav.tsx`), Home with Needs you
+  and Today (`components/homeDesk.ts`), five places per expert (`TAB_GROUPS` in `experts/route.ts`), and the
+  total limit as a sentence with the day's pace (`dayPace` in `experts/limits.ts`). Checked in a browser on a
+  throwaway copy with made-up data, light, dark, 1024px and phone. Not yet: Documents, Cases and Access in the new
+  look. Spec in [08](../08-interaction-ui.md), screens in `design/cortex/screens.md`.
+- **Design skills (branch `docs/design-skills`, local):** taste, frontend design, web design guidelines and the
+  DESIGN.md library are installed for design work ([10](../10-engineering.md), Design and frontend work).
 - **Release 0.3.0 (2026-12-17):** the owner approved publishing everything since 0.2.0 (the local branches up to
   `feat/system-log`) as 0.3.0: one pull request into `main`, tag `v0.3.0`, GitHub release with the changelog.
 - **System log (branch `feat/system-log`, local):** the owner asked for a comprehensive log of backend and frontend
