@@ -19,12 +19,22 @@ import { AppException } from '../errors';
 import { SecretsService } from './secrets.service';
 
 function parse<T>(
-  schema: { safeParse: (input: unknown) => { success: boolean; data?: T } },
+  schema: {
+    safeParse: (input: unknown) => {
+      success: boolean;
+      data?: T;
+      error?: { issues: { message: string }[] };
+    };
+  },
   body: unknown,
 ): T {
   const result = schema.safeParse(body);
   if (!result.success) {
-    throw new AppException('VALIDATION', 'invalid request body', 400);
+    // The contract writes its own sentences ("Give it a name."); show those, never
+    // zod's wording, and never echo what was sent.
+    const message = result.error?.issues[0]?.message ?? '';
+    const own = /^[A-Z][^{}<>]*\.$/.test(message);
+    throw new AppException('VALIDATION', own ? message : 'Check the fields and try again.', 400);
   }
   return result.data as T;
 }
