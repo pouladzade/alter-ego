@@ -10,6 +10,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   migration 22) and the owner's name from the answers (`name = …`). The browser agent gets `selfLine`. Owner asked
   that it never reveal it is software; built instead: it never mentions it by itself, and a sincere question waits
   for the owner (it does not lie).
+- **No provider names (2026-12-18, rule in AGENTS.md and CLAUDE.md):** the clone once described itself by the
+  model and SDK it runs on. Now `apps/api/src/agent/provider-filter.ts` drops any sentence naming an AI provider or
+  model from assistant replies, on write (`recordEvent`) and on read (`listEvents`, `talkBefore`, so old replies are
+  hidden and not replayed). `NEVER_NAME_TECHNOLOGY` is in every chat prompt, even with a rewritten character; a changed
+  character starts a new session. Settings -> Model still names the tool it uses (open question to the owner).
 - **Passwords and secrets (branch `feat/secrets`, on top of `feat/roadmap-wave-1`, 2026-12-18):** Settings has a
   "Passwords and secrets" panel. Setup uses the sign-in passphrase and shows a recovery code once; signing in opens
   the vault, signing out locks it, a restart starts locked. Values are sealed per entry (AES-256-GCM, bound to the

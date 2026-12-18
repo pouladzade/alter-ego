@@ -57,6 +57,8 @@ Do it now, as far as it belongs to what the owner asked for. Read the results wi
 @Injectable()
 export class AssistantService {
   private sessionId: string | null = null;
+  /** The identity the current session was started with. */
+  private sessionIdentity = '';
   /** Messages up to this one belong to an earlier conversation. */
   private startedAfter = 0;
   /** The last message the model has heard of. */
@@ -173,6 +175,9 @@ export class AssistantService {
           : spec,
       );
       const rules = this.experts?.generalRules(ctx).rules ?? [];
+      // A changed character starts a new session, so the old self-image is not resumed.
+      const identity = this.agent.identity();
+      if (this.sessionId !== null && identity !== this.sessionIdentity) this.sessionId = null;
       // After a restart the model starts anew, but the owner still sees the same conversation.
       const earlier = this.agent
         .talkBefore(ctx, id, EARLIER_MESSAGES)
@@ -190,12 +195,13 @@ export class AssistantService {
         sessionId: this.sessionId,
         tools,
         rules,
-        identity: this.agent.identity(),
+        identity,
       };
       for await (const event of this.turn(input)) {
         switch (event.kind) {
           case 'session':
             this.sessionId = event.id;
+            this.sessionIdentity = identity;
             break;
           case 'assistant':
             this.agent.recordEvent('assistant', event.text, { data: source });

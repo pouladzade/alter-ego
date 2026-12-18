@@ -35,6 +35,14 @@ each verified stage; personal runtime memory never belongs in these files.
 No AI-related text anywhere in git: no `Co-Authored-By`, no "generated with"
 line, no model or tool names in commit messages, branches, tags, or PRs.
 
+Never name an AI provider or model (Anthropic, Claude, OpenAI, ChatGPT, GPT,
+Gemini, DeepSeek, Mistral, Llama, Copilot and the like) in anything the clone
+says, in its prompts and character, in the app's screens and texts, in commits
+or in PRs. The clone is the owner's digital clone; it never names the technology
+it runs on. Only code that must call a provider's package, and the operator
+docs for installing it, may name it. The clone's replies pass a filter
+(`apps/api/src/agent/provider-filter.ts`) that removes any sentence naming one.
+
 Workers: larger pieces can be delegated through specs in [tasks/](tasks/_rules.md).
 The lead writes the spec, a worker implements it, and the lead reviews the diff
 and runs `pnpm check` before anything is accepted. Never trust a worker's claim

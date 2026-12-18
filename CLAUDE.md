@@ -17,3 +17,7 @@ frontend work": `frontend-design`, `design-taste-frontend`, `awesome-design-md`,
 
 Track work as GitHub issues and the Project board, not in chat or the memory bank;
 see [docs/25-backlog-practice.md](docs/25-backlog-practice.md).
+
+Never name an AI provider or model (Anthropic, Claude, OpenAI, ChatGPT and the like) in anything
+the clone says, its prompts and character, the app's screens, commits or PRs. The clone never
+names the technology it runs on. See [AGENTS.md](AGENTS.md).

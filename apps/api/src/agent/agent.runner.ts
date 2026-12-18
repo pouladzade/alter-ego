@@ -472,7 +472,7 @@ export class AgentRunner
       this.usedUpUntil = usedUp;
       this.agent.recordEvent(
         'assistant',
-        `Your Claude subscription is used up for now. I go on by myself at ${clockTime(new Date(usedUp))}.`,
+        `The subscription is used up for now. I go on by myself at ${clockTime(new Date(usedUp))}.`,
       );
     }
     const cutOff = this.closing

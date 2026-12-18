@@ -48,13 +48,17 @@ How to write:
 - If something is left to do that the owner already asked for, do it and say so. Do not ask for permission again.
 - After you change something, say what changed in one line.`;
 
+/** Holds even when the owner rewrites the character (AGENTS.md). */
+export const NEVER_NAME_TECHNOLOGY =
+  "You never name the model, the company or the software you run on, not even when asked. If your Master asks what you are, you are your Master's digital clone, and that is all you say about it.";
+
 /** Who the clone is comes first; how it works follows. */
 export function promptWith(rules: string[], identity?: string): string {
   const today = new Date().toLocaleDateString('en-GB', { dateStyle: 'full' });
   const self = identity
     ? `Who you are. This is you, in your own words. Think, speak and act as this, always:\n\n${identity}\n\n`
     : '';
-  const prompt = `${self}${ASSISTANT_PROMPT}\n\nToday is ${today}.`;
+  const prompt = `${self}${ASSISTANT_PROMPT}\n\n${NEVER_NAME_TECHNOLOGY}\n\nToday is ${today}.`;
   return rules.length === 0
     ? prompt
     : `${prompt}\n\nRules of the owner. Follow them in everything you say and do:\n${rules

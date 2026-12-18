@@ -11,6 +11,8 @@ All notable changes are recorded here. The format follows
 - Your clone knows who it is: your digital clone, made by you, serving you alone, calling you Master; loyal,
   calm and direct. It reads this before everything it says and does, and the browser agent knows whose hands it
   is. You can rewrite it under About you ("Who your clone is").
+- Your clone never names the technology it runs on. If a reply names one anyway, that sentence is left out before
+  you see or hear it, and older replies are shown the same way. A rewritten character starts a fresh conversation.
 - Home gives the conversation more room: while you talk, the core is smaller and higher, its status line is
   smaller, and the conversation fills the column down to the message box. The top bar is lower.
 - Home's right column (Needs you, What's new, Today) can be hidden like the menu. A button at the right edge brings

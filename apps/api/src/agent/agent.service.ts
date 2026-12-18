@@ -11,6 +11,7 @@ import type {
   UpdateAgentSettingsInput,
 } from '@alter-ego/shared';
 import { SUBMISSION_KINDS, characterText } from '@alter-ego/shared';
+import { withoutProviderNames } from './provider-filter';
 import type { EffectTarget, LedgerRow } from '@alter-ego/storage';
 import {
   AgentEventRepository,
@@ -394,7 +395,8 @@ export class AgentService {
     return this.events.append({
       taskId: options.taskId ?? null,
       type,
-      text,
+      // The clone never names the technology it runs on (AGENTS.md).
+      text: type === 'assistant' ? withoutProviderNames(text) : text,
       data: options.data ?? null,
       at: this.clock().toISOString(),
     });
@@ -403,7 +405,7 @@ export class AgentService {
   /** What the owner and the clone said last, before this message. */
   talkBefore(ctx: AuthorizationContext, eventId: number, limit: number): AgentEvent[] {
     requireOwner(ctx);
-    return this.events.talkBefore(eventId, limit);
+    return this.events.talkBefore(eventId, limit).map(cleaned);
   }
 
   listEvents(
@@ -411,7 +413,7 @@ export class AgentService {
     options: { afterId?: number; taskId?: string; limit?: number } = {},
   ): AgentEvent[] {
     requireOwner(ctx);
-    return this.events.list(options);
+    return this.events.list(options).map(cleaned);
   }
 
   chat(ctx: AuthorizationContext, message: string, via: 'typed' | 'voice' = 'typed'): AgentEvent {
@@ -740,4 +742,11 @@ export class AgentService {
       reason: reason ?? task.kind,
     });
   }
+}
+
+/** A reply saved before the provider filter existed is shown and replayed without the names too. */
+function cleaned(event: AgentEvent): AgentEvent {
+  if (event.type !== 'assistant') return event;
+  const text = withoutProviderNames(event.text);
+  return text === event.text ? event : { ...event, text };
 }
