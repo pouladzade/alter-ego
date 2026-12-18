@@ -45,6 +45,13 @@ app takes the owner's message of that turn as the whole body (`ownerWords`), so 
 changes it. "The truth" makes the clone write that it is an AI working for its Master. Added after the
 owner's first test, where the chat clone wrote the answer itself.
 
+The email carries `askFirst: true` and waits for the owner's button (`held.kind = 'ask'`) even where the
+email limit lets mail go alone; a second `send_owner_words` to the same person while one waits is refused,
+so an approval message ("I approved it") can never become a body. The browser agent, when a rule asks for
+approval that the task lacks, reports that it waits for the button and never asks for a yes in the chat.
+Added after the owner's second test (18:41), where the written rule "never send before approval" made the
+browser agent refuse three times and "I approved it" was queued as a body.
+
 ## Limits
 
 - One question at a time; a second `ask_master` while one waits is refused ("Wait for the answer").

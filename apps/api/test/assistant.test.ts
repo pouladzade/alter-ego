@@ -286,7 +286,17 @@ describe('assistant memory tools', () => {
       to: 'daniel@example.com',
       subject: 'Re: Hello',
       body: words,
+      askFirst: true,
     });
+    // It waits for the owner's button, even though email may go alone under the limits.
+    expect(queued?.held?.kind).toBe('ask');
+    // "I approved it" never becomes a second email.
+    expect(() =>
+      send('I approved it').run({ to: 'daniel@example.com', subject: 'Re: Hello' }),
+    ).toThrow(/already wait for the button/);
+    expect(agent.list(OWNER).filter((t) => t.kind === 'gmail_send')).toHaveLength(1);
+    // The button releases it.
+    expect(agent.approve(OWNER, queued?.id ?? '').held).toBeUndefined();
     expect(() => send(null).run({ to: 'daniel@example.com', subject: 'Re: Hello' })).toThrow(
       /has not written the answer/,
     );

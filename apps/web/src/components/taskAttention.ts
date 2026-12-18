@@ -104,7 +104,8 @@ export function payloadLines(task: AgentTask): PayloadLine[] {
       .map((line) => ({ label: line.label, value: text(line.value) }))
       .filter((line) => line.value !== '');
   }
-  const keys = Object.keys(task.payload);
+  // Flags for the app, not part of what goes out.
+  const keys = Object.keys(task.payload).filter((key) => key !== 'askFirst');
   const sorted = [
     ...ORDER.filter((k) => keys.includes(k)),
     ...keys.filter((k) => !ORDER.includes(k)),

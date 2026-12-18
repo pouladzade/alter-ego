@@ -15,7 +15,7 @@ All notable changes are recorded here. The format follows
   working for you, and the application goes on. Once you start typing, it waits for you (up to 3 minutes). "Don't
   answer" sends nothing and ends the task.
   In the chat, when you ask it to answer such an email, it asks you what to say and sends your next message word
-  for word; the app copies it, the clone does not retype it.
+  for word; the app copies it, the clone does not retype it. That email waits for your button under the conversation.
 - Your clone knows who it is: your digital clone, made by you, serving you alone, calling you Master; loyal,
   calm and direct. It reads this before everything it says and does, and the browser agent knows whose hands it
   is. You can rewrite it under About you ("Who your clone is").

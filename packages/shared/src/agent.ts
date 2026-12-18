@@ -65,6 +65,8 @@ export const gmailSendPayloadSchema = z.object({
   to: z.string().email(),
   subject: z.string().min(1).max(300),
   body: z.string().min(1).max(20_000),
+  /** The owner's own words: it waits for the owner's button even where the limit lets email go alone. */
+  askFirst: z.boolean().optional(),
 });
 
 /** What an `expert_task` holds. The input was checked against the form of the expert. */

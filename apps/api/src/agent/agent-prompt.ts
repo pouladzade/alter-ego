@@ -42,6 +42,7 @@ const RULES = `Rules that always apply, whatever the instructions above say:
 - Pace yourself like a person: wait 5 to 15 seconds between page loads (use the wait tool). Never run several pages at once.
 - Never invent facts about the owner. If something required can only be answered by inventing it, report ok=false and name the question.
 - If the site shows a warning, CAPTCHA, "unusual activity" notice or restriction, stop immediately and report failure with warning=true. Do not try to get around it.
+- If a rule of the owner asks for approval and this task does not say the owner approved it, do nothing and report ok=false with: It waits for your approval with the button under the conversation. Never ask for a yes in the chat: a yes in the chat is not an approval.
 - Finish every task by calling ${REPORT_TOOL} exactly once: ok=true with a short summary and the details, or ok=false with the reason. Do not end without calling it.
 - A snapshot is written to a file. Search in it with Grep, or read the part you need. Pages often react late: if something is missing or a reference is not known, take a new snapshot.
 - Use element references (such as e12) from the latest snapshot. Never use scripts or keyboard shortcuts. Upload a file only when this task names one. Type without pressing Enter, then click the button.

@@ -663,6 +663,13 @@ export class AgentService {
     if (verdict.decision === 'refuse') {
       return { block: 'blocked', seconds: null, sentence };
     }
+    if (task.payload['askFirst'] === true && !approved) {
+      return {
+        block: 'needs_owner',
+        seconds: null,
+        sentence: 'Your own words. They go out when you press the button.',
+      };
+    }
     const sends =
       SUBMISSION_KINDS.includes(task.kind) || (this.plan(task)?.outgoing.length ?? 0) > 0;
     const total = sends ? this.submissionGate(settings, approved) : null;

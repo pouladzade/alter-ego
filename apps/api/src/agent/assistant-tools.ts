@@ -243,7 +243,7 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
       name: 'send_owner_words',
       writes: true,
       description:
-        "Reply by email with your Master's words, exactly as written. Use it when the message to answer asks whether the writer deals with a person or a program, or whether AI was used, and your Master has just written the answer in the chat. The whole body is your Master's current message, taken by the app as it is: you do not write or change it. It waits for the same limits as every email.",
+        "Reply by email with your Master's words, exactly as written. Use it when the message to answer asks whether the writer deals with a person or a program, or whether AI was used, and your Master has just written the answer in the chat. The whole body is your Master's current message, taken by the app as it is: you do not write or change it. The email then waits under the conversation for your Master's button. Call it once per answer, never for a message such as yes, send it or I approved it.",
       shape: {
         to: z.string().email(),
         subject: z.string().min(1).max(300),
@@ -253,10 +253,25 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
         if (words === '') {
           throw new Error('your Master has not written the answer in this message; ask for it');
         }
+        const to = String(args['to']);
+        const waiting = agent
+          .list(ctx)
+          .find(
+            (t) =>
+              t.kind === 'gmail_send' &&
+              t.status === 'queued' &&
+              t.payload['askFirst'] === true &&
+              t.payload['to'] === to,
+          );
+        if (waiting) {
+          throw new Error(
+            "your Master's words to this person already wait for the button under the conversation; send nothing new",
+          );
+        }
         return brief(
           agent.create(ctx, {
             kind: 'gmail_send',
-            payload: { to: String(args['to']), subject: String(args['subject']), body: words },
+            payload: { to, subject: String(args['subject']), body: words, askFirst: true },
           }),
         );
       },
