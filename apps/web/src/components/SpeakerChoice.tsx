@@ -8,7 +8,7 @@ import {
 import type { SpeakingSettings } from '@alter-ego/shared';
 import { chooseSpeaker, fetchSpeaking, setSpeakingSpeed } from '../api/voice';
 import { errorText, useLoad } from '../experts/useLoad';
-import { useVoiceGettingReady } from '../voice/readAloud';
+import { usableSpeed, useVoiceGettingReady } from '../voice/readAloud';
 import { useSpokenReplies } from '../voice/useSpokenReplies';
 import { clockTime } from './cortexState';
 import { EngineOptions } from './EngineOptions';
@@ -56,7 +56,7 @@ export function SpeakerChoice(): JSX.Element | null {
         disabled={saving}
         onChoose={choose}
       />
-      <SpeedControl speed={result.data.speed} onSaved={set} />
+      <SpeedControl speed={usableSpeed(result.data.speed)} onSaved={set} />
       <div className="row-actions voice-samples">
         {SAMPLES.map(([language, text]) => (
           <button

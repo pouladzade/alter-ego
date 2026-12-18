@@ -485,7 +485,8 @@
 .home-desk {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  /* The side column gives way on smaller windows, so the core and the conversation keep their room. */
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 420px);
   min-width: 0;
 }
 
@@ -654,7 +655,7 @@
 }
 
 .home[data-talk] .home-core {
-  min-width: min(100%, 248px);
+  min-width: min(100%, 320px);
 }
 
 .home[data-talk] .talk {
@@ -1049,8 +1050,9 @@ input:-webkit-autofill:focus {
 }
 
 .home-core {
-  width: min(100%, 440px, calc(100vh - 330px - var(--talk-room, 0px)));
-  min-width: min(100%, 322px);
+  /* The ball fills about two thirds of its canvas: 400px shows it 272px wide, as in the design. */
+  width: min(100%, 400px, calc(100vh - 330px - var(--talk-room, 0px)));
+  min-width: min(100%, 360px);
   aspect-ratio: 1;
   flex: none;
 }
@@ -1562,4 +1564,30 @@ input:-webkit-autofill:focus {
   .talk-hint {
     display: none;
   }
+}
+
+/* While the clone works: follow it, or stop it, right under the core. */
+.core-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.core-actions .btn {
+  min-height: 40px;
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+.btn.danger-outline {
+  border: var(--border-width) solid var(--danger);
+  background: var(--surface-raised);
+  color: var(--danger);
+  font-weight: var(--weight-strong);
+}
+
+.btn.danger-outline:hover:not(:disabled) {
+  background: var(--danger-tint);
 }

@@ -43,7 +43,7 @@ vi.mock('./browserVoice', () => ({
   },
 }));
 
-const { readAloud, stopReading } = await import('./readAloud');
+const { readAloud, stopReading, usableSpeed } = await import('./readAloud');
 const { getVoiceMode } = await import('../core/voiceActivity');
 
 const FIRST = 'I checked your mail this morning.';
@@ -55,6 +55,14 @@ beforeEach(() => {
   speed = 1;
   answer = (text) => Promise.resolve(text);
   playing = () => Promise.resolve();
+});
+
+describe('usableSpeed', () => {
+  it('falls back to the pace of the voice for anything out of range or missing', () => {
+    expect(usableSpeed(1.5)).toBe(1.5);
+    for (const wrong of [undefined, null, '1.5', 0.2, 9, Number.NaN])
+      expect(usableSpeed(wrong)).toBe(1);
+  });
 });
 
 describe('readAloud', () => {

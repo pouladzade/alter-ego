@@ -155,22 +155,24 @@ export function CommandRail({
             </span>
             <strong className="switch-value">{switchLabel}</strong>
           </button>
-          {(running || stopping || queued > 0) && (
-            <button
-              type="button"
-              className={`btn ${running || stopping ? 'danger' : 'primary'} execution-button`}
-              disabled={execDisabled}
-              onClick={() => void onExecution()}
-              data-tip={
-                running || stopping
-                  ? 'Stop the work now. Nothing is asked first; what was sent stays sent.'
-                  : 'Start the work that waits in the queue now.'
-              }
-            >
-              <Icon name={execIcon} size="sm" />
-              <span>{execLabel}</span>
-            </button>
-          )}
+          {/* On Home, Stop sits under the core while the clone works. */}
+          {(running || stopping || queued > 0) &&
+            !(route.area === 'home' && running && !stopping) && (
+              <button
+                type="button"
+                className={`btn ${running || stopping ? 'danger' : 'primary'} execution-button`}
+                disabled={execDisabled}
+                onClick={() => void onExecution()}
+                data-tip={
+                  running || stopping
+                    ? 'Stop the work now. Nothing is asked first; what was sent stays sent.'
+                    : 'Start the work that waits in the queue now.'
+                }
+              >
+                <Icon name={execIcon} size="sm" />
+                <span>{execLabel}</span>
+              </button>
+            )}
           <div className="menu">
             <button
               type="button"

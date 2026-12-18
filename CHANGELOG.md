@@ -13,6 +13,9 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
+- Home is closer to the design: a larger, calmer core with a few thin rings instead of a dense net, Watch every
+  step and Stop under it while the clone works, and Send always ready. The page can no longer be pushed sideways.
+
 - A new look, "Clear desk": light and calm, one teal colour for what you can do, one font (Instrument Sans) for
   everything, also in dark and high contrast.
 - One list of every place on the left: what needs you, Home, each expert by name with "working" when it runs,

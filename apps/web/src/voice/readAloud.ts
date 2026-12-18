@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_SPEAKING_SPEED } from '@alter-ego/shared';
+import { DEFAULT_SPEAKING_SPEED, MAX_SPEAKING_SPEED, MIN_SPEAKING_SPEED } from '@alter-ego/shared';
 import { fetchSpeaking, fetchSpeech } from '../api/voice';
 import { reportLevel, setSpeaking } from '../core/voiceActivity';
 import { speakInBrowser } from './browserVoice';
@@ -75,6 +75,13 @@ export async function readAloud(text: string): Promise<void> {
   }
 }
 
+/** A speed the players can use; anything else reads at the voice's own pace. */
+export function usableSpeed(speed: unknown): number {
+  return typeof speed === 'number' && speed >= MIN_SPEAKING_SPEED && speed <= MAX_SPEAKING_SPEED
+    ? speed
+    : DEFAULT_SPEAKING_SPEED;
+}
+
 async function read(
   text: string,
   signal: AbortSignal,
@@ -98,7 +105,7 @@ async function read(
         });
   // The speed is asked each time, so a change in Settings or another window holds at once.
   const speedAsked = fetchSpeaking().then(
-    (settings) => settings.speed,
+    (settings) => usableSpeed(settings.speed),
     () => DEFAULT_SPEAKING_SPEED,
   );
   let next = make(parts[0]);
