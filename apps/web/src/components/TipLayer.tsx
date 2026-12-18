@@ -145,7 +145,8 @@ export function TipLayer(): JSX.Element | null {
       data-tip-layer=""
       data-side={shown.side}
       style={{
-        left: left ?? shown.x,
+        // Measured at the left edge first, so a tip near the right edge is not squeezed narrow.
+        left: left ?? 0,
         top: shown.y,
         visibility: left === null ? 'hidden' : 'visible',
       }}

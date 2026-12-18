@@ -5,6 +5,8 @@ import { fetchExpertPage } from '../api/experts';
 import { useCore } from '../core/CoreContext';
 import { hashFor } from '../core/navigation';
 import { useLoad } from '../experts/useLoad';
+import { useSideHidden } from '../core/railState';
+import { Icon } from './Icon';
 import { usageText } from '../experts/limits';
 import { Conversation } from './Conversation';
 import { conversationOf } from './conversation';
@@ -21,8 +23,10 @@ import './agent.css';
 export function HomeView(): JSX.Element {
   const { snapshot, events, settings, error, tasks } = useCore();
   const waiting = askingTasks(tasks).length > 0;
+  const [sideHidden, setSideHidden] = useSideHidden();
+  const needs = snapshot.waiting ?? 0;
   return (
-    <div className="home-desk">
+    <div className="home-desk" data-side-hidden={sideHidden ? '' : undefined}>
       {/* The core makes room as soon as there is something to read, and more when a draft waits. */}
       <div
         className="home"
@@ -42,11 +46,37 @@ export function HomeView(): JSX.Element {
         <CortexField snapshot={snapshot} />
         <Conversation events={events} latestOnly />
       </div>
-      <aside className="home-side" aria-label="Needs you and today">
-        <NeedsYou />
-        <WhatsNew />
-        <Today />
-      </aside>
+      {sideHidden ? (
+        <button
+          type="button"
+          className="home-side-show"
+          aria-label={
+            needs > 0
+              ? `Show Needs you and Today, ${needs} waiting for you`
+              : 'Show Needs you and Today'
+          }
+          data-tip="Show Needs you, What's new and Today."
+          onClick={() => setSideHidden(false)}
+        >
+          <Icon name="sidebar" />
+          {needs > 0 && <span className="home-side-count">{needs}</span>}
+        </button>
+      ) : (
+        <aside className="home-side" aria-label="Needs you and today">
+          <button
+            type="button"
+            className="home-side-hide"
+            aria-label="Hide this column"
+            data-tip="Hide this column for more room. The button at the right edge brings it back, with a count when something waits for you."
+            onClick={() => setSideHidden(true)}
+          >
+            <Icon name="sidebar" />
+          </button>
+          <NeedsYou />
+          <WhatsNew />
+          <Today />
+        </aside>
+      )}
     </div>
   );
 }

@@ -483,11 +483,76 @@
 /* The core and the conversation in the middle; beside them what needs the owner
    and what got done today. */
 .home-desk {
+  position: relative;
   flex: 1;
   display: grid;
   /* The side column gives way on smaller windows, so the core and the conversation keep their room. */
   grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 420px);
   min-width: 0;
+}
+
+/* The owner can hide the right column; the core and the conversation then take the room. */
+.home-desk[data-side-hidden] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.home-side-hide,
+.home-side-show {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 36px;
+  height: 36px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.home-side-hide:hover,
+.home-side-show:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+/* The sidebar icon draws its bar on the left; this column sits on the right. */
+.home-side-hide .icon,
+.home-side-show .icon {
+  transform: scaleX(-1);
+}
+
+.home-side-hide {
+  position: absolute;
+  top: 20px;
+  right: 18px;
+}
+
+.home-side > .home-block:first-of-type h2 {
+  padding-right: 44px;
+}
+
+.home-side-show {
+  position: absolute;
+  top: 20px;
+  right: 18px;
+  z-index: 2;
+  border: var(--border-width) solid var(--border-subtle);
+  background: var(--surface-raised);
+}
+
+.home-side-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--warning-tint);
+  color: var(--warning);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
 }
 
 .home-side {
