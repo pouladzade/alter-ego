@@ -88,6 +88,12 @@ export function CoreProvider({ children }: { children: ReactNode }): JSX.Element
     }
   }, []);
 
+  // A question waits only seconds: read the tasks as soon as one is asked, not at the next poll.
+  const lastAsked = [...feed.events].reverse().find((e) => e.data?.['question'] !== undefined)?.id;
+  useEffect(() => {
+    if (lastAsked !== undefined) void refresh();
+  }, [lastAsked, refresh]);
+
   useEffect(() => {
     void refresh();
     const poll = setInterval(() => void refresh(), POLL_MS);

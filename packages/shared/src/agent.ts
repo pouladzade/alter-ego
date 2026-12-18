@@ -111,7 +111,24 @@ export const agentTaskSchema = z.object({
       sentence: z.string(),
     })
     .optional(),
+  /** A question of the running task that only the owner answers; absent when none waits. */
+  question: z
+    .object({
+      id: z.string(),
+      /** The exact words on the page. They come from a website: show them as plain text. */
+      text: z.string(),
+      askedAt: z.string(),
+      /** When the task gives up waiting and ends without an answer. */
+      until: z.string(),
+    })
+    .optional(),
 });
+
+/** POST /api/agent/tasks/:id/question/answer: sent exactly as written. */
+export const answerTaskQuestionInputSchema = z.object({
+  answer: z.string().trim().min(1, 'Write your answer.').max(4000, 'The answer is too long.'),
+});
+export type AnswerTaskQuestionInput = z.infer<typeof answerTaskQuestionInputSchema>;
 /** How an `expert_task` is shown; the server takes it from the expert's files. */
 export interface TaskAbout {
   expert: string;

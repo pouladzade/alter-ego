@@ -6,15 +6,30 @@ export type Attention =
   | { kind: 'limit'; sentence: string }
   | { kind: 'blocked'; sentence: string }
   | { kind: 'unclear' }
-  | { kind: 'allowed' };
+  | { kind: 'allowed' }
+  | { kind: 'question'; text: string; until: string };
 
 export function attentionOf(task: AgentTask): Attention | null {
+  if (task.status === 'running' && task.question) {
+    return { kind: 'question', text: task.question.text, until: task.question.until };
+  }
   if (task.effectState === 'unknown') return { kind: 'unclear' };
   if (task.status !== 'queued') return null;
   // A block that came after the OK still counts: the OK cannot pass it.
   if (task.approvedAt !== undefined && task.held?.kind !== 'blocked') return { kind: 'allowed' };
   if (task.held) return { kind: task.held.kind, sentence: task.held.sentence };
   return null;
+}
+
+/** Running tasks that wait for the owner's answer to a question. */
+export function questionTasks(tasks: readonly AgentTask[] | null): AgentTask[] {
+  return (tasks ?? []).filter((t) => t.status === 'running' && t.question !== undefined);
+}
+
+/** Whole seconds left before the clone answers by itself, never below zero. */
+export function secondsLeft(until: string, now: number): number {
+  const left = Date.parse(until) - now;
+  return Number.isFinite(left) ? Math.max(0, Math.ceil(left / 1000)) : 0;
 }
 
 /** Tasks a rule holds until the owner says OK. */

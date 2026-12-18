@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type {
   AgentClaimBlock,
@@ -87,8 +88,19 @@ const HOLD_ORDER: readonly Hold['block'][] = [
  * written to the ledger before it happens. Any site warning reported by the
  * agent pauses everything until the owner resumes.
  */
+/** A question of a running task that waits for the owner. Held in memory: it lives as long as the session. */
+export interface PendingQuestion {
+  id: string;
+  text: string;
+  askedAt: string;
+  until: string;
+  deliver: (answer: string | null) => void;
+}
+
 @Injectable()
 export class AgentService {
+  private readonly questions = new Map<string, PendingQuestion>();
+
   constructor(
     @Inject(AgentTaskRepository) private readonly tasks: AgentTaskRepository,
     @Inject(AgentEventRepository) private readonly events: AgentEventRepository,
@@ -116,14 +128,16 @@ export class AgentService {
 
   list(ctx: AuthorizationContext): AgentTask[] {
     requireOwner(ctx);
-    return this.tasks.list().map((task) => this.withAbout(this.withHold(this.withEffect(task))));
+    return this.tasks
+      .list()
+      .map((task) => this.withQuestion(this.withAbout(this.withHold(this.withEffect(task)))));
   }
 
   /** One task as the list shows it, or null. */
   find(ctx: AuthorizationContext, id: string): AgentTask | null {
     requireOwner(ctx);
     const task = this.tasks.get(id);
-    return task ? this.withAbout(this.withHold(this.withEffect(task))) : null;
+    return task ? this.withQuestion(this.withAbout(this.withHold(this.withEffect(task)))) : null;
   }
 
   /**
@@ -647,6 +661,85 @@ export class AgentService {
     return verdict.decision === 'ask' && !approved
       ? { block: 'daily_cap', seconds: null, sentence }
       : null;
+  }
+
+  /**
+   * The running task asks the owner a question only the owner answers. The runner gives
+   * `deliver`, which takes the owner's exact text, or null when the owner does not answer.
+   */
+  ask(
+    taskId: string,
+    text: string,
+    until: Date,
+    deliver: (answer: string | null) => void,
+  ): PendingQuestion | null {
+    if (this.questions.has(taskId)) return null;
+    const task = this.tasks.get(taskId);
+    if (!task || task.status !== 'running') return null;
+    const question: PendingQuestion = {
+      id: randomUUID(),
+      text,
+      askedAt: this.clock().toISOString(),
+      until: until.toISOString(),
+      deliver,
+    };
+    this.questions.set(taskId, question);
+    this.record('agent', 'agent_task.question_asked', task, text);
+    this.recordEvent('status', `It asks you: ${text}`, { taskId, data: { question: question.id } });
+    return question;
+  }
+
+  /** The owner's exact text goes to the running task. */
+  answerQuestion(ctx: AuthorizationContext, taskId: string, answer: string): AgentTask {
+    requireOwner(ctx);
+    const question = this.takeQuestion(taskId);
+    const task = this.tasks.get(taskId) as AgentTask;
+    this.record('owner', 'agent_task.question_answered', task, answer);
+    this.recordEvent('status', `You answered: ${answer}`, { taskId });
+    question.deliver(answer);
+    return this.find(ctx, taskId) as AgentTask;
+  }
+
+  /** The owner does not answer: the task leaves the question and ends without sending. */
+  declineQuestion(ctx: AuthorizationContext, taskId: string): AgentTask {
+    requireOwner(ctx);
+    const question = this.takeQuestion(taskId);
+    this.record('owner', 'agent_task.question_declined', this.tasks.get(taskId) as AgentTask, null);
+    this.recordEvent('status', 'You did not answer. Nothing is sent.', { taskId });
+    question.deliver(null);
+    return this.find(ctx, taskId) as AgentTask;
+  }
+
+  /** Ends the wait without the owner, such as when time is up or the task stops. */
+  dropQuestion(taskId: string, why: string | null): PendingQuestion | null {
+    const question = this.questions.get(taskId) ?? null;
+    if (question === null) return null;
+    this.questions.delete(taskId);
+    if (why !== null) {
+      this.record(
+        'agent',
+        'agent_task.question_declined',
+        this.tasks.get(taskId) as AgentTask,
+        why,
+      );
+      this.recordEvent('status', why, { taskId });
+    }
+    return question;
+  }
+
+  private takeQuestion(taskId: string): PendingQuestion {
+    const question = this.questions.get(taskId);
+    if (!this.tasks.get(taskId)) throw notFound('agent task', taskId);
+    if (!question) throw conflict('no question waits for an answer in this task');
+    this.questions.delete(taskId);
+    return question;
+  }
+
+  private withQuestion(task: AgentTask): AgentTask {
+    const question = task.status === 'running' ? this.questions.get(task.id) : undefined;
+    if (!question) return task;
+    const { id, text, askedAt, until } = question;
+    return { ...task, question: { id, text, askedAt, until } };
   }
 
   /** Tells the owner why a queued task does not start by itself. Pauses are not worth a word. */

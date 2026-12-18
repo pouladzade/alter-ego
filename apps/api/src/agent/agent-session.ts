@@ -5,7 +5,7 @@ import { basename, dirname, join } from 'node:path';
 import { createSdkMcpServer, query, tool } from '@anthropic-ai/claude-agent-sdk';
 import type { HookCallback, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { REPORT_TOOL } from './agent-prompt';
+import { ASK_TOOL, REPORT_TOOL } from './agent-prompt';
 import type { TaskGuard } from './browser-gate/browser-gate';
 import { BrowserGate } from './browser-gate/browser-gate';
 import { subscriptionEnv } from '../models/claude-code';
@@ -46,6 +46,8 @@ export interface SessionRequest {
   files?: readonly TaskFile[];
   /** Called when the agent reports the task as done. */
   onReport: (report: { ok: boolean; summary: string; warning: boolean; details: unknown }) => void;
+  /** Called when the agent asks the owner a question; returns what the agent is told now. */
+  onAsk?: (question: string) => string;
 }
 
 export type SessionFactory = (request: SessionRequest) => AgentSession;
@@ -285,6 +287,29 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
       },
     );
 
+    const ask = tool(
+      ASK_TOOL,
+      'Ask your Master a question only your Master answers, such as whether someone is dealing with a person or a program. Give the exact words of the question. Then wait: the answer comes as a message.',
+      {
+        question: z
+          .string()
+          .min(1)
+          .max(2000)
+          .describe('the exact words of the question, as the page or message puts it'),
+      },
+      (args) =>
+        Promise.resolve({
+          content: [
+            {
+              type: 'text',
+              text:
+                request.onAsk?.(args.question) ??
+                'Nobody can answer now. Stop and report the question.',
+            },
+          ],
+        }),
+    );
+
     // Page files of this session live here and are deleted with it: they hold private content.
     const workDir = mkdtempSync(join(tmpdir(), 'alter-ego-browser-'));
     const pages = join(workDir, 'pages');
@@ -317,7 +342,11 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
         // command line exposes nothing and works with older Claude Code builds.
         mcpServersDelivery: 'argv',
         permissionMode: 'dontAsk',
-        allowedTools: ['mcp__playwright__*', `mcp__alterego__${REPORT_TOOL}`],
+        allowedTools: [
+          'mcp__playwright__*',
+          `mcp__alterego__${REPORT_TOOL}`,
+          `mcp__alterego__${ASK_TOOL}`,
+        ],
         mcpServers: {
           playwright: {
             command: process.execPath,
@@ -332,7 +361,7 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
               String(BROWSER_ACTION_TIMEOUT_MS),
             ],
           },
-          alterego: createSdkMcpServer({ name: 'alterego', tools: [report] }),
+          alterego: createSdkMcpServer({ name: 'alterego', tools: [report, ask] }),
         },
         maxTurns: 400,
       },

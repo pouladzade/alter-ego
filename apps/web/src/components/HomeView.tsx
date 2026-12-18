@@ -13,7 +13,7 @@ import { conversationOf } from './conversation';
 import { CortexField } from './CortexField';
 import { clockTime } from './cortexState';
 import { checkWords, doneToday, needItems, newsLink } from './homeDesk';
-import { askingTasks } from './taskAttention';
+import { askingTasks, questionTasks } from './taskAttention';
 import './agent.css';
 
 /**
@@ -22,7 +22,7 @@ import './agent.css';
  */
 export function HomeView(): JSX.Element {
   const { snapshot, events, settings, error, tasks } = useCore();
-  const waiting = askingTasks(tasks).length > 0;
+  const waiting = askingTasks(tasks).length + questionTasks(tasks).length > 0;
   const [sideHidden, setSideHidden] = useSideHidden();
   const needs = snapshot.waiting ?? 0;
   return (

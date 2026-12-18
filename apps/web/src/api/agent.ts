@@ -18,6 +18,16 @@ export function approveAgentTask(id: string): Promise<AgentTask> {
   return postJson<AgentTask>(`/api/agent/tasks/${id}/approve`, {});
 }
 
+/** The owner's answer to a question of a running task; the agent gives exactly these words. */
+export function answerAgentQuestion(id: string, answer: string): Promise<AgentTask> {
+  return postJson<AgentTask>(`/api/agent/tasks/${id}/question/answer`, { answer });
+}
+
+/** The owner does not answer: the task sends nothing and ends. */
+export function declineAgentQuestion(id: string): Promise<AgentTask> {
+  return postJson<AgentTask>(`/api/agent/tasks/${id}/question/decline`, {});
+}
+
 /** The owner checked an unclear result and says whether it was sent. */
 export function settleAgentTask(id: string, sent: boolean): Promise<AgentTask> {
   return postJson<AgentTask>(`/api/agent/tasks/${id}/settle`, { sent });

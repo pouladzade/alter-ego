@@ -11,7 +11,13 @@ import { requireOwner } from '../authorization/authorization-context';
 import { AppException } from '../errors';
 import { ExpertBriefs } from '../experts/expert-briefs';
 import { NewsService } from '../news/news.service';
-import { buildTaskPrompt } from './agent-prompt';
+import {
+  DECLINED_MESSAGE,
+  QUESTION_WAIT_MS,
+  answerMessage,
+  buildTaskPrompt,
+  noAnswerMessage,
+} from './agent-prompt';
 import type { AgentSession, SessionEvent, SessionFactory } from './agent-session';
 import { SESSION_FACTORY } from './agent-session';
 import { AgentService } from './agent.service';
@@ -344,6 +350,13 @@ export class AgentRunner
     let usedUp: number | null = null;
     let session: AgentSession;
     const box: { session: AgentSession | null } = { session: null };
+    // The turn that asked ends without a result, and rightly so: the answer starts the next one.
+    let askingTurn = false;
+    let questionTimer: NodeJS.Timeout | null = null;
+    const endWait = (): void => {
+      if (questionTimer !== null) clearTimeout(questionTimer);
+      questionTimer = null;
+    };
     try {
       const files = await this.briefs.files(task);
       await this.prepare?.();
@@ -378,6 +391,25 @@ export class AgentRunner
           },
           release: (note) => this.agent.release(taskId, note),
           givesFile: (file, site) => this.agent.givesFile(task, file, site),
+        },
+        onAsk: (question) => {
+          if (reported || this.stopRequested) return 'This task is over. Do nothing more.';
+          const until = new Date(Date.now() + QUESTION_WAIT_MS);
+          const asked = this.agent.ask(taskId, question, until, (answer) => {
+            endWait();
+            box.session?.send(answer === null ? DECLINED_MESSAGE : answerMessage(question, answer));
+          });
+          if (asked === null) return 'A question already waits. Wait for its answer.';
+          askingTurn = true;
+          // No answer in time: the clone tells the truth by itself, and the task goes on.
+          questionTimer = setTimeout(() => {
+            questionTimer = null;
+            if (this.agent.dropQuestion(taskId, 'No answer in time: it says it is an AI.')) {
+              box.session?.send(noAnswerMessage(question));
+            }
+          }, QUESTION_WAIT_MS);
+          questionTimer.unref();
+          return 'Your Master is asked. Do nothing now; the answer comes as a message.';
         },
         onReport: (report) => {
           if (reported) {
@@ -441,6 +473,11 @@ export class AgentRunner
           continue;
         }
         if (event.kind === 'result' && !reported && !this.stopRequested) {
+          if (event.ok && askingTurn) {
+            askingTurn = false;
+            this.record(event, taskId);
+            continue;
+          }
           if (event.ok && reminders < MAX_REMINDERS) {
             reminders += 1;
             this.agent.recordEvent('status', 'It stopped without a result and was told to go on.', {
@@ -459,6 +496,8 @@ export class AgentRunner
       this.agent.recordEvent('error', `Agent session error: ${this.describe(error)}`, { taskId });
     } finally {
       clearInterval(chat);
+      endWait();
+      this.agent.dropQuestion(taskId, null);
       this.current = null;
     }
 

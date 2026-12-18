@@ -1,6 +1,6 @@
 import type { AgentEvent, AgentTask } from '@alter-ego/shared';
 import type { RunnerStatus } from '../api/agent';
-import { askingTasks } from './taskAttention';
+import { askingTasks, questionTasks } from './taskAttention';
 import { AREAS, areaForScreen, type AreaId } from '../core/navigation';
 
 /** The screens a tool can point at. */
@@ -242,7 +242,7 @@ export function unclearTasks(tasks: readonly AgentTask[] | null): number {
 
 /** Tasks a rule holds until the owner says OK. */
 export function askingCount(tasks: readonly AgentTask[] | null): number {
-  return askingTasks(tasks).length;
+  return askingTasks(tasks).length + questionTasks(tasks).length;
 }
 
 /** The newest finished task, if it failed recently. */
@@ -312,6 +312,10 @@ export function coreState(input: CoreInput): CoreSnapshot {
   if (input.voice === 'listening') return make('listening', 'The microphone is on.');
   if (input.voice === 'speaking') return make('speaking', 'A reply is read aloud.');
 
+  // A question waits only seconds, so it comes before anything the run is doing.
+  if (questionTasks(input.tasks).length > 0) {
+    return make('needs', 'Someone asks a question only you answer.', 'Asks you');
+  }
   if (input.runner.state === 'stopping') {
     return make('working', 'Waiting for the browser step to finish.', 'Stop requested');
   }

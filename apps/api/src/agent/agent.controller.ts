@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Query, Req, Res } from '@nes
 import type { Response } from 'express';
 import type { AgentEvent, AgentSettings, AgentTask } from '@alter-ego/shared';
 import {
+  answerTaskQuestionInputSchema,
   profileImportInputSchema,
   settleEffectInputSchema,
   createAgentTaskInputSchema,
@@ -99,6 +100,21 @@ export class AgentController {
   @Post('tasks/:id/approve')
   approve(@Req() req: AuthenticatedRequest, @Param('id') id: string): AgentTask {
     return this.agent.approve(ownerContextFor(req, 'agent.approve'), id);
+  }
+
+  @Post('tasks/:id/question/answer')
+  answerQuestion(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): AgentTask {
+    const { answer } = parse(answerTaskQuestionInputSchema, body);
+    return this.agent.answerQuestion(ownerContextFor(req, 'agent.question.answer'), id, answer);
+  }
+
+  @Post('tasks/:id/question/decline')
+  declineQuestion(@Req() req: AuthenticatedRequest, @Param('id') id: string): AgentTask {
+    return this.agent.declineQuestion(ownerContextFor(req, 'agent.question.decline'), id);
   }
 
   @Post('tasks/:id/settle')

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Approval, Draft } from '@alter-ego/shared';
 import { listApprovals } from '../api/authority';
 import { useCore } from '../core/CoreContext';
-import { askingTasks } from './taskAttention';
+import { askingTasks, questionTasks } from './taskAttention';
 import { taskKindName, taskTitle } from './taskDetail';
 import { TaskAttention } from './TaskAttention';
 import { decideApproval, listDrafts, revokeApproval } from '../api/domains';
@@ -55,6 +55,7 @@ export function ApprovalsView() {
 
   const { tasks } = useCore();
   const waiting = [
+    ...questionTasks(tasks),
     ...askingTasks(tasks),
     ...(tasks ?? []).filter((t) => t.effectState === 'unknown'),
   ];

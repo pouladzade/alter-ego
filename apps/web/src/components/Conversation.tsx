@@ -8,7 +8,7 @@ import { VoiceDock } from '../voice/VoiceDock';
 import { conversationOf, dayLabel, latestExchangeStart } from './conversation';
 import { EventRow } from './EventRow';
 import { TaskAttention } from './TaskAttention';
-import { askingTasks } from './taskAttention';
+import { askingTasks, questionTasks } from './taskAttention';
 import { taskKindName, taskTitle } from './taskDetail';
 
 const REPLY_LIMIT_MS = 90_000;
@@ -196,9 +196,16 @@ export function Conversation({
 function WaitingForYou(): JSX.Element | null {
   const { tasks } = useCore();
   const waiting = askingTasks(tasks);
-  if (waiting.length === 0) return null;
+  const asked = questionTasks(tasks);
+  if (waiting.length === 0 && asked.length === 0) return null;
   return (
-    <section className="talk-waiting" aria-label="Waiting for your yes">
+    <section className="talk-waiting" aria-label="Waiting for you">
+      {asked.map((task) => (
+        <article key={task.id} className="talk-waiting-card" data-question="">
+          <h2 className="talk-waiting-title">Asks you: {taskTitle(task) || taskKindName(task)}</h2>
+          <TaskAttention task={task} />
+        </article>
+      ))}
       {waiting.map((task) => (
         <article key={task.id} className="talk-waiting-card">
           <h2 className="talk-waiting-title">

@@ -11,6 +11,12 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   2026-12-18 is the same stored character plus how it works in the browser (one identity, owned by the owner). Owner asked
   that it never reveal it is software; built instead: it never mentions it by itself, and a sincere question waits
   for the owner (it does not lie).
+- **Questions only the owner answers (2026-12-18, `tasks/21-ask-the-owner.md`):** browser tool `ask_master`; the
+  question lives in memory in `AgentService` (`ask`, `answerQuestion`, `declineQuestion`, `dropQuestion`) and shows
+  on the task as `question`. Home shows a card above the message box (`TaskAttention` -> `QuestionCard`). The owner's
+  text goes to the session verbatim (`answerMessage`); after `QUESTION_WAIT_MS` (5 s, owner's choice) the agent is told
+  to say truthfully it is an AI working for its Master (`noAnswerMessage`). The owner asked for a hard-coded "I am
+  human" answer; that was declined: only the owner's own typed words or the truth go out.
 - **No provider names (2026-12-18, rule in AGENTS.md and CLAUDE.md):** the clone once described itself by the
   model and SDK it runs on. Now `apps/api/src/agent/provider-filter.ts` drops any sentence naming an AI provider or
   model from assistant replies, on write (`recordEvent`) and on read (`listEvents`, `talkBefore`, so old replies are
