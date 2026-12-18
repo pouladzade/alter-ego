@@ -9,6 +9,7 @@ import { ModelsService } from '../models/models.service';
 import { ProblemsModule } from '../problems/problems.module';
 import { RetrievalModule } from '../retrieval/retrieval.module';
 import { SchedulesModule } from '../schedules/schedules.module';
+import { SystemModule } from '../system/system.module';
 import { AgentModule } from './agent.module';
 import { AssistantController } from './assistant.controller';
 import { AssistantService } from './assistant.service';
@@ -36,6 +37,7 @@ const turnRunner =
     DomainsModule,
     ProblemsModule,
     ModelsModule,
+    SystemModule,
   ],
   controllers: [AssistantController],
   providers: [

@@ -23,6 +23,7 @@ import { ModelsModule } from './models/models.module';
 import { ReportsModule } from './reports/reports.module';
 import { ProblemsModule } from './problems/problems.module';
 import { LogsModule } from './logs/logs.module';
+import { SystemModule } from './system/system.module';
 import { ServerProblemFilter } from './problems/server-problems';
 import { MulterExceptionFilter } from './filters/multer-exception.filter';
 
@@ -48,6 +49,7 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     DocumentsModule,
     RetrievalModule,
     ProblemsModule,
+    SystemModule,
   ],
   providers: [
     // The last one is asked first, so the special filter comes after the general one.

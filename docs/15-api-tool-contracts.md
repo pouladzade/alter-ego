@@ -180,6 +180,13 @@ interface ToolDefinition {
 - Tools that touch the browser route through the Accounts module and respect
   account locks ([07](07-agents-workflows.md)).
 
+**Chat tools** (`apps/api/src/agent/`): the owner chat exposes the same actions as the screens
+(`get_profile`, `memory_*`, `list_tasks`, the expert and schedule tools, `read_log`, ...).
+`system_look({ look, unit? })` runs one read-only look at this computer ([09](09-domains.md), the
+Linux expert): the look is chosen by id and runs over exact argument lists, the returned text is
+marked as output of this computer, and each use is audited as `system.look` with the look id and
+unit only — never the output.
+
 ## Dispatch contract
 
 1. `prepareAction` pins payload + recipients + target into a snapshot hash and

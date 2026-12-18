@@ -13,6 +13,7 @@ import { ProblemsService } from '../problems/problems.service';
 import { LogsService } from '../logs/logs.service';
 import { SchedulesService } from '../schedules/schedules.service';
 import { RetrievalService } from '../retrieval/retrieval.service';
+import { SystemService } from '../system/system.service';
 import { buildAssistantTools } from './assistant-tools';
 import { withEarlierTalk, withReports } from './earlier-talk';
 import { MAX_STEPS } from './follow-up-tools';
@@ -85,6 +86,9 @@ export class AssistantService {
     @Optional()
     @Inject(LogsService)
     private readonly logs: LogsService | null = null,
+    @Optional()
+    @Inject(SystemService)
+    private readonly system: SystemService | null = null,
   ) {}
 
   /** Records the owner's message and answers it in the background. */
@@ -144,6 +148,7 @@ export class AssistantService {
         domains: this.domains,
         experts: this.experts,
         schedules: this.schedules,
+        system: this.system,
         problems: this.problems,
         logs: this.logs,
         addFollowUp:
