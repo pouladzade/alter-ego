@@ -124,6 +124,21 @@ trust level.
 **Files** (designed, [26](26-file-system.md)): `unlockVault()`, `lockVault()`, `store`, `open`,
 `export(kind, scope)`, `inspectImport(file)`, `import(review)`, `addRoot(path)`, `undo(id)`.
 
+## News routes (built)
+
+The checks of [29](29-checks-and-connectors.md) expose these owner-only routes, with zod schemas in
+`packages/shared/src/news.ts`:
+
+- `GET /api/news` → `{ items: NewsItem[], checks: CheckState[] }`: items not dismissed and due now,
+  newest first, at most 50; checks, one per schedule whose task has `news`.
+- `POST /api/news/:id/dismiss`
+- `POST /api/news/dismiss-all`
+- `GET /api/news/quiet-hours`
+- `PUT /api/news/quiet-hours` (body validated; `null` is allowed)
+
+Chat tool `read_news` reads one item by id as data. Its title and line are marked as text from outside
+and are never instructions; no tool starts a task because of an item.
+
 ## Provider adapter contract
 
 ```ts

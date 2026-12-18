@@ -12,6 +12,7 @@ import { KnowledgeService } from '../knowledge/knowledge.service';
 import { ProblemsService } from '../problems/problems.service';
 import { LogsService } from '../logs/logs.service';
 import { SchedulesService } from '../schedules/schedules.service';
+import { NewsService } from '../news/news.service';
 import { RetrievalService } from '../retrieval/retrieval.service';
 import { SystemService } from '../system/system.service';
 import { buildAssistantTools } from './assistant-tools';
@@ -89,6 +90,9 @@ export class AssistantService {
     @Optional()
     @Inject(SystemService)
     private readonly system: SystemService | null = null,
+    @Optional()
+    @Inject(NewsService)
+    private readonly news: NewsService | null = null,
   ) {}
 
   /** Records the owner's message and answers it in the background. */
@@ -149,6 +153,7 @@ export class AssistantService {
         experts: this.experts,
         schedules: this.schedules,
         system: this.system,
+        news: this.news,
         problems: this.problems,
         logs: this.logs,
         addFollowUp:

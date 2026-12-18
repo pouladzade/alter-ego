@@ -148,6 +148,14 @@ export class ScheduleRepository {
     );
   }
 
+  /** The schedule that started this task, if any. */
+  forTask(taskId: string): StoredSchedule | null {
+    const row = this.db
+      .prepare('SELECT * FROM schedule WHERE last_task_id = ? ORDER BY updated_at DESC, id LIMIT 1')
+      .get(taskId) as ScheduleRow | undefined;
+    return row ? toSchedule(row) : null;
+  }
+
   remove(id: string): boolean {
     return this.db.prepare('DELETE FROM schedule WHERE id = ?').run(id).changes === 1;
   }

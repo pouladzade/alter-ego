@@ -36,6 +36,7 @@ import {
   EffectLedgerRepository,
   JobSourceRepository,
   ProviderRepository,
+  ChecksRepository,
 } from '@alter-ego/storage';
 
 /** DI token for the single application-owned SQLite connection. */
@@ -226,6 +227,11 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       useFactory: (db: DatabaseConnection): EmbeddingRepository => new EmbeddingRepository(db),
       inject: [DATABASE],
     },
+    {
+      provide: ChecksRepository,
+      useFactory: (db: DatabaseConnection): ChecksRepository => new ChecksRepository(db),
+      inject: [DATABASE],
+    },
   ],
   exports: [
     DATABASE,
@@ -259,6 +265,7 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     EffectLedgerRepository,
     JobSourceRepository,
     ProviderRepository,
+    ChecksRepository,
   ],
 })
 export class StorageModule {}

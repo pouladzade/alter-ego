@@ -29,6 +29,13 @@
         "input": "tasks/read.input.schema.json",
         "result": "tasks/read.result.schema.json",
         "effects": ["observe"],
+        "news": {
+          "items": "messages",
+          "address": "link",
+          "link": "#inbox/",
+          "title": "subject",
+          "line": "summary"
+        },
         "confirm": "The result lists sender, subject, date and a summary."
       }
     ],

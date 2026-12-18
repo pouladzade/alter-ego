@@ -20,6 +20,7 @@ export * from './repositories/effect-ledger.repository';
 export * from './repositories/expert.repository';
 export * from './repositories/limit-rule.repository';
 export * from './repositories/schedule.repository';
+export * from './repositories/checks.repository';
 export * from './repositories/follow-up.repository';
 export * from './repositories/expert-activity.repository';
 export * from './effect-target';

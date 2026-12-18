@@ -10,6 +10,7 @@ import type { AuthorizationContext } from '../authorization/authorization-contex
 import { requireOwner } from '../authorization/authorization-context';
 import { AppException } from '../errors';
 import { ExpertBriefs } from '../experts/expert-briefs';
+import { NewsService } from '../news/news.service';
 import { buildTaskPrompt } from './agent-prompt';
 import type { AgentSession, SessionEvent, SessionFactory } from './agent-session';
 import { SESSION_FACTORY } from './agent-session';
@@ -106,6 +107,9 @@ export class AgentRunner
     @Inject(ExpertBriefs) private readonly briefs: Pick<ExpertBriefs, 'brief' | 'files'>,
     @Inject(SESSION_FACTORY) private readonly factory: SessionFactory,
     @Inject(AppMetaRepository) private readonly memory: Pick<AppMetaRepository, 'get' | 'set'>,
+    @Optional()
+    @Inject(NewsService)
+    private readonly news: Pick<NewsService, 'recordFinish'> | null = null,
     @Optional()
     @Inject(BROWSER_PREPARE)
     private readonly prepare: (() => Promise<void>) | null = null,
@@ -339,6 +343,7 @@ export class AgentRunner
     let reminders = 0;
     let usedUp: number | null = null;
     let session: AgentSession;
+    const box: { session: AgentSession | null } = { session: null };
     try {
       const files = await this.briefs.files(task);
       await this.prepare?.();
@@ -385,6 +390,7 @@ export class AgentRunner
                 : {};
             this.agent.complete(taskId, { summary: report.summary, ...details });
             this.agent.recordEvent('status', `Task succeeded: ${report.summary}`, { taskId });
+            this.news?.recordFinish(taskId, box.session?.seenAddresses?.() ?? new Set<string>());
           } else {
             this.agent.fail(taskId, report.summary, report.warning);
             this.agent.recordEvent('error', `Task failed: ${report.summary}`, { taskId });
@@ -401,6 +407,7 @@ export class AgentRunner
       });
       return;
     }
+    box.session = session;
     this.current = { task, session };
     if (this.stopRequested) {
       // Stop arrived while the browser was opening, before there was a session to interrupt.

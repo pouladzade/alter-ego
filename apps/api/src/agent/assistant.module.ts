@@ -7,6 +7,7 @@ import { requireClaudePath } from '../models/claude-code';
 import { ModelsModule } from '../models/models.module';
 import { ModelsService } from '../models/models.service';
 import { ProblemsModule } from '../problems/problems.module';
+import { NewsModule } from '../news/news.module';
 import { RetrievalModule } from '../retrieval/retrieval.module';
 import { SchedulesModule } from '../schedules/schedules.module';
 import { SystemModule } from '../system/system.module';
@@ -36,6 +37,7 @@ const turnRunner =
     DocumentsModule,
     DomainsModule,
     ProblemsModule,
+    NewsModule,
     ModelsModule,
     SystemModule,
   ],

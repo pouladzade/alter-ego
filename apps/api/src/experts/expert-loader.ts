@@ -220,6 +220,35 @@ function crossCheck(
     }
   }
 
+  for (const task of manifest.tasks) {
+    if (task.news === undefined) {
+      continue;
+    }
+    if (task.effects.length !== 1 || task.effects[0] !== 'observe') {
+      problems.push(`task ${task.id}: news belongs only to a task whose only effect is observe`);
+    }
+    const list = schemas[task.id]?.result.properties?.[task.news.items];
+    if (list?.type !== 'array' || list.items?.type !== 'object') {
+      problems.push(
+        `task ${task.id}: news names ${task.news.items}, which is not a list in the result`,
+      );
+      continue;
+    }
+    const fields = list.items.properties ?? {};
+    const wanted = [
+      task.news.address,
+      task.news.title,
+      ...(task.news.line === undefined ? [] : [task.news.line]),
+    ];
+    for (const name of wanted) {
+      if (fields[name]?.type !== 'string') {
+        problems.push(
+          `task ${task.id}: news names ${name}, which is not text in each item of ${task.news.items}`,
+        );
+      }
+    }
+  }
+
   const effects = new Set<ExpertEffect>(manifest.tasks.flatMap((t) => t.effects));
   for (const [index, action] of manifest.final_actions.entries()) {
     if (!effects.has(action.effect)) {

@@ -21,6 +21,7 @@ import { CsrfGuard } from './auth/csrf.guard';
 import { BootstrapGuard } from './auth/bootstrap.guard';
 import { ModelsModule } from './models/models.module';
 import { ReportsModule } from './reports/reports.module';
+import { NewsModule } from './news/news.module';
 import { ProblemsModule } from './problems/problems.module';
 import { LogsModule } from './logs/logs.module';
 import { SystemModule } from './system/system.module';
@@ -43,6 +44,7 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     ReportsModule,
     ModelsModule,
     ProviderModule,
+    NewsModule,
     VoiceModule,
     EmbeddingsModule,
     KnowledgeModule,

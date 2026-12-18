@@ -1,7 +1,8 @@
 # 29 — Checks and connectors
 
-**Planned, not built** (owner, 2026-12-17). The clone looks at things regularly and tells the owner only what
-is new. Later it can also reach some services without the browser. The browser stays the main way to act.
+**Slices 1 to 3 are built on the server** (owner, 2026-12-17); the Home panel comes from the lead. The clone
+looks at things regularly and tells the owner only what is new. Later it can also reach some services without
+the browser. The browser stays the main way to act.
 
 The order of work is in [12](12-roadmap-validation.md). The contract for experts, capabilities, gate and ledger
 is in [28](28-expert-specification.md); this document adds to it and does not replace it.
@@ -39,15 +40,16 @@ flowchart LR
 A task whose only effect is `observe` may name the list in its result that holds the items:
 
 ```json
-"news": { "items": "messages", "link": "#inbox/", "title": "subject", "line": "summary" }
+"news": { "items": "messages", "address": "link", "link": "#inbox/", "title": "subject", "line": "summary" }
 ```
 
-| Field   | Meaning                                               |
-| ------- | ----------------------------------------------------- |
-| `items` | The list in the result                                |
-| `link`  | Part of the address that marks one item, as in `each` |
-| `title` | The field shown as the headline                       |
-| `line`  | The field shown below it                              |
+| Field     | Meaning                                               |
+| --------- | ----------------------------------------------------- |
+| `items`   | The list in the result                                |
+| `address` | The field of one item that holds its full address     |
+| `link`    | Part of the address that marks one item, as in `each` |
+| `title`   | The field shown as the headline                       |
+| `line`    | The field shown below it                              |
 
 The loader refuses `news` on a task with any other effect. A task without `news` can still be scheduled; its result
 is told in the conversation as today.
@@ -77,7 +79,7 @@ because its text travels on to a chat agent that can start tasks. So:
 
 1. News is text on a screen. It is drawn without formatting or pictures.
 2. It is never put into the conversation as words of the clone. The chat agent gets the id of an item and reads it
-   with a tool, as data. (Built for planned work on 2026-12-17.)
+   with the `read_news` tool, as data.
 3. If items are ranked or summarised together, a session without any tools does it.
 4. No task starts because of an item. The owner starts it, or has set a limit for exactly that kind of task.
 

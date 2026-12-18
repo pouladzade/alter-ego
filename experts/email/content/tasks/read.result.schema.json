@@ -19,6 +19,10 @@
             "type": "string",
             "title": "Subject"
           },
+          "link": {
+            "type": "string",
+            "title": "Link"
+          },
           "summary": {
             "type": "string",
             "title": "Summary"

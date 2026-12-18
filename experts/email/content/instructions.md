@@ -17,7 +17,9 @@ type a password.
 ## Read
 
 Reading is read only: do not send, delete, archive or label anything. For each message return the
-sender, the subject, the date and a summary of one or two lines.
+sender, the subject, the date, a summary of one or two lines, and in `link` the full address of that
+message as it stands in the browser's address bar (the complete URL, including the `#inbox/...` part).
+A run is remembered by these links: only messages whose link really appeared on a page count.
 
 ## Send
 
