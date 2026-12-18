@@ -185,7 +185,13 @@ export class AssistantService {
               message,
             );
       this.heardUntil = id;
-      const input = { text, sessionId: this.sessionId, tools, rules };
+      const input = {
+        text,
+        sessionId: this.sessionId,
+        tools,
+        rules,
+        identity: this.agent.identity(),
+      };
       for await (const event of this.turn(input)) {
         switch (event.kind) {
           case 'session':

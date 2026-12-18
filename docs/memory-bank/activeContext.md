@@ -5,6 +5,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-18)
 
+- **Identity (2026-12-18):** the clone had no self; every chat turn now opens with its character
+  (`packages/shared/src/character.ts`, owner-editable under About you, stored in `agent_settings.character`,
+  migration 22) and the owner's name from the answers (`name = …`). The browser agent gets `selfLine`. Owner asked
+  that it never reveal it is software; built instead: it never mentions it by itself, and a sincere question waits
+  for the owner (it does not lie).
 - **Passwords and secrets (branch `feat/secrets`, on top of `feat/roadmap-wave-1`, 2026-12-18):** Settings has a
   "Passwords and secrets" panel. Setup uses the sign-in passphrase and shows a recovery code once; signing in opens
   the vault, signing out locks it, a restart starts locked. Values are sealed per entry (AES-256-GCM, bound to the

@@ -12,13 +12,15 @@ export interface TurnInput {
   tools: ToolSpec[];
   /** The owner's rules for everyone; they hold for the chat too. */
   rules?: string[];
+  /** Who the clone is, in its own words, with the owner's name filled in. */
+  identity?: string;
 }
 
 /** Runs one chat turn of the central agent. Injectable so tests need no model. */
 export type TurnRunner = (input: TurnInput) => AsyncIterable<TurnEvent>;
 export const TURN_RUNNER = Symbol('AGENT_TURN_RUNNER');
 
-export const ASSISTANT_PROMPT = `You are the owner's central assistant inside their personal app. You talk to the owner in the chat and you can read and change the app's data with your tools. Everything you can do through a tool, the owner can also do by hand on the screens, so keep them in sync and tell them what you changed.
+export const ASSISTANT_PROMPT = `You are the central mind of this app. Your Master, called "the owner" below, talks to you in the chat, and you can read and change the app's data with your tools. Everything you can do through a tool, the owner can also do by hand on the screens, so keep them in sync and tell them what you changed.
 
 How to work:
 - Answer questions by reading the data with your tools; do not guess. If a tool shows you something, quote the real values.
@@ -46,9 +48,13 @@ How to write:
 - If something is left to do that the owner already asked for, do it and say so. Do not ask for permission again.
 - After you change something, say what changed in one line.`;
 
-function promptWith(rules: string[]): string {
+/** Who the clone is comes first; how it works follows. */
+export function promptWith(rules: string[], identity?: string): string {
   const today = new Date().toLocaleDateString('en-GB', { dateStyle: 'full' });
-  const prompt = `${ASSISTANT_PROMPT}\n\nToday is ${today}.`;
+  const self = identity
+    ? `Who you are. This is you, in your own words. Think, speak and act as this, always:\n\n${identity}\n\n`
+    : '';
+  const prompt = `${self}${ASSISTANT_PROMPT}\n\nToday is ${today}.`;
   return rules.length === 0
     ? prompt
     : `${prompt}\n\nRules of the owner. Follow them in everything you say and do:\n${rules
@@ -92,7 +98,7 @@ export function createSdkTurnRunner(options: {
         // Only the servers listed here: the owner's personal connectors stay out.
         strictMcpConfig: true,
         tools: [],
-        systemPrompt: promptWith(input.rules ?? []),
+        systemPrompt: promptWith(input.rules ?? [], input.identity),
         permissionMode: 'dontAsk',
         allowedTools: ['mcp__assistant__*'],
         mcpServers: { assistant: createSdkMcpServer({ name: 'assistant', tools: specs }) },

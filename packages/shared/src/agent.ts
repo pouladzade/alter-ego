@@ -135,6 +135,8 @@ export const agentSettingsSchema = z.object({
   breakMinutes: z.number().int().min(0).max(240),
   /** Standing answers the agent uses to fill forms (work permit, start date, languages...). */
   profile: z.string().max(8000),
+  /** Who the clone is, as the owner edited it; empty means the default character. */
+  character: z.string().max(4000),
   updatedAt: z.string(),
 });
 export type AgentSettings = z.infer<typeof agentSettingsSchema>;
@@ -147,6 +149,7 @@ export const updateAgentSettingsInputSchema = z
     breakAfter: z.number().int().min(1).max(100),
     breakMinutes: z.number().int().min(0).max(240),
     profile: z.string().max(8000),
+    character: z.string().max(4000),
   })
   .partial();
 export type UpdateAgentSettingsInput = z.infer<typeof updateAgentSettingsInputSchema>;

@@ -10,7 +10,7 @@ import type {
   ExpertTaskInput,
   UpdateAgentSettingsInput,
 } from '@alter-ego/shared';
-import { SUBMISSION_KINDS } from '@alter-ego/shared';
+import { SUBMISSION_KINDS, characterText } from '@alter-ego/shared';
 import type { EffectTarget, LedgerRow } from '@alter-ego/storage';
 import {
   AgentEventRepository,
@@ -484,6 +484,11 @@ export class AgentService {
   /** Internal: the owner's standing form answers, for the runner. */
   profile(): string {
     return this.tasks.getSettings().profile;
+  }
+  /** Who the clone is, with the owner's name filled in: the start of every prompt. */
+  identity(): string {
+    const settings = this.tasks.getSettings();
+    return characterText(settings.character, settings.profile);
   }
 
   /** Internal: highest event id so far. */
