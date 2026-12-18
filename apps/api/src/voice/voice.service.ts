@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type {
   SpeakerChoice,
   SpeakingSettings,
+  SpeakingSpeed,
   SpeakRequest,
   SpeechChoice,
   SpeechSettings,
@@ -48,7 +49,10 @@ export class VoiceService {
     @Inject(VOICE_TEMP_DIR) private readonly tempDir: string,
     @Inject(SpeechToText) private readonly speech: Pick<SpeechToText, 'settings' | 'choose'>,
     @Inject(TextToSpeech)
-    private readonly speaking: Pick<TextToSpeech, 'settings' | 'choose' | 'prepare' | 'speak'>,
+    private readonly speaking: Pick<
+      TextToSpeech,
+      'settings' | 'choose' | 'setSpeed' | 'prepare' | 'speak'
+    >,
     @Inject(AuditRepository) private readonly audit: Pick<AuditRepository, 'record'>,
   ) {
     mkdirSync(this.tempDir, { recursive: true, mode: 0o700 });
@@ -100,6 +104,21 @@ export class VoiceService {
       decision: 'allow',
       targetType: 'voice',
       targetId: choice.speaker,
+      reason: JSON.stringify(choice),
+    });
+    return this.speaking.settings();
+  }
+
+  /** How fast every voice reads, from the next sentence on. */
+  setSpeakingSpeed(ctx: AuthorizationContext, choice: SpeakingSpeed): SpeakingSettings {
+    requireOwner(ctx);
+    this.speaking.setSpeed(choice);
+    this.audit.record({
+      actor: 'owner',
+      action: 'voice.speed.chosen',
+      decision: 'allow',
+      targetType: 'voice',
+      targetId: null,
       reason: JSON.stringify(choice),
     });
     return this.speaking.settings();

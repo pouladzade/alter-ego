@@ -1,10 +1,9 @@
-import { generateCortexGeometry } from '../components/cortexGeometry';
 import type { CoreMood } from '../components/cortexState';
 import { FRAGMENT_SHADER, MOODS, VERTEX_SHADER } from './coreShader';
 import { getVoiceLevel } from './voiceActivity';
 
 export interface CoreOptions {
-  /** Draw the 96-point mesh around the sphere (the large core). */
+  /** Draw the thin rings and points around the sphere (the large core). */
   mesh: boolean;
   /** Upper limit of the device pixel ratio. */
   maxRatio: number;
@@ -12,24 +11,58 @@ export interface CoreOptions {
 
 type Rgb = [number, number, number];
 
-interface Mesh {
-  points: ReadonlyArray<readonly [number, number, number]>;
-  edges: ReadonlyArray<readonly [number, number]>;
-}
+type Vec = readonly [number, number, number];
 
-let meshCache: Mesh | null = null;
+const RING_STEPS = 96;
+let ringCache: Vec[][] | null = null;
 
-/** The board's 96 points and their three-nearest-neighbour edges, with the pole on the y axis. */
-function meshData(): Mesh {
-  if (meshCache) return meshCache;
-  const geometry = generateCortexGeometry();
-  const points: Array<readonly [number, number, number]> = [];
-  for (const vertex of geometry.vertices) {
-    points[vertex.id] = [vertex.world[0], vertex.world[2], vertex.world[1]];
+/** The great circle at right angles to `normal`, as a closed line of points. */
+function greatCircle(normal: Vec): Vec[] {
+  const [nx, ny, nz] = normal;
+  const len = Math.hypot(nx, ny, nz);
+  const n: Vec = [nx / len, ny / len, nz / len];
+  // Any vector not along the normal gives the plane of the circle.
+  const helper: Vec = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const cross = (a: Vec, b: Vec): Vec => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const u0 = cross(n, helper);
+  const ul = Math.hypot(...u0);
+  const u: Vec = [u0[0] / ul, u0[1] / ul, u0[2] / ul];
+  const v = cross(n, u);
+  const out: Vec[] = [];
+  for (let k = 0; k <= RING_STEPS; k += 1) {
+    const t = (k / RING_STEPS) * Math.PI * 2;
+    out.push([
+      Math.cos(t) * u[0] + Math.sin(t) * v[0],
+      Math.cos(t) * u[1] + Math.sin(t) * v[1],
+      Math.cos(t) * u[2] + Math.sin(t) * v[2],
+    ]);
   }
-  meshCache = { points, edges: geometry.edges.map((edge) => [edge.a.id, edge.b.id] as const) };
-  return meshCache;
+  return out;
 }
+
+/** Two rings round the middle and three over the poles, each tilted a little differently. */
+function rings(): Vec[][] {
+  ringCache ??= (
+    [
+      [0.18, 1, 0.1],
+      [-0.35, 1, -0.45],
+      [1, 0.15, 0.2],
+      [0.45, -0.2, 1],
+      [-0.7, 0.3, 0.8],
+    ] as const
+  ).map((normal) => greatCircle(normal));
+  return ringCache;
+}
+
+/** Points where the eye rests: on the rings, spread round the ball. */
+const DOTS: readonly Vec[] = [0, 9, 23, 37, 52, 66, 78, 88].map((step, i) => {
+  const ring = rings()[i % 5] ?? [];
+  return ring[step % RING_STEPS] ?? [0, 0, 1];
+});
 
 /* ------------------------------ colours ------------------------------ */
 
@@ -283,7 +316,7 @@ export class CoreRenderer {
     n.level += (target - n.level) * (1 - Math.exp(-dt * (target > n.level ? 16 : 7)));
     this.phase += dt * n.speed;
     if (!still && this.mood === 'thinking' && Math.random() < dt * 14) {
-      this.sparks.push({ edge: Math.floor(Math.random() * meshData().edges.length), t: 0 });
+      this.sparks.push({ edge: Math.floor(Math.random() * 1000), t: 0 });
     }
     this.sparks = this.sparks.filter((spark) => {
       spark.t += dt * 2.4;
@@ -343,7 +376,6 @@ export class CoreRenderer {
 
   private drawMesh(c: CanvasRenderingContext2D, px: number, ratio: number, high: boolean): void {
     const n = this.now;
-    const { points, edges } = meshData();
     const radius = px * 0.3 * (1.13 + n.level * 0.12);
     const ry = this.phase * 0.22;
     const rx = 0.21;
@@ -351,49 +383,53 @@ export class CoreRenderer {
     const sy = Math.sin(ry);
     const cx = Math.cos(rx);
     const sx = Math.sin(rx);
-    const projected = points.map(([x, y, z], i) => {
-      const bump = 1 + n.level * 0.22 * Math.sin(this.phase * 2.2 + i * 1.7);
+    const project = ([x, y, z]: Vec, bump = 1): readonly [number, number, number] => {
       const px1 = x * cy + z * sy;
       const z0 = -x * sy + z * cy;
       const py = y * cx - z0 * sx;
       const pz = y * sx + z0 * cx;
       return [px / 2 + px1 * radius * bump, px / 2 - py * radius * bump, pz] as const;
-    });
+    };
     const ink: Rgb = high ? tokenColour('--text') : n.a;
     const dot: Rgb = high ? tokenColour('--text') : n.b;
     const strength = high ? 1 : n.mesh;
-    c.lineWidth = ratio;
-    for (const [ia, ib] of edges) {
-      const a = projected[ia];
-      const b = projected[ib];
-      if (!a || !b) continue;
-      const z = (a[2] + b[2]) / 2;
-      c.strokeStyle = css(ink, high ? (z > 0 ? 1 : 0.25) : (0.16 + (0.5 * (z + 1)) / 2) * strength);
-      c.beginPath();
-      c.moveTo(a[0], a[1]);
-      c.lineTo(b[0], b[1]);
-      c.stroke();
+    // A few thin rings around the ball, brighter in front: calm, as in the design.
+    c.lineWidth = 0.9 * ratio;
+    for (const ring of rings()) {
+      for (let k = 0; k < ring.length - 1; k += 1) {
+        const a = project(ring[k] as Vec);
+        const b = project(ring[k + 1] as Vec);
+        const z = (a[2] + b[2]) / 2;
+        c.strokeStyle = css(
+          ink,
+          high ? (z > 0 ? 1 : 0.25) : (0.1 + (0.42 * (z + 1)) / 2) * strength,
+        );
+        c.beginPath();
+        c.moveTo(a[0], a[1]);
+        c.lineTo(b[0], b[1]);
+        c.stroke();
+      }
     }
-    for (const v of projected) {
-      c.fillStyle = css(dot, (0.2 + (0.75 * (v[2] + 1)) / 2) * Math.min(1, strength + 0.2));
+    // Eight points on the rings, which swell a little with the voice.
+    DOTS.forEach((point, i) => {
+      const v = project(point, 1 + n.level * 0.18 * Math.sin(this.phase * 2.2 + i * 1.7));
+      c.fillStyle = css(dot, (0.25 + (0.7 * (v[2] + 1)) / 2) * Math.min(1, strength + 0.2));
       c.beginPath();
-      c.arc(v[0], v[1], (1 + (v[2] + 1) * 0.65) * ratio, 0, Math.PI * 2);
+      c.arc(v[0], v[1], (1.1 + (v[2] + 1) * 0.6) * ratio, 0, Math.PI * 2);
       c.fill();
-    }
+    });
+    // A real tool event runs along one ring as a spark.
+    const all = rings();
     for (const spark of this.sparks) {
-      const edge = edges[spark.edge];
-      const a = edge ? projected[edge[0]] : undefined;
-      const b = edge ? projected[edge[1]] : undefined;
-      if (!a || !b) continue;
+      const ring = all[spark.edge % all.length];
+      if (!ring) continue;
+      const start = (spark.edge * 7) % ring.length;
+      const at = ring[(start + Math.floor(spark.t * RING_STEPS * 0.25)) % (ring.length - 1)];
+      if (!at) continue;
+      const v = project(at);
       c.fillStyle = css(n.b, Math.sin(spark.t * Math.PI));
       c.beginPath();
-      c.arc(
-        a[0] + (b[0] - a[0]) * spark.t,
-        a[1] + (b[1] - a[1]) * spark.t,
-        2.6 * ratio,
-        0,
-        Math.PI * 2,
-      );
+      c.arc(v[0], v[1], 2.6 * ratio, 0, Math.PI * 2);
       c.fill();
     }
   }

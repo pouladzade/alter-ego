@@ -59,6 +59,17 @@ export const speakerChoiceSchema = z.strictObject({
 });
 export type SpeakerChoice = z.infer<typeof speakerChoiceSchema>;
 
+/** How fast replies are read: 1 is the voice's own pace. The pitch stays the same. */
+export const MIN_SPEAKING_SPEED = 0.75;
+export const MAX_SPEAKING_SPEED = 2;
+export const DEFAULT_SPEAKING_SPEED = 1;
+
+/** PUT /api/voice/speaking/speed */
+export const speakingSpeedSchema = z.strictObject({
+  speed: z.number().min(MIN_SPEAKING_SPEED).max(MAX_SPEAKING_SPEED),
+});
+export type SpeakingSpeed = z.infer<typeof speakingSpeedSchema>;
+
 /** POST /api/voice/speak: a sentence or two; long replies come in parts. */
 export const MAX_SPOKEN_CHARS = 600;
 export const speakRequestSchema = z.strictObject({
@@ -83,6 +94,8 @@ export interface SpeakingSettings {
   chosen: SpeakerChoice;
   /** The voice that reads the next reply. */
   active: string;
+  /** How fast every voice reads, from the next sentence on. */
+  speed: number;
   /** The last time the active voice failed and the browser's voice stepped in, since the app started. */
   lastFailure: { speaker: string; reason: string; at: string } | null;
 }

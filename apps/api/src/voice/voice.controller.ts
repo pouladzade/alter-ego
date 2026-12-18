@@ -1,6 +1,11 @@
 import { Body, Controller, Get, HttpCode, Post, Put, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { speakerChoiceSchema, speakRequestSchema, speechChoiceSchema } from '@alter-ego/shared';
+import {
+  speakerChoiceSchema,
+  speakingSpeedSchema,
+  speakRequestSchema,
+  speechChoiceSchema,
+} from '@alter-ego/shared';
 import type {
   SpeakingSettings,
   SpeechSettings,
@@ -121,6 +126,14 @@ export class VoiceController {
     return this.voice.chooseSpeaker(
       ownerContextFor(req, 'voice.speaking.change'),
       parse(speakerChoiceSchema, body),
+    );
+  }
+
+  @Put('speaking/speed')
+  setSpeakingSpeed(@Req() req: AuthenticatedRequest, @Body() body: unknown): SpeakingSettings {
+    return this.voice.setSpeakingSpeed(
+      ownerContextFor(req, 'voice.speaking.speed'),
+      parse(speakingSpeedSchema, body),
     );
   }
 

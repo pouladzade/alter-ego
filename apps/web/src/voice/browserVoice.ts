@@ -39,6 +39,8 @@ export async function speakInBrowser(
   lang: 'de-DE' | 'en-US',
   signal: AbortSignal,
   events: { onStart: () => void; onLevel: (level: number) => void },
+  /** 1 is the voice's own pace. */
+  speed = 1,
 ): Promise<void> {
   const synth = hasBrowserVoice() ? window.speechSynthesis : null;
   const voices = synth ? await loadVoices() : [];
@@ -57,6 +59,7 @@ export async function speakInBrowser(
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = voice.lang;
     utterance.voice = voice;
+    utterance.rate = speed;
     const finish = (problem?: string) => {
       clearTimeout(guard);
       signal.removeEventListener('abort', stop);

@@ -1,16 +1,23 @@
 import { Logger } from '@nestjs/common';
 import type { OnModuleDestroy } from '@nestjs/common';
-import { BROWSER_SPEAKER, speakerChoiceSchema } from '@alter-ego/shared';
+import {
+  BROWSER_SPEAKER,
+  DEFAULT_SPEAKING_SPEED,
+  speakerChoiceSchema,
+  speakingSpeedSchema,
+} from '@alter-ego/shared';
 import type {
   SpeakerChoice,
   SpeakerView,
   SpeakingSettings,
+  SpeakingSpeed,
   SpokenLanguage,
 } from '@alter-ego/shared';
 import type { AppMetaRepository } from '@alter-ego/storage';
 import type { Speaker } from './speakers';
 
 const KEY = 'speaking';
+const SPEED_KEY = 'speaking-speed';
 /** After a failure the browser's voice reads for this long, so that no reply waits for a broken start. */
 const REST_MS = 5 * 60_000;
 
@@ -52,8 +59,22 @@ export class TextToSpeech implements OnModuleDestroy {
       ],
       chosen: this.chosen(),
       active: this.active()?.id ?? BROWSER_SPEAKER,
+      speed: this.speed(),
       lastFailure: this.lastFailure,
     };
+  }
+
+  /** Holds for every voice from the next sentence on; the page plays the sound at this speed. */
+  setSpeed(choice: SpeakingSpeed): void {
+    this.memory.set(SPEED_KEY, JSON.stringify(choice));
+  }
+
+  private speed(): number {
+    try {
+      return speakingSpeedSchema.parse(JSON.parse(this.memory.get(SPEED_KEY) ?? '')).speed;
+    } catch {
+      return DEFAULT_SPEAKING_SPEED;
+    }
   }
 
   /** Holds from the next reply on. Returns why it cannot be chosen, or null. */

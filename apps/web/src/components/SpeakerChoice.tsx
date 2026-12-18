@@ -1,8 +1,14 @@
-import { useState, type JSX } from 'react';
-import { BROWSER_SPEAKER } from '@alter-ego/shared';
-import { chooseSpeaker, fetchSpeaking } from '../api/voice';
+import { useEffect, useRef, useState, type JSX } from 'react';
+import {
+  BROWSER_SPEAKER,
+  DEFAULT_SPEAKING_SPEED,
+  MAX_SPEAKING_SPEED,
+  MIN_SPEAKING_SPEED,
+} from '@alter-ego/shared';
+import type { SpeakingSettings } from '@alter-ego/shared';
+import { chooseSpeaker, fetchSpeaking, setSpeakingSpeed } from '../api/voice';
 import { errorText, useLoad } from '../experts/useLoad';
-import { useVoiceGettingReady } from '../voice/readAloud';
+import { usableSpeed, useVoiceGettingReady } from '../voice/readAloud';
 import { useSpokenReplies } from '../voice/useSpokenReplies';
 import { clockTime } from './cortexState';
 import { EngineOptions } from './EngineOptions';
@@ -50,6 +56,7 @@ export function SpeakerChoice(): JSX.Element | null {
         disabled={saving}
         onChoose={choose}
       />
+      <SpeedControl speed={usableSpeed(result.data.speed)} onSaved={set} />
       <div className="row-actions voice-samples">
         {SAMPLES.map(([language, text]) => (
           <button
@@ -88,5 +95,78 @@ export function SpeakerChoice(): JSX.Element | null {
         </p>
       )}
     </>
+  );
+}
+
+/** How the speed reads beside the slider. */
+export function speedWords(speed: number): string {
+  const times = `${Number(speed.toFixed(2))}×`;
+  if (speed === DEFAULT_SPEAKING_SPEED) return `${times}, the voice's own pace`;
+  return speed < DEFAULT_SPEAKING_SPEED ? `${times}, slower` : `${times}, faster`;
+}
+
+/** Waits this long after the slider stops before saving. */
+const SAVE_AFTER_MS = 400;
+
+/** How fast every voice reads. Saved a moment after the slider stops; the samples play it. */
+function SpeedControl(props: {
+  speed: number;
+  onSaved: (next: SpeakingSettings) => void;
+}): JSX.Element {
+  const [speed, setSpeed] = useState(props.speed);
+  const [problem, setProblem] = useState<string | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const change = (next: number): void => {
+    setSpeed(next);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      setSpeakingSpeed({ speed: next }).then(
+        (saved) => {
+          setProblem(null);
+          props.onSaved(saved);
+        },
+        (error: unknown) => setProblem(errorText(error)),
+      );
+    }, SAVE_AFTER_MS);
+  };
+
+  return (
+    <div className="voice-speed">
+      <label htmlFor="voice-speed">Speed</label>
+      <div className="voice-speed-row">
+        <span aria-hidden="true">Slower</span>
+        <input
+          id="voice-speed"
+          type="range"
+          min={MIN_SPEAKING_SPEED}
+          max={MAX_SPEAKING_SPEED}
+          step={0.05}
+          value={speed}
+          aria-valuetext={speedWords(speed)}
+          aria-describedby="voice-speed-now"
+          onChange={(event) => change(Number(event.target.value))}
+        />
+        <span aria-hidden="true">Faster</span>
+      </div>
+      <p id="voice-speed-now" className="muted">
+        {speedWords(speed)}. Every voice reads at this speed, without a higher pitch.{' '}
+        {speed !== DEFAULT_SPEAKING_SPEED && (
+          <button
+            type="button"
+            className="btn quiet"
+            onClick={() => change(DEFAULT_SPEAKING_SPEED)}
+          >
+            Back to normal
+          </button>
+        )}
+      </p>
+      {problem === null ? null : (
+        <p className="error" role="alert">
+          The speed could not be saved. {problem}
+        </p>
+      )}
+    </div>
   );
 }

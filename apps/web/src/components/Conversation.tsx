@@ -57,7 +57,12 @@ export function Conversation({
 
   const send = async (): Promise<void> => {
     const text = message.trim();
-    if (!text || sending) return;
+    if (sending) return;
+    // Send with nothing written leads to the box, instead of looking switched off.
+    if (!text) {
+      document.getElementById('talk-message')?.focus();
+      return;
+    }
     setSending(true);
     setProblem(null);
     spoken.prepare();
@@ -147,11 +152,7 @@ export function Conversation({
             setMessage((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text))
           }
         />
-        <button
-          type="submit"
-          className="btn primary talk-send"
-          disabled={!message.trim() || sending}
-        >
+        <button type="submit" className="btn primary talk-send" disabled={sending}>
           {sending ? 'Sending' : 'Send'}
         </button>
       </form>

@@ -6,6 +6,12 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  /* Nothing may push the page sideways, also not code that scrolls something into view. */
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   background: var(--surface);

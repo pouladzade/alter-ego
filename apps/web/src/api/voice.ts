@@ -1,8 +1,9 @@
 import { voiceStatusSchema, voiceTranscribeResultSchema } from '@alter-ego/shared';
 import type {
+  SpeakRequest,
   SpeakerChoice,
   SpeakingSettings,
-  SpeakRequest,
+  SpeakingSpeed,
   SpeechChoice,
   SpeechSettings,
   VoiceStatus,
@@ -29,6 +30,10 @@ export function fetchSpeaking(): Promise<SpeakingSettings> {
 
 export function chooseSpeaker(choice: SpeakerChoice): Promise<SpeakingSettings> {
   return putJson<SpeakingSettings>('/api/voice/speaking', choice);
+}
+
+export function setSpeakingSpeed(choice: SpeakingSpeed): Promise<SpeakingSettings> {
+  return putJson<SpeakingSettings>('/api/voice/speaking/speed', choice);
 }
 
 /** Loads the local voice ahead of a reply. When that fails, the reply itself shows it. */
