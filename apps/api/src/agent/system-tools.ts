@@ -28,8 +28,8 @@ export function buildSystemTools(ctx: AuthorizationContext, system: SystemForCha
       shape: { look: lookSchema, unit: unitSchema.optional() },
       run: async (args) => {
         const { look, unit } = systemLookArgs.parse(args);
-        system.audit(look, unit ?? null);
         const result = await system.look(ctx, look, unit ?? null);
+        system.audit(look, unit ?? null);
         return { computer: true, look, unit: unit ?? null, ...result };
       },
     },

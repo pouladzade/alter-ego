@@ -37,6 +37,8 @@ const TIMED_OUT = 'timed out after 10 seconds';
 export interface CommandStep {
   readonly command: string;
   readonly args: readonly string[];
+  /** Extra environment for this one step, merged over the shared RUN_ENV. */
+  readonly extraEnv?: Record<string, string>;
 }
 
 export interface FileStep {
@@ -70,30 +72,61 @@ export interface SystemFs {
   readFile(path: string): Promise<string>;
 }
 
-interface DenyRule {
-  command: string;
-  subcommand?: string;
-}
-
-/** Commands that must never appear in a read-only look. Checked at load. */
-export const DENIED_COMMANDS: readonly DenyRule[] = [
-  { command: 'sudo' },
-  { command: 'pkexec' },
-  { command: 'su' },
-  { command: 'rm' },
-  { command: 'dd' },
-  { command: 'mkfs' },
-  { command: 'fdisk' },
-  { command: 'parted' },
-  { command: 'mount' },
-  { command: 'umount' },
-  { command: 'systemctl', subcommand: 'start' },
-  { command: 'systemctl', subcommand: 'stop' },
-  { command: 'systemctl', subcommand: 'restart' },
-  { command: 'systemctl', subcommand: 'enable' },
-  { command: 'systemctl', subcommand: 'disable' },
-  { command: 'systemctl', subcommand: 'mask' },
+/**
+ * The only command names a read-only look may run. Checked at load so a future
+ * edit cannot slip a changing command past it.
+ */
+export const ALLOWED_COMMANDS: readonly string[] = [
+  'apt',
+  'df',
+  'free',
+  'ip',
+  'journalctl',
+  'lsblk',
+  'ps',
+  'swapon',
+  'systemctl',
+  'systemd-analyze',
+  'uname',
+  'uptime',
 ];
+
+/** Words that change something; never allowed as an argument, in any position. */
+const ACTION_WORDS: readonly string[] = [
+  'start',
+  'stop',
+  'restart',
+  'reload',
+  'kill',
+  'enable',
+  'disable',
+  'mask',
+  'unmask',
+  'isolate',
+  'poweroff',
+  'reboot',
+  'halt',
+  'suspend',
+  'hibernate',
+  'install',
+  'remove',
+  'purge',
+  'upgrade',
+  'update',
+  'vacuum',
+  'rotate',
+  'set',
+  'edit',
+  'delete',
+  'rm',
+];
+
+function argIsAction(arg: string): boolean {
+  const bare = arg.replace(/^-+/, '');
+  if (ACTION_WORDS.includes(bare)) return true;
+  if (bare.startsWith('vacuum-')) return true;
+  return bare === 'flush';
+}
 interface Steps {
   commands: readonly CommandStep[];
   files: readonly FileStep[];
@@ -120,6 +153,7 @@ function stepsFor(look: LookId, unit: string): Steps {
             command: 'df',
             args: [
               '-h',
+              '-l',
               '--output=source,fstype,size,used,avail,pcent,target',
               '-x',
               'tmpfs',
@@ -153,7 +187,11 @@ function stepsFor(look: LookId, unit: string): Steps {
       return {
         commands: [
           { command: 'systemctl', args: ['--failed', '--no-pager', '--plain'] },
-          { command: 'systemctl', args: ['--user', '--failed', '--no-pager', '--plain'] },
+          {
+            command: 'systemctl',
+            args: ['--user', '--failed', '--no-pager', '--plain'],
+            extraEnv: { XDG_RUNTIME_DIR: `/run/user/${process.getuid?.() ?? ''}` },
+          },
         ],
         files: [],
       };
@@ -203,25 +241,26 @@ function stepsFor(look: LookId, unit: string): Steps {
   }
 }
 
-export function deniedReason(step: CommandStep): string | null {
-  for (const rule of DENIED_COMMANDS) {
-    if (step.command !== rule.command) continue;
-    if (rule.subcommand !== undefined && step.args[0] !== rule.subcommand) continue;
-    return rule.subcommand === undefined ? `${step.command}` : `${step.command} ${rule.subcommand}`;
+export function refusedReason(step: CommandStep): string | null {
+  const { command, args } = step;
+  if (command.includes('/')) return `${command}: a bare command name, never a path`;
+  if (!ALLOWED_COMMANDS.includes(command)) return `${command}: not a read-only command`;
+  for (const arg of args) {
+    if (argIsAction(arg)) return `${command} ${arg}`;
   }
   return null;
 }
 
 /**
- * The catalogue is checked against the deny list when this module loads, so a
+ * The catalogue is checked against the allowlist when this module loads, so a
  * future edit cannot slip a changing command past it.
  */
 export function assertCatalogueClean(): void {
   for (const id of LOOK_IDS) {
     for (const step of stepsFor(id, 'systemd-placeholder').commands) {
-      const denied = deniedReason(step);
-      if (denied !== null) {
-        throw new Error(`system look ${id} must not run ${denied}`);
+      const refused = refusedReason(step);
+      if (refused !== null) {
+        throw new Error(`system look ${id} must not run ${refused}`);
       }
     }
   }
@@ -296,7 +335,7 @@ export function createSystemLook(options: {
     for (const step of commands) {
       const label = [step.command, ...step.args].join(' ');
       const result = await runner.run(step.command, step.args, {
-        env: RUN_ENV,
+        env: { ...RUN_ENV, ...(step.extraEnv ?? {}) },
         timeoutMs: TIMEOUT_MS,
         maxBuffer: MAX_BUFFER,
       });
@@ -314,60 +353,139 @@ export function defaultSystemFs(): SystemFs {
     readFile: (path) => readNodeFile(path, 'utf8'),
   };
 }
-export function defaultSystemRunner(): SystemRunner {
+export interface ExecFileError extends Error {
+  code?: string | number;
+}
+
+export type ExecFileCallback = (
+  error: ExecFileError | null,
+  stdout: string,
+  stderr: string,
+) => void;
+
+export interface ExecChild {
+  kill(signal: string): boolean;
+}
+
+export type ExecFileInvoker = (
+  file: string,
+  args: readonly string[],
+  options: { env: Record<string, string>; maxBuffer: number },
+  callback: ExecFileCallback,
+) => ExecChild;
+
+/** The real runner, injectable so tests never start a real process. */
+const nodeExecFile: ExecFileInvoker = (file, args, options, callback) => {
+  const child = execFile(
+    file,
+    [...args],
+    { env: options.env, maxBuffer: options.maxBuffer },
+    (error, stdout, stderr) => {
+      callback(error as ExecFileError | null, String(stdout), String(stderr));
+    },
+  );
+  return child as unknown as ExecChild;
+};
+
+export function defaultSystemRunner(invoke: ExecFileInvoker = nodeExecFile): SystemRunner {
   return {
     run: (command, args, options) =>
       new Promise<RunResult>((resolve) => {
-        execFile(
-          command,
-          [...args],
-          { env: options.env, timeout: options.timeoutMs, maxBuffer: options.maxBuffer },
-          (error, stdout, stderr) => {
-            if (error === null) {
-              resolve({
-                available: true,
-                ok: true,
-                code: 0,
-                timedOut: false,
-                stdout: String(stdout),
-                stderr: String(stderr),
-              });
-              return;
-            }
-            const code = (error as Error & { code?: number | string }).code;
-            const killed = (error as Error & { killed?: boolean }).killed;
-            if (code === 'ENOENT') {
-              resolve({
-                available: false,
-                ok: false,
-                code: null,
-                timedOut: false,
-                stdout: String(stdout),
-                stderr: String(stderr),
-              });
-              return;
-            }
-            if (killed === true) {
-              resolve({
-                available: true,
-                ok: false,
-                code: null,
-                timedOut: true,
-                stdout: String(stdout),
-                stderr: String(stderr),
-              });
-              return;
-            }
-            resolve({
+        let settled = false;
+        let child: ExecChild | null = null;
+        let killer: ReturnType<typeof setTimeout> | null = null;
+
+        const finish = (result: RunResult): void => {
+          if (settled) return;
+          settled = true;
+          if (killer !== null) clearTimeout(killer);
+          resolve(result);
+        };
+
+        const callback: ExecFileCallback = (error, stdout, stderr) => {
+          if (error === null) {
+            finish({
               available: true,
-              ok: false,
-              code: typeof code === 'number' ? code : null,
+              ok: true,
+              code: 0,
               timedOut: false,
               stdout: String(stdout),
               stderr: String(stderr),
             });
-          },
-        );
+            return;
+          }
+          const code = error.code;
+          if (code === 'ENOENT') {
+            finish({
+              available: false,
+              ok: false,
+              code: null,
+              timedOut: false,
+              stdout: String(stdout),
+              stderr: String(stderr),
+            });
+            return;
+          }
+          if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+            // The output hit maxBuffer; the tail is cut, not an error.
+            finish({
+              available: true,
+              ok: true,
+              code: 0,
+              timedOut: false,
+              stdout: String(stdout),
+              stderr: String(stderr),
+            });
+            return;
+          }
+          finish({
+            available: true,
+            ok: false,
+            code: typeof code === 'number' ? code : null,
+            timedOut: false,
+            stdout: String(stdout),
+            stderr: String(stderr),
+          });
+        };
+
+        try {
+          child = invoke(
+            command,
+            [...args],
+            { env: options.env, maxBuffer: options.maxBuffer },
+            callback,
+          );
+        } catch {
+          finish({
+            available: false,
+            ok: false,
+            code: null,
+            timedOut: false,
+            stdout: '',
+            stderr: '',
+          });
+          return;
+        }
+
+        if (settled) return;
+
+        killer = setTimeout(() => {
+          if (child !== null) {
+            try {
+              child.kill('SIGKILL');
+            } catch {
+              // The process is already gone; nothing left to end.
+            }
+          }
+          finish({
+            available: true,
+            ok: false,
+            code: null,
+            timedOut: true,
+            stdout: '',
+            stderr: '',
+          });
+        }, options.timeoutMs + 1_000);
       }),
   };
 }

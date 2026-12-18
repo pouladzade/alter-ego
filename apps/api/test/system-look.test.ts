@@ -1,22 +1,35 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuditRepository, allMigrations, openDatabase, runMigrations } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import type { SystemForChat } from '../src/agent/system-tools';
 import { buildSystemTools } from '../src/agent/system-tools';
 import { SystemService } from '../src/system/system.service';
-import type { LookId, RunResult, SystemFs, SystemRunner } from '../src/system/system-look';
+import type {
+  ExecFileInvoker,
+  LookId,
+  RunResult,
+  SystemFs,
+  SystemRunner,
+} from '../src/system/system-look';
 import {
+  ALLOWED_COMMANDS,
   CUT_NOTE,
-  DENIED_COMMANDS,
   MAX_LOOK_TEXT,
   assertCatalogueClean,
   createSystemLook,
-  deniedReason,
+  defaultSystemRunner,
+  refusedReason,
   unitSchema,
 } from '../src/system/system-look';
 
 const OWNER: AuthorizationContext = {
   principal: 'owner',
+  purpose: 'test',
+  grantee: { kind: 'owner', id: 'owner' },
+};
+
+const WORKER: AuthorizationContext = {
+  principal: 'worker',
   purpose: 'test',
   grantee: { kind: 'owner', id: 'owner' },
 };
@@ -59,6 +72,7 @@ describe('the system look catalogue', () => {
         command: 'df',
         args: [
           '-h',
+          '-l',
           '--output=source,fstype,size,used,avail,pcent,target',
           '-x',
           'tmpfs',
@@ -139,6 +153,26 @@ describe('the system look catalogue', () => {
       expect(options['maxBuffer']).toBe(256 * 1024);
     }
   });
+
+  it('adds XDG_RUNTIME_DIR to the user systemctl step only', async () => {
+    const seen: Record<string, unknown>[] = [];
+    const runner: SystemRunner = {
+      run: (_command, _args, options) => {
+        seen.push(options as unknown as Record<string, unknown>);
+        return Promise.resolve(ok());
+      },
+    };
+    const run = createSystemLook({ runner, readFile: readNothing });
+    await run('services', null);
+    expect(seen.map((options) => options['env'])).toEqual([
+      { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', LANG: 'C.UTF-8' },
+      {
+        PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+        LANG: 'C.UTF-8',
+        XDG_RUNTIME_DIR: `/run/user/${process.getuid?.() ?? ''}`,
+      },
+    ]);
+  });
 });
 
 describe('the unit name', () => {
@@ -183,22 +217,91 @@ describe('the output text', () => {
   });
 });
 
-describe('the deny list', () => {
-  it('holds for the whole catalogue and catches changing commands', () => {
+describe('the allowlist', () => {
+  it('holds for the whole catalogue and refuses changing commands', () => {
     expect(() => assertCatalogueClean()).not.toThrow();
 
-    for (const rule of DENIED_COMMANDS) {
-      const step =
-        rule.subcommand === undefined
-          ? { command: rule.command, args: [] }
-          : { command: rule.command, args: [rule.subcommand] };
-      expect(deniedReason(step)).not.toBeNull();
+    for (const command of ALLOWED_COMMANDS) {
+      expect(refusedReason({ command, args: [] }), command).toBeNull();
     }
 
-    expect(deniedReason({ command: 'systemctl', args: ['--failed'] })).toBeNull();
-    expect(deniedReason({ command: 'systemctl', args: ['start', 'nginx'] })).toContain(
-      'systemctl start',
+    expect(refusedReason({ command: 'systemctl', args: ['--failed'] })).toBeNull();
+    expect(refusedReason({ command: 'apt', args: ['list', '--upgradable'] })).toBeNull();
+
+    expect(refusedReason({ command: 'systemctl', args: ['--user', 'stop', 'x'] })).toContain(
+      'systemctl stop',
     );
+    expect(refusedReason({ command: '/usr/bin/rm', args: [] })).not.toBeNull();
+    expect(refusedReason({ command: 'mkfs.ext4', args: [] })).not.toBeNull();
+    expect(refusedReason({ command: 'systemctl', args: ['kill', 'x'] })).not.toBeNull();
+    expect(refusedReason({ command: 'journalctl', args: ['--vacuum-size=1M'] })).not.toBeNull();
+  });
+});
+
+describe('defaultSystemRunner', () => {
+  const options = {
+    env: { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', LANG: 'C.UTF-8' },
+    timeoutMs: 10_000,
+    maxBuffer: 256 * 1024,
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reports ENOENT as not available', async () => {
+    const invoker: ExecFileInvoker = (_file, _args, _opts, callback) => {
+      const error = Object.assign(new Error('spawn df ENOENT'), { code: 'ENOENT' });
+      callback(error, '', '');
+      return { kill: () => false };
+    };
+    const runner = defaultSystemRunner(invoker);
+    const result = await runner.run('df', ['-h', '-l'], options);
+    expect(result).toEqual({
+      available: false,
+      ok: false,
+      code: null,
+      timedOut: false,
+      stdout: '',
+      stderr: '',
+    });
+  });
+
+  it('keeps the received stdout and treats maxBuffer as a cut, not an error', async () => {
+    const stdout = 'y'.repeat(1_000);
+    const invoker: ExecFileInvoker = (_file, _args, _opts, callback) => {
+      const error = Object.assign(new Error('stdio maxBuffer exceeded'), {
+        code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER',
+      });
+      callback(error, stdout, '');
+      return { kill: () => false };
+    };
+    const runner = defaultSystemRunner(invoker);
+    const result = await runner.run('journalctl', ['-n', '150'], options);
+    expect(result.ok).toBe(true);
+    expect(result.timedOut).toBe(false);
+    expect(result.stdout).toBe(stdout);
+  });
+
+  it('sends SIGKILL and resolves timed out at once when the child ignores SIGTERM', async () => {
+    vi.useFakeTimers();
+    const kill = vi.fn(() => true);
+    const invoker: ExecFileInvoker = () => ({ kill });
+    const runner = defaultSystemRunner(invoker);
+
+    const pending = runner.run('df', ['-h', '-l'], options);
+    await vi.advanceTimersByTimeAsync(11_000);
+    const result = await pending;
+
+    expect(kill).toHaveBeenCalledWith('SIGKILL');
+    expect(result).toEqual({
+      available: true,
+      ok: false,
+      code: null,
+      timedOut: true,
+      stdout: '',
+      stderr: '',
+    });
   });
 });
 
@@ -256,5 +359,41 @@ describe('the system_look chat tool', () => {
     });
     expect(audited).toEqual([{ look: 'overview', unit: null }]);
     expect(tool.writes).toBeUndefined();
+  });
+
+  it('runs the look before writing the audit row', async () => {
+    const order: string[] = [];
+    const system: SystemForChat = {
+      look: () => {
+        order.push('look');
+        return Promise.resolve({ text: 'kernel 6.8', cut: false });
+      },
+      audit: () => {
+        order.push('audit');
+      },
+    };
+    const tools = buildSystemTools(OWNER, system);
+    const tool = tools.find((t) => t.name === 'system_look');
+    if (!tool) throw new Error('no system_look tool');
+
+    await tool.run({ look: 'overview' });
+    expect(order).toEqual(['look', 'audit']);
+  });
+
+  it('refuses a non-owner context and writes no audit row', async () => {
+    const db = openDatabase(':memory:');
+    runMigrations(db, allMigrations);
+    const service = new SystemService(new AuditRepository(db));
+    const tools = buildSystemTools(WORKER, service);
+    const tool = tools.find((t) => t.name === 'system_look');
+    if (!tool) throw new Error('no system_look tool');
+
+    const pending = tool.run({ look: 'overview' }) as Promise<unknown>;
+    await expect(pending).rejects.toThrow('only the owner principal');
+
+    const count = db.prepare('SELECT COUNT(*) AS count FROM audit_log').get() as {
+      count: number;
+    };
+    expect(count.count).toBe(0);
   });
 });
