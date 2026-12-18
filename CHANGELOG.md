@@ -13,6 +13,11 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 
+- A task you approved now tells the agent so. Before, a rule such as "ask before sending any email" made the agent
+  stop even after your yes, because it never learned of it.
+- Each click or screenshot in the browser may wait up to 15 seconds instead of 5, so heavy pages such as Gmail no
+  longer fail at the Compose button.
+
 - Home is closer to the design: a larger, calmer core with a few thin rings instead of a dense net, Watch every
   step and Stop under it while the clone works, and Send always ready. The page can no longer be pushed sideways.
 

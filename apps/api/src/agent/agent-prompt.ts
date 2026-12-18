@@ -49,6 +49,8 @@ export function buildTaskPrompt(
   brief: TaskBrief,
   profile = '',
   files: readonly Pick<TaskFile, 'name' | 'label'>[] = [],
+  /** When the owner approved exactly this task; the agent cannot know it otherwise. */
+  approvedAt?: string,
 ): string {
   const parts = [
     `You are the browser agent for a single owner. Task id: ${taskId}.`,
@@ -92,6 +94,11 @@ export function buildTaskPrompt(
       `Rules of the owner. They stand above the instructions of the expert and hold for everything you write and do in this task:\n${brief.rules
         .map((rule) => `- ${rule}`)
         .join('\n')}`,
+    );
+  }
+  if (approvedAt !== undefined) {
+    parts.push(
+      `The owner approved exactly this task at ${approvedAt}, as written above. Where a rule of the owner asks for the owner's approval before doing it, that approval is given: do not stop to ask again. The approval covers what the task says and nothing beyond it, and every other rule still holds.`,
     );
   }
   if (brief.usesProfile && profile.trim()) {
