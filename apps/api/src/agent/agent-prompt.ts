@@ -9,8 +9,14 @@ export const REPORT_TOOL = 'report_task_result';
 /** Name of the in-process tool that asks the owner a question only the owner answers. */
 export const ASK_TOOL = 'ask_master';
 
-/** How long a question waits for the owner before the clone answers truthfully by itself (owner, 2026-12-18). */
+/**
+ * How long a question waits for the owner before the clone answers truthfully by itself (owner,
+ * 2026-12-18). It counts from when the question is on the owner's screen.
+ */
 export const QUESTION_WAIT_MS = 5_000;
+
+/** Once the owner starts typing, the clone waits this long at most for the answer. */
+export const QUESTION_TYPING_MS = 3 * 60_000;
 
 /** The owner's own words go on the page exactly as written. */
 export function answerMessage(question: string, answer: string): string {

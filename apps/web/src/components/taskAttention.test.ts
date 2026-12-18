@@ -149,6 +149,7 @@ describe('a question only the owner answers', () => {
       kind: 'question',
       text: 'Are you a human?',
       until: question.until,
+      typing: false,
     });
     expect(questionTasks([asked, task({})])).toEqual([asked]);
     // A finished task has no question left to answer.

@@ -118,8 +118,10 @@ export const agentTaskSchema = z.object({
       /** The exact words on the page. They come from a website: show them as plain text. */
       text: z.string(),
       askedAt: z.string(),
-      /** When the task gives up waiting and ends without an answer. */
+      /** When the clone answers by itself that it is an AI. */
       until: z.string(),
+      /** The owner is writing the answer; the clone waits for it. */
+      typing: z.boolean().optional(),
     })
     .optional(),
 });
@@ -129,6 +131,9 @@ export const answerTaskQuestionInputSchema = z.object({
   answer: z.string().trim().min(1, 'Write your answer.').max(4000, 'The answer is too long.'),
 });
 export type AnswerTaskQuestionInput = z.infer<typeof answerTaskQuestionInputSchema>;
+
+/** POST /api/agent/tasks/:id/question/hold: the owner sees the question, or is typing. */
+export const holdTaskQuestionInputSchema = z.object({ typing: z.boolean() });
 /** How an `expert_task` is shown; the server takes it from the expert's files. */
 export interface TaskAbout {
   expert: string;

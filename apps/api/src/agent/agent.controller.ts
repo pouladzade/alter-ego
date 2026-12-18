@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type { AgentEvent, AgentSettings, AgentTask } from '@alter-ego/shared';
 import {
   answerTaskQuestionInputSchema,
+  holdTaskQuestionInputSchema,
   profileImportInputSchema,
   settleEffectInputSchema,
   createAgentTaskInputSchema,
@@ -110,6 +111,16 @@ export class AgentController {
   ): AgentTask {
     const { answer } = parse(answerTaskQuestionInputSchema, body);
     return this.agent.answerQuestion(ownerContextFor(req, 'agent.question.answer'), id, answer);
+  }
+
+  @Post('tasks/:id/question/hold')
+  holdQuestion(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): AgentTask {
+    const { typing } = parse(holdTaskQuestionInputSchema, body);
+    return this.agent.holdQuestion(ownerContextFor(req, 'agent.question.hold'), id, typing);
   }
 
   @Post('tasks/:id/question/decline')

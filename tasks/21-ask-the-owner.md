@@ -28,8 +28,10 @@ reported the task as failed, so every such form ended the application.
 4. **Don't answer**: `POST /api/agent/tasks/:id/question/decline`. The agent leaves the question and the
    form as they are, sends nothing and reports the task as not done.
 5. No answer within 5 seconds (owner, 2026-12-18): the clone answers truthfully by itself that it is an AI
-   working for its Master, naming no model, company or software, and the task goes on. The card counts
-   the seconds down.
+   working for its Master, naming no model, company or software, and the task goes on. The 5 seconds count
+   from when the card is on the owner's screen (`POST …/question/hold { typing: false }`, once). As soon as
+   the owner types, the clock stops: the clone waits up to 3 minutes (`{ typing: true }`). Added after the
+   owner's test: the card appeared late and was gone before an answer could be typed.
 6. The turn that asked ends without a reminder to finish; the answer starts the next turn. Stop ends the wait.
 7. The owner's answer is never changed by the app: it is not filtered or rewritten, only trimmed at the ends.
 8. Audit: `agent_task.question_asked`, `agent_task.question_answered` (with the answer),

@@ -5,6 +5,7 @@ import {
   approveAgentTask,
   cancelAgentTask,
   declineAgentQuestion,
+  holdAgentQuestion,
   settleAgentTask,
 } from '../api/agent';
 import { useCore } from '../core/CoreContext';
@@ -60,6 +61,8 @@ export function TaskAttention(props: {
         key={task.question?.id}
         text={attention.text}
         until={attention.until}
+        typing={attention.typing}
+        onHold={(typing) => holdAgentQuestion(task.id, typing).then(refresh, () => undefined)}
         busy={busy}
         problem={problem}
         onAnswer={(answer) =>
@@ -167,15 +170,26 @@ function useSecondsLeft(until: string): number {
 function QuestionCard(props: {
   text: string;
   until: string;
+  /** The owner is writing: the clone waits for the answer. */
+  typing: boolean;
+  /** Tells the app the card is on screen (false) or the owner started typing (true). */
+  onHold: (typing: boolean) => Promise<void>;
   busy: boolean;
   problem: string | null;
   onAnswer: (answer: string) => Promise<void>;
   onDecline: () => Promise<void>;
 }): JSX.Element {
   const [answer, setAnswer] = useState('');
+  const [typed, setTyped] = useState(false);
   const left = useSecondsLeft(props.until);
   const fieldId = useId();
   const over = left === 0;
+  const { onHold } = props;
+  // The short wait counts from when the question is on the screen, not from when it was asked.
+  useEffect(() => {
+    void onHold(false);
+    // Once per question: the card is keyed by the question.
+  }, []);
   return (
     <form
       className="task-attention ta-question"
@@ -197,13 +211,21 @@ function QuestionCard(props: {
         maxLength={4000}
         value={answer}
         disabled={props.busy || over}
-        onChange={(event) => setAnswer(event.target.value)}
+        onChange={(event) => {
+          setAnswer(event.target.value);
+          if (!typed) {
+            setTyped(true);
+            void onHold(true);
+          }
+        }}
         autoFocus
       />
       <p className="ta-countdown" aria-live="polite">
         {over
           ? 'Time is up: your clone says it is an AI.'
-          : `In ${left} s your clone says it is an AI.`}
+          : props.typing || typed
+            ? `Your clone waits for your answer (${Math.ceil(left / 60)} min left).`
+            : `In ${left} s your clone says it is an AI. Start typing to stop the clock.`}
       </p>
       <div className="ta-actions">
         <button

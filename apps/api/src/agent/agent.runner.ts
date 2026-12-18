@@ -394,21 +394,36 @@ export class AgentRunner
         },
         onAsk: (question) => {
           if (reported || this.stopRequested) return 'This task is over. Do nothing more.';
-          const until = new Date(Date.now() + QUESTION_WAIT_MS);
-          const asked = this.agent.ask(taskId, question, until, (answer) => {
+          // No answer in time: the clone tells the truth by itself, and the task goes on.
+          const waitUntil = (at: Date): void => {
             endWait();
-            box.session?.send(answer === null ? DECLINED_MESSAGE : answerMessage(question, answer));
-          });
+            questionTimer = setTimeout(
+              () => {
+                questionTimer = null;
+                if (this.agent.dropQuestion(taskId, 'No answer in time: it says it is an AI.')) {
+                  box.session?.send(noAnswerMessage(question));
+                }
+              },
+              Math.max(0, at.getTime() - Date.now()),
+            );
+            questionTimer.unref();
+          };
+          const until = new Date(Date.now() + QUESTION_WAIT_MS);
+          const asked = this.agent.ask(
+            taskId,
+            question,
+            until,
+            (answer) => {
+              endWait();
+              box.session?.send(
+                answer === null ? DECLINED_MESSAGE : answerMessage(question, answer),
+              );
+            },
+            waitUntil,
+          );
           if (asked === null) return 'A question already waits. Wait for its answer.';
           askingTurn = true;
-          // No answer in time: the clone tells the truth by itself, and the task goes on.
-          questionTimer = setTimeout(() => {
-            questionTimer = null;
-            if (this.agent.dropQuestion(taskId, 'No answer in time: it says it is an AI.')) {
-              box.session?.send(noAnswerMessage(question));
-            }
-          }, QUESTION_WAIT_MS);
-          questionTimer.unref();
+          waitUntil(until);
           return 'Your Master is asked. Do nothing now; the answer comes as a message.';
         },
         onReport: (report) => {

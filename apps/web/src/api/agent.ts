@@ -23,6 +23,11 @@ export function answerAgentQuestion(id: string, answer: string): Promise<AgentTa
   return postJson<AgentTask>(`/api/agent/tasks/${id}/question/answer`, { answer });
 }
 
+/** The owner sees the question (typing false) or starts writing the answer (typing true). */
+export function holdAgentQuestion(id: string, typing: boolean): Promise<AgentTask> {
+  return postJson<AgentTask>(`/api/agent/tasks/${id}/question/hold`, { typing });
+}
+
 /** The owner does not answer: the task sends nothing and ends. */
 export function declineAgentQuestion(id: string): Promise<AgentTask> {
   return postJson<AgentTask>(`/api/agent/tasks/${id}/question/decline`, {});

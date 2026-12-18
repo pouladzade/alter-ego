@@ -20,6 +20,7 @@ import { createExpertLimits } from '../src/experts/expert-limits';
 import { AgentRunner, nextMorning } from '../src/agent/agent.runner';
 import {
   DECLINED_MESSAGE,
+  QUESTION_TYPING_MS,
   QUESTION_WAIT_MS,
   answerMessage,
   buildTaskPrompt,
@@ -571,6 +572,34 @@ describe('going on without being asked again', () => {
       await until(() => t.runner.status(OWNER).state === 'idle');
       expect(t.sent()).toEqual([DECLINED_MESSAGE]);
     });
+
+    it(
+      'counts from when the owner sees it, and waits while the owner types',
+      async () => {
+        const t = asking([]);
+        const task = t.service.create(OWNER, READ);
+        t.runner.start(OWNER);
+        await until(() => t.service.find(OWNER, task.id)?.question !== undefined);
+        const asked = Date.parse(t.service.find(OWNER, task.id)?.question?.until ?? '');
+        await new Promise((r) => setTimeout(r, 1000));
+        const seen = t.service.holdQuestion(OWNER, task.id, false).question;
+        expect(Date.parse(seen?.until ?? '')).toBeGreaterThan(asked + 500);
+        // Seeing it again gives no more time.
+        expect(t.service.holdQuestion(OWNER, task.id, false).question?.until).toBe(seen?.until);
+        const typing = t.service.holdQuestion(OWNER, task.id, true).question;
+        expect(typing?.typing).toBe(true);
+        expect(Date.parse(typing?.until ?? '') - Date.now()).toBeGreaterThan(
+          QUESTION_TYPING_MS - 5000,
+        );
+        // Past the short wait, the question still waits for the owner.
+        await new Promise((r) => setTimeout(r, QUESTION_WAIT_MS + 1000));
+        expect(t.service.find(OWNER, task.id)?.question).toBeDefined();
+        t.service.answerQuestion(OWNER, task.id, 'My own words.');
+        await until(() => t.runner.status(OWNER).state === 'idle');
+        expect(t.sent()).toEqual([answerMessage(QUESTION, 'My own words.')]);
+      },
+      QUESTION_WAIT_MS + 8000,
+    );
 
     it(
       'says truthfully that it is an AI when no answer comes in time',

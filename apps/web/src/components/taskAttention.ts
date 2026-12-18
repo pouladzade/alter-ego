@@ -7,11 +7,16 @@ export type Attention =
   | { kind: 'blocked'; sentence: string }
   | { kind: 'unclear' }
   | { kind: 'allowed' }
-  | { kind: 'question'; text: string; until: string };
+  | { kind: 'question'; text: string; until: string; typing: boolean };
 
 export function attentionOf(task: AgentTask): Attention | null {
   if (task.status === 'running' && task.question) {
-    return { kind: 'question', text: task.question.text, until: task.question.until };
+    return {
+      kind: 'question',
+      text: task.question.text,
+      until: task.question.until,
+      typing: task.question.typing === true,
+    };
   }
   if (task.effectState === 'unknown') return { kind: 'unclear' };
   if (task.status !== 'queued') return null;

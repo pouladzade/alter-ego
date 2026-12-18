@@ -13,6 +13,7 @@ import type {
 } from '@alter-ego/shared';
 import { SUBMISSION_KINDS, characterText } from '@alter-ego/shared';
 import { withNeutralNames, withoutProviderNames } from './provider-filter';
+import { QUESTION_TYPING_MS, QUESTION_WAIT_MS } from './agent-prompt';
 import type { EffectTarget, LedgerRow } from '@alter-ego/storage';
 import {
   AgentEventRepository,
@@ -95,6 +96,12 @@ export interface PendingQuestion {
   askedAt: string;
   until: string;
   deliver: (answer: string | null) => void;
+  /** Moves the time at which the clone answers by itself. */
+  extend: (until: Date) => void;
+  /** The owner has seen it on the screen; the full wait counts from then, once. */
+  seen: boolean;
+  /** The owner is writing the answer: the clone waits for it, up to a few minutes. */
+  typing: boolean;
 }
 
 @Injectable()
@@ -685,6 +692,7 @@ export class AgentService {
     text: string,
     until: Date,
     deliver: (answer: string | null) => void,
+    extend: (until: Date) => void = () => undefined,
   ): PendingQuestion | null {
     if (this.questions.has(taskId)) return null;
     const task = this.tasks.get(taskId);
@@ -695,11 +703,39 @@ export class AgentService {
       askedAt: this.clock().toISOString(),
       until: until.toISOString(),
       deliver,
+      extend,
+      seen: false,
+      typing: false,
     };
     this.questions.set(taskId, question);
     this.record('agent', 'agent_task.question_asked', task, text);
     this.recordEvent('status', `It asks you: ${text}`, { taskId, data: { question: question.id } });
     return question;
+  }
+
+  /**
+   * The owner sees the question, or starts typing the answer. Seeing it gives the full short wait
+   * from now, once; typing makes the clone wait for the answer, up to a few minutes.
+   */
+  holdQuestion(ctx: AuthorizationContext, taskId: string, typing: boolean): AgentTask {
+    requireOwner(ctx);
+    const question = this.questions.get(taskId);
+    if (!this.tasks.get(taskId)) throw notFound('agent task', taskId);
+    if (!question) throw conflict('no question waits for an answer in this task');
+    const now = this.clock().getTime();
+    let until = Date.parse(question.until);
+    if (typing && !question.typing) {
+      question.typing = true;
+      until = Math.max(until, now + QUESTION_TYPING_MS);
+    } else if (!typing && !question.seen) {
+      until = Math.max(until, now + QUESTION_WAIT_MS);
+    }
+    question.seen = true;
+    if (until !== Date.parse(question.until)) {
+      question.until = new Date(until).toISOString();
+      question.extend(new Date(until));
+    }
+    return this.find(ctx, taskId) as AgentTask;
   }
 
   /** The owner's exact text goes to the running task. */
@@ -751,8 +787,8 @@ export class AgentService {
   private withQuestion(task: AgentTask): AgentTask {
     const question = task.status === 'running' ? this.questions.get(task.id) : undefined;
     if (!question) return task;
-    const { id, text, askedAt, until } = question;
-    return { ...task, question: { id, text, askedAt, until } };
+    const { id, text, askedAt, until, typing } = question;
+    return { ...task, question: { id, text, askedAt, until, typing } };
   }
 
   /** Tells the owner why a queued task does not start by itself. Pauses are not worth a word. */
