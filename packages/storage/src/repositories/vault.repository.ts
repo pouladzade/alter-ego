@@ -6,7 +6,7 @@ import type {
 } from '@alter-ego/shared';
 import type { DatabaseConnection } from '../database';
 import { newId } from '../id';
-import { LONG_PASSAGE_MIN_CHARS } from '../extraction/passages';
+import { PASSAGE_MAX_WORDS } from '../extraction/passages';
 
 interface VaultFileRow {
   id: string;
@@ -68,6 +68,7 @@ function toVersion(row: VaultFileVersionRow): VaultFileVersion {
 }
 
 interface PassageRow {
+  rowid: number;
   id: string;
   document_id: string;
   vault_file_version_id: string;
@@ -299,7 +300,7 @@ export class VaultRepository {
         `SELECT d.id, d.vault_file_version_id, vfv.vault_file_id, vf.relative_path, d.mime_type,
                 vfv.version_no, d.created_at,
                 (SELECT COUNT(*) FROM document_page dp WHERE dp.document_id = d.id) AS page_count,
-                (SELECT COUNT(*) FROM passage p WHERE p.document_id = d.id) AS passage_count
+                (SELECT COUNT(*) FROM passage p WHERE p.document_id = d.id AND p.invalidated_at IS NULL) AS passage_count
          FROM document d
          JOIN vault_file_version vfv ON vfv.id = d.vault_file_version_id
          JOIN vault_file vf ON vf.id = vfv.vault_file_id
@@ -340,7 +341,7 @@ export class VaultRepository {
         `SELECT d.id, d.vault_file_version_id, vfv.vault_file_id, vf.relative_path, d.mime_type,
                 vfv.version_no, d.created_at,
                 (SELECT COUNT(*) FROM document_page dp WHERE dp.document_id = d.id) AS page_count,
-                (SELECT COUNT(*) FROM passage p WHERE p.document_id = d.id) AS passage_count
+                (SELECT COUNT(*) FROM passage p WHERE p.document_id = d.id AND p.invalidated_at IS NULL) AS passage_count
          FROM document d
          JOIN vault_file_version vfv ON vfv.id = d.vault_file_version_id
          JOIN vault_file vf ON vf.id = vfv.vault_file_id
@@ -378,24 +379,42 @@ export class VaultRepository {
     return row ? { id: row.id, text: row.text, textHash: row.text_hash } : null;
   }
 
+  /** How many long passages the backfill pulls from SQL in one page. */
+  private static readonly BACKFILL_PAGE_SIZE = 500;
+
   /**
-   * Live passages that could still be over the short-passage limit. The length
-   * filter is only a cheap lower bound; callers decide with the same word-count
-   * rule the upload pipeline uses.
+   * Live passages that are still over the short-passage limit are yielded one
+   * page at a time (ordered by their `rowid`), so a large archive is never
+   * loaded into memory in one `.all()`. The SQL uses the same word-count
+   * definition as passage cutting; callers may re-check with `wordCount`.
    */
-  listLongPassages(): PassageRecord[] {
-    const rows = this.db
-      .prepare(
-        `SELECT p.id, p.document_id, p.vault_file_version_id, p.page_no,
-                p.start_offset, p.end_offset, p.text, p.text_hash
-         FROM passage p
-         JOIN vault_file_version vfv ON vfv.id = p.vault_file_version_id
-         JOIN vault_file vf ON vf.id = vfv.vault_file_id
-         WHERE p.invalidated_at IS NULL AND vf.deleted_at IS NULL AND length(p.text) >= ?
-         ORDER BY p.rowid`,
-      )
-      .all(LONG_PASSAGE_MIN_CHARS) as PassageRow[];
-    return rows.map(toPassageRecord);
+  *listLongPassages(): Generator<PassageRecord[]> {
+    let afterRowid = 0;
+    const select = this.db.prepare(
+      `SELECT p.rowid, p.id, p.document_id, p.vault_file_version_id, p.page_no,
+              p.start_offset, p.end_offset, p.text, p.text_hash
+       FROM passage p
+       JOIN vault_file_version vfv ON vfv.id = p.vault_file_version_id
+       JOIN vault_file vf ON vf.id = vfv.vault_file_id
+       WHERE p.rowid > ?
+         AND p.invalidated_at IS NULL
+         AND vf.deleted_at IS NULL
+         AND word_count(p.text) > ?
+       ORDER BY p.rowid
+       LIMIT ?`,
+    );
+    for (;;) {
+      const rows = select.all(
+        afterRowid,
+        PASSAGE_MAX_WORDS,
+        VaultRepository.BACKFILL_PAGE_SIZE,
+      ) as PassageRow[];
+      if (rows.length === 0) return;
+      yield rows.map(toPassageRecord);
+      const last = rows[rows.length - 1];
+      if (!last) return;
+      afterRowid = last.rowid;
+    }
   }
 
   /**
@@ -426,16 +445,50 @@ export class VaultRepository {
   }
 
   /**
-   * Replaces one passage by shorter ones in a single transaction, so a crash leaves either the old
-   * passage or the new ones, never a page without any. Span offsets are relative to the old
-   * passage's text and are moved to page offsets here.
+   * Replaces one passage by shorter ones in a single transaction, so a crash
+   * leaves either the old passage or the new ones, never a page without any.
+   * Span offsets are relative to the old passage's text and are moved to page
+   * offsets here. Returns false (and changes nothing) when the passage is no
+   * longer live or its file was deleted, so a file deleted while the backfill
+   * runs never gets its text back into the keyword index.
    */
   replacePassage(
     passage: PassageRecord,
     spans: readonly { startOffset: number; endOffset: number; text: string; textHash: string }[],
-  ): void {
-    const run = this.db.transaction(() => {
-      this.invalidatePassage(passage.id);
+  ): boolean {
+    const now = new Date().toISOString();
+    const run = this.db.transaction((): boolean => {
+      const file = this.db
+        .prepare(
+          `SELECT vf.deleted_at
+           FROM vault_file_version vfv
+           JOIN vault_file vf ON vf.id = vfv.vault_file_id
+           WHERE vfv.id = ?`,
+        )
+        .get(passage.vaultFileVersionId) as { deleted_at: string | null } | undefined;
+      if (!file || file.deleted_at !== null) {
+        return false;
+      }
+
+      const invalidation = this.db
+        .prepare('UPDATE passage SET invalidated_at = ? WHERE id = ? AND invalidated_at IS NULL')
+        .run(now, passage.id);
+      if (invalidation.changes !== 1) {
+        return false;
+      }
+
+      this.db
+        .prepare(
+          `INSERT INTO passage_fts (passage_fts, rowid, text)
+           SELECT 'delete', rowid, text FROM passage WHERE id = ?`,
+        )
+        .run(passage.id);
+      this.db
+        .prepare(
+          'UPDATE passage_embedding SET invalidated_at = ? WHERE passage_id = ? AND invalidated_at IS NULL',
+        )
+        .run(now, passage.id);
+
       for (const span of spans) {
         this.addPassage({
           documentId: passage.documentId,
@@ -447,8 +500,9 @@ export class VaultRepository {
           textHash: span.textHash,
         });
       }
+      return true;
     });
-    run();
+    return run();
   }
 
   /**

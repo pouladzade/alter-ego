@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { load as loadVec } from 'sqlite-vec';
+import { wordCount } from './extraction/passages';
 
 /** A connected SQLite database opened with the application's pragmas. */
 export type DatabaseConnection = Database.Database;
@@ -14,6 +15,11 @@ export function openDatabase(path: string): DatabaseConnection {
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
+  // Expose the same word definition the passage cutter uses, so SQL can
+  // pre-filter long passages before the repository pages through them.
+  db.function('word_count', { deterministic: true }, (text: unknown) =>
+    wordCount(typeof text === 'string' ? text : ''),
+  );
   return db;
 }
 

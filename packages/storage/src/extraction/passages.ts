@@ -18,15 +18,25 @@ export const PASSAGE_MAX_WORDS = 350;
 export const PASSAGE_OVERLAP_WORDS = 40;
 
 /**
- * A text shorter than this many characters cannot hold more than
- * `PASSAGE_MAX_WORDS` words (each word and the separator before it is at least
- * one character), so repository queries use it to skip obviously short rows.
+ * Word characters are letters, numbers, and combining marks, so a word written
+ * with combining marks (for example Devanagari matras) counts as one word.
  */
-export const LONG_PASSAGE_MIN_CHARS = PASSAGE_MAX_WORDS * 2 + 1;
+const WORD_RUN = /[\p{L}\p{N}\p{M}]+/gu;
 
-const WORD_RUN = /[\p{L}\p{N}]+/gu;
+/**
+ * A paragraph end is a blank line: a newline, only horizontal whitespace, then
+ * another newline. PDF text puts a newline at the end of every line, so a
+ * single newline is never a paragraph end.
+ */
+const PARAGRAPH_GAP = /\n\s*\n/;
 
-/** Counts words roughly as letter/number runs, matching the cut boundaries. */
+/**
+ * A sentence end is `[.!?]` followed by whitespace, so `3.5`, `example.com`
+ * and the inner periods of `e.g.` are not cut points.
+ */
+const SENTENCE_GAP = /^[.!?]+\s/;
+
+/** Counts words roughly as letter/number/mark runs, matching the cut boundaries. */
 export function wordCount(text: string): number {
   return Array.from(text.matchAll(WORD_RUN)).length;
 }
@@ -78,21 +88,34 @@ function chooseCut(
 ): number {
   if (target >= runs.length) return runs.length;
   for (let cut = target; cut < runs.length && cut <= maxEnd; cut += 1) {
-    if (hasGap(page, runs, cut, '\n')) return cut;
+    if (isParagraphEnd(page, runs, cut)) return cut;
   }
   for (let cut = target; cut < runs.length && cut <= maxEnd; cut += 1) {
-    if (hasGap(page, runs, cut, '.!?')) return cut;
+    if (isSentenceEnd(page, runs, cut)) return cut;
   }
   return Math.min(target, maxEnd);
 }
 
-function hasGap(page: string, runs: WordRun[], cut: number, chars: string): boolean {
-  if (cut <= 0 || cut >= runs.length) return false;
+/** The text between the word before `cut` and the word at `cut`. */
+function gap(page: string, runs: WordRun[], cut: number): string {
   const previous = runs[cut - 1];
   const next = runs[cut];
-  if (!previous || !next) return false;
-  const gap = page.slice(previous.end, next.start);
-  return chars.split('').some((char) => gap.includes(char));
+  if (!previous || !next) return '';
+  return page.slice(previous.end, next.start);
+}
+
+function isParagraphEnd(page: string, runs: WordRun[], cut: number): boolean {
+  if (cut <= 0 || cut >= runs.length) return false;
+  return PARAGRAPH_GAP.test(gap(page, runs, cut));
+}
+
+function isSentenceEnd(page: string, runs: WordRun[], cut: number): boolean {
+  if (cut <= 0 || cut >= runs.length) return false;
+  const previous = runs[cut - 1];
+  // Never cut after a one-letter word: `e.g.` ends in `. ` but is not a
+  // sentence. Plenty of dotted abbreviations end in a single-letter token.
+  if (previous && previous.end - previous.start < 2) return false;
+  return SENTENCE_GAP.test(gap(page, runs, cut));
 }
 
 function toSpan(page: string, runs: WordRun[], start: number, cut: number): PassageSpan {

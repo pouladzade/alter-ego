@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  AppMetaRepository,
   EmbeddingRepository,
   SearchRepository,
   VaultRepository,
@@ -14,7 +15,7 @@ import {
   runMigrations,
   wordCount,
 } from '@alter-ego/storage';
-import type { DatabaseConnection } from '@alter-ego/storage';
+import type { DatabaseConnection, PassageRecord } from '@alter-ego/storage';
 import type { AuthorizationContext } from '../src/authorization/authorization-context';
 import { DocumentsService } from '../src/documents/documents.service';
 import { PassageBackfillService } from '../src/documents/passage-backfill.service';
@@ -81,21 +82,26 @@ async function until(check: () => boolean): Promise<void> {
 describe('passage backfill', () => {
   let db: DatabaseConnection;
   let vault: VaultRepository;
+  let meta: AppMetaRepository;
   let backfill: PassageBackfillService;
 
   beforeEach(() => {
     db = openDatabase(':memory:');
     runMigrations(db, allMigrations);
     vault = new VaultRepository(db);
-    backfill = new PassageBackfillService(vault);
+    meta = new AppMetaRepository(db);
+    backfill = new PassageBackfillService(vault, meta);
   });
 
   afterEach(() => {
     db.close();
   });
 
-  function ingest(text: string): { documentId: string; passageId: string; vaultFileId: string } {
-    const file = vault.createVaultFile('old.txt');
+  function ingest(
+    text: string,
+    fileName = 'old.txt',
+  ): { documentId: string; passageId: string; vaultFileId: string } {
+    const file = vault.createVaultFile(fileName);
     const version = vault.addVersion(file.id, {
       contentHash: storeHash(text),
       mimeType: 'text/plain',
@@ -124,6 +130,11 @@ describe('passage backfill', () => {
         )
         .get(documentId) as { n: number }
     ).n;
+  }
+
+  /** Flattens the paged generator into one list, for tests. */
+  function longPassages(): PassageRecord[] {
+    return [...vault.listLongPassages()].flat();
   }
 
   it('replaces an over-long passage once and changes nothing on a second run', async () => {
@@ -159,7 +170,7 @@ describe('passage backfill', () => {
   it('swaps a passage all or nothing, with page offsets', () => {
     const text = longPageText();
     const { documentId, passageId } = ingest(text);
-    const old = vault.listLongPassages().find((p) => p.id === passageId);
+    const old = longPassages().find((p) => p.id === passageId);
     expect(old).toBeDefined();
     if (!old) return;
     const moved = { ...old, startOffset: 7, endOffset: 7 + old.text.length };
@@ -196,6 +207,42 @@ describe('passage backfill', () => {
       .prepare('SELECT invalidated_at FROM passage WHERE id = ?')
       .get(passageId) as { invalidated_at: string | null };
     expect(invalidated.invalidated_at).not.toBeNull();
+  });
+
+  it('records completion once and skips the backfill on later runs', async () => {
+    const text = longPageText();
+    const first = ingest(text);
+
+    expect(await backfill.run()).toBe(1);
+    expect(meta.get('passages-backfill-v1')).not.toBeNull();
+
+    const second = ingest(text, 'second.txt');
+    expect(await backfill.run()).toBe(0);
+    expect(livePassageCount(second.documentId)).toBe(1);
+    expect(livePassageCount(first.documentId)).toBe(cutPassages(text).length);
+  });
+
+  it('does not record completion when a run fails, then resumes', async () => {
+    ingest(longPageText());
+    db.exec(
+      "CREATE TEMP TRIGGER boom BEFORE INSERT ON passage BEGIN SELECT RAISE(ABORT, 'boom'); END",
+    );
+
+    await expect(backfill.run()).rejects.toThrow(/boom/);
+    expect(meta.get('passages-backfill-v1')).toBeNull();
+
+    db.exec('DROP TRIGGER boom');
+    expect(await backfill.run()).toBe(1);
+    expect(meta.get('passages-backfill-v1')).not.toBeNull();
+  });
+
+  it('tells the embedding indexer to start after replacing something', async () => {
+    ingest(longPageText());
+    const kick = vi.fn();
+    const backed = new PassageBackfillService(vault, meta, { kick } as unknown as EmbeddingService);
+
+    expect(await backed.run()).toBe(1);
+    expect(kick).toHaveBeenCalledTimes(1);
   });
 });
 describe('search by meaning over a whole page', () => {

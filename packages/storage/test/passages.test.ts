@@ -77,4 +77,43 @@ describe('cutPassages', () => {
     expect(cutPassages('')).toEqual([]);
     expect(cutPassages('   \n\t  ')).toEqual([]);
   });
+
+  it('counts combining marks as part of the same word', () => {
+    expect(wordCount('नमस्ते दुनिया')).toBe(2);
+    expect(wordCount('नमस्ते')).toBe(1);
+    expect(wordCount('दुनिया')).toBe(1);
+  });
+
+  it('treats only a blank line as a paragraph end, never a single newline', () => {
+    // A single newline inside each sentence mimics PDF line wrapping; those
+    // newlines must never become cut points.
+    const page = Array.from({ length: 40 }, (_, i) => sentence(i)).join(' ');
+    const wrapped = page.split(' ').join('\n');
+    const passages = cutPassages(wrapped);
+
+    for (const passage of passages) {
+      expect(passage.text).toBe(wrapped.slice(passage.startOffset, passage.endOffset));
+    }
+    for (let i = 0; i + 1 < passages.length; i += 1) {
+      // Cut points are real sentence ends (period + whitespace), not the
+      // single newlines that wrap lines inside the sentences.
+      expect(passages[i]?.text.trimEnd().endsWith('.')).toBe(true);
+    }
+  });
+
+  it('never cuts 3.5, example.com or e.g. in half', () => {
+    const page =
+      Array.from({ length: 40 }, (_, i) => sentence(i)).join(' ') +
+      ' Version 3.5 is on example.com, e.g. for the manual.';
+    const passages = cutPassages(page);
+
+    for (const token of ['3.5', 'example.com', 'e.g.']) {
+      let from = page.indexOf(token);
+      while (from !== -1) {
+        const to = from + token.length;
+        expect(passages.some((p) => p.startOffset <= from && to <= p.endOffset)).toBe(true);
+        from = page.indexOf(token, from + 1);
+      }
+    }
+  });
 });
