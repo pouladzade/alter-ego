@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import { ThemeControl } from './ThemeControl';
+import { hashFor, OLDER_SCREENS } from '../core/navigation';
+import { SECTIONS } from '../sections';
 import { ModelSettings } from './ModelSettings';
 import { ReportSettings } from './ReportSettings';
 import { SearchSettings } from './SearchSettings';
@@ -157,6 +159,29 @@ export function ProviderView({ children }: { children?: ReactNode }) {
           <Icon name="expand" />
         </summary>
         {children}
+
+        <section className="panel" aria-labelledby="older-pages">
+          <div className="panel-heading">
+            <h2 id="older-pages">Older pages</h2>
+          </div>
+          <p className="muted">
+            From the first version of the app. Nothing new uses them; they stay so that what is
+            stored in them can still be read.
+          </p>
+          <ul className="link-rows">
+            {OLDER_SCREENS.map((screen) => {
+              const section = SECTIONS.find((item) => item.id === screen);
+              return (
+                <li key={screen}>
+                  <a href={hashFor(screen)}>
+                    <span>{section?.label ?? screen}</span>
+                    <span className="muted">{section?.description}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
         <section className="panel">
           <div className="panel-heading">

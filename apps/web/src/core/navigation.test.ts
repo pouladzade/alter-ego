@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AREAS,
   HISTORY_SCREENS,
+  OLDER_SCREENS,
   RAIL,
   areaForScreen,
   hashFor,
@@ -96,16 +97,24 @@ describe('areas', () => {
 });
 
 describe('RAIL', () => {
-  it('reaches every screen exactly once, besides experts and settings', () => {
+  it('reaches every screen exactly once, besides experts, settings and the older pages', () => {
     const covered = RAIL.flatMap((group) => group.links.flatMap((l) => l.covers));
     const all = AREAS.flatMap((area) => area.screens).filter(
-      (screen) => screen !== 'experts' && screen !== 'settings',
+      (screen) => screen !== 'experts' && screen !== 'settings' && !OLDER_SCREENS.includes(screen),
     );
     expect([...covered].sort()).toEqual([...all].sort());
     expect(new Set(covered).size).toBe(covered.length);
   });
 
-  it('opens History on its first screen and marks it for all four', () => {
+  it('keeps the older pages out of the rail, and they still open', () => {
+    const covered = RAIL.flatMap((group) => group.links.flatMap((l) => l.covers));
+    for (const screen of OLDER_SCREENS) {
+      expect(covered).not.toContain(screen);
+      expect(parseHash(hashFor(screen))).toMatchObject({ screen, unknown: false });
+    }
+  });
+
+  it('opens History on its first screen and marks it for all of its tabs', () => {
     const history = RAIL.flatMap((g) => g.links).find((l) => l.label === 'History');
     expect(history?.screen).toBe('tasks');
     expect(history?.covers).toEqual(HISTORY_SCREENS);

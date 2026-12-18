@@ -14,8 +14,10 @@ import { ThemeControl } from './ThemeControl';
 interface CommandRailProps {
   route: Route;
   onSignOut: () => void;
-  /** Opens the rail on narrow screens, where it is a drawer. */
+  /** Opens the rail on narrow screens, where it is a drawer, and shows it again on wide ones. */
   onOpenRail: () => void;
+  /** The rail is hidden on a wide screen; the menu button brings it back. */
+  railHidden: boolean;
 }
 
 type Pending = 'none' | 'autopilot' | 'run';
@@ -26,7 +28,12 @@ type Pending = 'none' | 'autopilot' | 'run';
  * switch, Start or Stop, and the account menu. The places are in the rail. Start appears only when something waits in the
  * queue; Stop never asks for confirmation and stays visible while a task runs.
  */
-export function CommandRail({ route, onSignOut, onOpenRail }: CommandRailProps): JSX.Element {
+export function CommandRail({
+  route,
+  onSignOut,
+  onOpenRail,
+  railHidden,
+}: CommandRailProps): JSX.Element {
   const { snapshot, runner, tasks, settings, refresh } = useCore();
   const [pending, setPending] = useState<Pending>('none');
   const [autopilotError, setAutopilotError] = useState<string | null>(null);
@@ -89,9 +96,16 @@ export function CommandRail({ route, onSignOut, onOpenRail }: CommandRailProps):
   };
 
   return (
-    <header className="command">
+    <header className="command" data-rail-hidden={railHidden ? '' : undefined}>
       <div className="command-inner">
-        <button type="button" className="rail-open" onClick={onOpenRail} aria-label="Open the menu">
+        <button
+          type="button"
+          id="rail-show"
+          className="rail-open"
+          onClick={onOpenRail}
+          aria-label={railHidden ? 'Show the menu' : 'Open the menu'}
+          data-tip="Every place of the app: what needs you, Home, the experts, Knowledge and Control."
+        >
           <Icon name="menu" />
           {snapshot.waiting !== null && snapshot.waiting > 0 && (
             <span className="count-badge" role="img" aria-label={`${snapshot.waiting} waiting`}>
@@ -103,13 +117,23 @@ export function CommandRail({ route, onSignOut, onOpenRail }: CommandRailProps):
           <Wordmark className="brand-mark" />
         </a>
 
-        <div className="command-actions">
-          {route.area !== 'home' && (
-            <a className="presence" href={hashForArea('home')} data-mood={snapshot.mood}>
+        <div className="command-lead">
+          {route.area === 'home' ? (
+            <h1 className="command-title">Home</h1>
+          ) : (
+            <a
+              className="presence"
+              href={hashForArea('home')}
+              data-mood={snapshot.mood}
+              data-tip="What your clone is doing now. Opens Home."
+            >
               <LivingCore mood={snapshot.mood} size="small" />
               <span className="presence-text">{snapshot.label}</span>
             </a>
           )}
+        </div>
+
+        <div className="command-actions">
           <SoundButton />
           <button
             type="button"
@@ -118,6 +142,11 @@ export function CommandRail({ route, onSignOut, onOpenRail }: CommandRailProps):
             aria-checked={!paused}
             disabled={settings === null || pending !== 'none'}
             onClick={() => void onToggleAutopilot()}
+            data-tip={
+              paused
+                ? 'Off: nothing starts by itself. Turn it on and your clone works through the queue and the schedule, within your limits.'
+                : 'On: your clone works through the queue and the schedule by itself, within your limits. Turn it off and nothing new starts.'
+            }
           >
             <Icon name="autopilot" size="sm" />
             <span>Autopilot</span>
@@ -132,6 +161,11 @@ export function CommandRail({ route, onSignOut, onOpenRail }: CommandRailProps):
               className={`btn ${running || stopping ? 'danger' : 'primary'} execution-button`}
               disabled={execDisabled}
               onClick={() => void onExecution()}
+              data-tip={
+                running || stopping
+                  ? 'Stop the work now. Nothing is asked first; what was sent stays sent.'
+                  : 'Start the work that waits in the queue now.'
+              }
             >
               <Icon name={execIcon} size="sm" />
               <span>{execLabel}</span>
@@ -144,6 +178,7 @@ export function CommandRail({ route, onSignOut, onOpenRail }: CommandRailProps):
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               aria-label="Appearance and account"
+              data-tip="Light or dark, high contrast, and sign out."
               onClick={() => setMenuOpen((open) => !open)}
             >
               <Icon name="profile" />

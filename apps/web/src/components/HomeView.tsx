@@ -22,7 +22,6 @@ export function HomeView(): JSX.Element {
     <div className="home-desk">
       {/* The core makes room as soon as there is something to read. */}
       <div className="home" data-talk={conversationOf(events).length > 0 ? '' : undefined}>
-        <h1 className="sr-only">Home</h1>
         {settings?.paused && settings.pausedReason && (
           <p className="ag-banner" role="status">
             <strong>Stopped.</strong> {settings.pausedReason}

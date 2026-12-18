@@ -11,8 +11,14 @@ All notable changes are recorded here. The format follows
 - A new look, "Clear desk": light and calm, one teal colour for what you can do, one font (Instrument Sans) for
   everything, also in dark and high contrast.
 - One list of every place on the left: what needs you, Home, each expert by name with "working" when it runs,
-  Knowledge, Control and Settings. On a phone it opens from the menu button. Tasks, Activity, Log and Problems are
-  together under History.
+  Knowledge, Control and Settings. On a phone it opens from the menu button. Tasks, Log and Problems are together
+  under History.
+- The list can be hidden for more room and shown again, and its groups fold; both are remembered. Every place and
+  every button at the top explains itself when you point at it or reach it with the keyboard.
+- Cases, Earlier chats, Activity and Access left the list: nothing new uses them. They are under Settings, Technical
+  details, Older pages, so what is in them can still be read.
+- The top bar and Home follow the design: the page name, framed buttons, a large line for the state, the
+  conversation without a box, a message bar with Send, and times on the 24-hour clock.
 - Home shows beside the conversation what needs you and what got done today, with how much of the day's limit is
   used and when the next rest comes.
 - An expert's page has five places instead of ten tabs: Work, Results, Rules and limits, Settings, Expert file.

@@ -60,6 +60,7 @@ export const ICON_IDS = [
   'mic',
   'sound-on',
   'sound-off',
+  'sidebar',
 ] as const;
 
 export type IconName = (typeof ICON_IDS)[number];

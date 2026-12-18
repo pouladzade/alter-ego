@@ -24,15 +24,23 @@ flowchart TD
     Experts --> Jobs[Jobs]
     Experts --> Email[Email]
     Experts --> Next[Any installed expert]
-    Rail --> Knowledge[Knowledge: Memory, About you, Documents, Cases, Earlier chats]
-    Rail --> Control[Control: Limits, Rules, Schedule, Access, History]
+    Rail --> Knowledge[Knowledge: Memory, About you, Documents]
+    Rail --> Control[Control: Limits, Rules, Schedule, History]
     Rail --> Settings[Settings, at the foot]
 ```
 
 **The frame.** One rail on the left lists every place, so nothing is two clicks deep. Each installed expert
-appears in it by name, with "working" while it runs a task. History holds Tasks, Activity, Log and Problems as
-tabs. The header keeps the state, sound, autopilot, Start and Stop, and the account menu. Below 960px the
-rail becomes a drawer behind a menu button that also shows the count of what needs the owner.
+appears in it by name, with "working" while it runs a task. History holds Tasks, Log and Problems as tabs.
+Experts, Knowledge and Control fold; a folded group still shows the open place and says what works or waits in it.
+A button at the top hides the rail for more room, and the menu button in the header brings it back; both choices
+are remembered. Every link and header control has a short help that shows on hover and on keyboard focus.
+The header names the page on Home and shows the clone's state elsewhere, then sound, autopilot, Start and Stop, and
+the account menu. Below 960px the rail becomes a drawer behind a menu button that also shows the count of what
+needs the owner.
+
+Pages of the first version that nothing new feeds (Cases, Earlier chats, Activity, Access) are not in the rail.
+Settings lists them under Technical details as "Older pages", so what is stored in them stays readable until it has
+moved (2026-12-18).
 
 Rules for new screens:
 

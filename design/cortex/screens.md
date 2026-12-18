@@ -25,7 +25,8 @@ numbers in tabular figures. Every colour pair passes WCAG AA; the tokens are in 
 +-------------+--------------------------------------+----------------------+
 ```
 
-Rail 248px; side column 300 to 380px. Below 1100px the column goes under the conversation; below 960px
+Rail 248px, hidden with the button beside the name and shown again from the menu button; Experts, Knowledge and
+Control fold. Every link has a short help on hover and keyboard focus. Side column 320 to 420px. Below 1100px the column goes under the conversation; below 960px
 the rail is a drawer behind a menu button with the count of what needs the owner.
 
 ### An expert's page

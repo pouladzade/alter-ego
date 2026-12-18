@@ -28,15 +28,13 @@
   position: sticky;
   top: 0;
   z-index: var(--z-header);
-  background: var(--surface-raised);
+  background: var(--surface);
   border-bottom: var(--border-width) solid var(--border-subtle);
 }
 
 .command-inner {
-  max-width: var(--content-max);
-  margin: 0 auto;
   min-height: var(--header-h);
-  padding: 0 var(--gutter);
+  padding: 0 var(--space-8);
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -77,6 +75,48 @@
 .command-actions {
   justify-content: flex-end;
   margin-left: auto;
+}
+
+.command-lead {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.command-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.01em;
+}
+
+/* Sound, autopilot and the account sit in framed buttons of one height. */
+.command .sound-button,
+.command .switch,
+.command .menu-trigger {
+  min-height: 40px;
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--surface-raised);
+}
+
+.command .sound-button {
+  padding: 0 var(--space-3);
+}
+
+.command .switch {
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+
+.command .menu-trigger {
+  min-width: 40px;
+  justify-content: center;
+  padding: 0;
+}
+
+.command .execution-button {
+  min-height: 40px;
+  border-radius: 10px;
 }
 
 .presence {
@@ -445,7 +485,7 @@
 .home-desk {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
   min-width: 0;
 }
 
@@ -458,7 +498,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  padding: var(--space-6);
+  padding: 28px;
   border-left: var(--border-width) solid var(--border-subtle);
 }
 
@@ -546,9 +586,9 @@
 
 .done-list li {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: 3rem minmax(0, 1fr);
   gap: var(--space-3);
-  padding: var(--space-2) 0;
+  padding: 10px 0;
   border-top: var(--border-width) solid var(--border-subtle);
   font-size: var(--text-sm);
   line-height: 1.45;
@@ -658,13 +698,19 @@
 .talk-log {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   max-height: 46vh;
   overflow-y: auto;
-  padding: var(--space-3) var(--space-4);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
+  padding: var(--space-2) var(--space-1);
+  scrollbar-width: thin;
+}
+
+.talk-log .ag-lv-time {
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+  opacity: 1;
 }
 
 .ag-lv-row.lv-assistant .ag-lv-bubble {
@@ -814,11 +860,22 @@
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
-  padding: var(--space-2);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-lg);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-field);
+  border-radius: 16px;
   background: var(--surface-raised);
-  box-shadow: var(--shadow-panel);
+  box-shadow: 0 6px 24px rgb(22 24 29 / 6%);
+}
+
+.talk-form .btn:not(.primary) {
+  border-radius: 12px;
+}
+
+.talk-hint {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--text-faint);
 }
 
 .talk-form:focus-within {
@@ -901,8 +958,10 @@
 }
 
 .talk-send {
-  min-width: var(--touch-target);
   min-height: var(--touch-target);
+  padding-inline: var(--space-4);
+  border-radius: 12px;
+  font-weight: var(--weight-strong);
 }
 
 .talk-problem {
@@ -1024,16 +1083,19 @@ input:-webkit-autofill:focus {
 }
 
 .core-readout h2 {
-  margin: 0;
+  max-width: 640px;
+  margin: 0 auto;
   font-family: var(--font-display);
-  font-size: var(--text-xl);
-  letter-spacing: var(--tracking-display);
-  line-height: var(--leading-tight);
+  font-size: 1.875rem;
+  font-weight: 520;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
+  text-wrap: balance;
 }
 
 .core-readout p {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
+  margin: var(--space-2) 0 0;
+  font-size: 0.9375rem;
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
@@ -1130,10 +1192,8 @@ input:-webkit-autofill:focus {
 
 .rail-label {
   margin: var(--space-3) 0 var(--space-1);
-  padding: 0 var(--space-3);
+  padding: 0;
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  color: var(--text-faint);
 }
 
 .rail-link {
@@ -1295,6 +1355,8 @@ input:-webkit-autofill:focus {
 }
 
 @media (max-width: 599px) {
+  /* The page name stays for screen readers; the buttons need the room. */
+  .command-title,
   .presence-text,
   .sound-button > span,
   .command .switch > span:not(.switch-track) {
@@ -1360,5 +1422,144 @@ input:-webkit-autofill:focus {
     margin: var(--space-2) 0 0;
     padding: 0;
     min-height: 0;
+  }
+}
+
+/* ------------------------ rail: hide, fold, and help ------------------------ */
+
+.rail-hide {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.rail-hide:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.rail-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-faint);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rail-fold:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.rail-fold .icon {
+  flex: none;
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.rail-fold[aria-expanded='false'] .icon {
+  transform: rotate(-90deg);
+}
+
+.rail-fold-note {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+/* Hidden on a wide screen: the page takes the room, the menu button and the name come back. */
+@media (min-width: 960px) {
+  .app-shell[data-rail='hidden'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .command[data-rail-hidden] .rail-open {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    border: var(--border-width) solid var(--border-subtle);
+    border-radius: 10px;
+    background: var(--surface-raised);
+  }
+
+  .command[data-rail-hidden] .rail-open .count-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+  }
+}
+
+.tip {
+  position: fixed;
+  z-index: calc(var(--z-header) + 10);
+  max-width: 280px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--surface-raised);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  box-shadow: var(--shadow-overlay);
+  pointer-events: auto;
+}
+
+.tip[data-side='right'] {
+  transform: translateY(-50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tip {
+    animation: tip-in 120ms var(--ease-standard);
+  }
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .tip {
+    border: 1px solid CanvasText;
+  }
+}
+
+@media (max-width: 599px) {
+  .talk-form {
+    flex-wrap: wrap;
+  }
+
+  .talk-form textarea {
+    flex-basis: 100%;
+  }
+
+  .talk-form .talk-send {
+    margin-left: auto;
+  }
+
+  .talk-hint {
+    display: none;
   }
 }

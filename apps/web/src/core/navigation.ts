@@ -63,6 +63,8 @@ export interface RailLink {
   screen: ScreenId;
   label: string;
   covers: readonly ScreenId[];
+  /** The help shown beside the link; without it, the screen's own description. */
+  tip?: string;
 }
 
 /** A group of the left rail. The experts group is filled with the installed experts at run time. */
@@ -73,13 +75,22 @@ export interface RailGroup {
 }
 
 /** The records of what happened, shown as one place with its own tabs. */
-export const HISTORY_SCREENS: readonly ScreenId[] = ['tasks', 'activity', 'log', 'problems'];
+export const HISTORY_SCREENS: readonly ScreenId[] = ['tasks', 'log', 'problems'];
 
-const link = (screen: ScreenId, label: string, covers?: readonly ScreenId[]): RailLink => ({
-  screen,
-  label,
-  covers: covers ?? [screen],
-});
+/**
+ * Pages of the first version that nothing new feeds: goals and cases, the
+ * older chat, the raw audit trail, and data grants for the old draft runs.
+ * They are not in the rail; Settings lists them under its technical details,
+ * so what is stored in them stays reachable until it has moved.
+ */
+export const OLDER_SCREENS: readonly ScreenId[] = ['cases', 'chat', 'activity', 'grants'];
+
+const link = (
+  screen: ScreenId,
+  label: string,
+  covers?: readonly ScreenId[],
+  tip?: string,
+): RailLink => ({ screen, label, covers: covers ?? [screen], ...(tip ? { tip } : {}) });
 
 /**
  * The left rail: every place in one list, so nothing hides behind a second row
@@ -91,13 +102,7 @@ export const RAIL: readonly RailGroup[] = [
   {
     id: 'knowledge',
     label: 'Knowledge',
-    links: [
-      link('memory', 'Memory'),
-      link('profile', 'About you'),
-      link('documents', 'Documents'),
-      link('cases', 'Cases'),
-      link('chat', 'Earlier chats'),
-    ],
+    links: [link('memory', 'Memory'), link('profile', 'About you'), link('documents', 'Documents')],
   },
   {
     id: 'control',
@@ -106,8 +111,12 @@ export const RAIL: readonly RailGroup[] = [
       link('limits', 'Limits'),
       link('rules', 'Rules'),
       link('schedule', 'Schedule'),
-      link('grants', 'Access'),
-      link('tasks', 'History', HISTORY_SCREENS),
+      link(
+        'tasks',
+        'History',
+        HISTORY_SCREENS,
+        'What ran and what waits, the full log, and what went wrong: to see what happened and why.',
+      ),
     ],
   },
 ];

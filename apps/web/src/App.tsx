@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuthStatus, HealthReport } from '@alter-ego/shared';
 import { fetchHealth } from './api/health';
 import { fetchAuthStatus, refreshCsrf } from './api/auth';
@@ -21,6 +21,8 @@ import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
 import { CommandRail } from './components/CommandRail';
 import { Rail } from './components/Rail';
+import { TipLayer } from './components/TipLayer';
+import { useRailHidden, useWideScreen } from './core/railState';
 import { ExpertsView } from './experts/ExpertsView';
 import { ScreenBar } from './core/AreaNav';
 import { CoreProvider, useCore } from './core/CoreContext';
@@ -154,6 +156,22 @@ function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
   const active = route.screen;
   // On narrow screens the rail is a drawer; it closes on Escape and on every move.
   const [railOpen, setRailOpen] = useState(false);
+  // On wide screens the owner can hide it for more room; the choice is remembered.
+  const wide = useWideScreen();
+  const [railHidden, setRailHidden] = useRailHidden();
+  const hidden = wide && railHidden;
+  const moveFocus = useRef<'rail-hide' | 'rail-show' | null>(null);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    document.getElementById(moveFocus.current)?.focus();
+    moveFocus.current = null;
+  }, [hidden]);
+  const onMenuButton = () => {
+    if (wide) {
+      moveFocus.current = 'rail-hide';
+      setRailHidden(false);
+    } else setRailOpen(true);
+  };
   useEffect(() => {
     setRailOpen(false);
   }, [route]);
@@ -173,14 +191,25 @@ function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
   const section = SECTIONS.find((item) => item.id === active);
 
   return (
-    <div className="app app-shell" data-rail={railOpen ? 'open' : undefined}>
-      <Rail
-        route={route}
-        experts={experts ?? []}
-        tasks={tasks}
-        waiting={snapshot.waiting}
-        onClose={railOpen ? () => setRailOpen(false) : null}
-      />
+    <div className="app app-shell" data-rail={hidden ? 'hidden' : railOpen ? 'open' : undefined}>
+      <TipLayer />
+      {!hidden && (
+        <Rail
+          route={route}
+          experts={experts ?? []}
+          tasks={tasks}
+          waiting={snapshot.waiting}
+          onClose={railOpen ? () => setRailOpen(false) : null}
+          onHide={
+            wide
+              ? () => {
+                  moveFocus.current = 'rail-show';
+                  setRailHidden(true);
+                }
+              : null
+          }
+        />
+      )}
       {railOpen && (
         <button
           type="button"
@@ -190,7 +219,12 @@ function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
         />
       )}
       <div className="app-column">
-        <CommandRail route={route} onSignOut={onSignOut} onOpenRail={() => setRailOpen(true)} />
+        <CommandRail
+          route={route}
+          onSignOut={onSignOut}
+          railHidden={hidden}
+          onOpenRail={onMenuButton}
+        />
         <ScreenBar route={route} />
         <ProblemBoundary key={active}>
           {active === 'home' ? (
