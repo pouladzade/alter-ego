@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { startRunner, stopRunner, updateAgentSettings } from '../api/agent';
 import { useCore } from '../core/CoreContext';
-import { AreaBar } from '../core/AreaNav';
 import { LivingCore } from '../core/LivingCore';
 import { hashForArea } from '../core/navigation';
 import type { Route } from '../core/navigation';
@@ -15,17 +14,19 @@ import { ThemeControl } from './ThemeControl';
 interface CommandRailProps {
   route: Route;
   onSignOut: () => void;
+  /** Opens the rail on narrow screens, where it is a drawer. */
+  onOpenRail: () => void;
 }
 
 type Pending = 'none' | 'autopilot' | 'run';
 
 /**
- * The header of every page: the name, the five areas, the state of the core in
- * words (Home shows the large core instead), sound, the autopilot switch, Start or
- * Stop, and the account menu. Start appears only when something waits in the
+ * The bar above every page: on narrow screens the menu and the name, the state of
+ * the core in words (Home shows the large core instead), sound, the autopilot
+ * switch, Start or Stop, and the account menu. The places are in the rail. Start appears only when something waits in the
  * queue; Stop never asks for confirmation and stays visible while a task runs.
  */
-export function CommandRail({ route, onSignOut }: CommandRailProps): JSX.Element {
+export function CommandRail({ route, onSignOut, onOpenRail }: CommandRailProps): JSX.Element {
   const { snapshot, runner, tasks, settings, refresh } = useCore();
   const [pending, setPending] = useState<Pending>('none');
   const [autopilotError, setAutopilotError] = useState<string | null>(null);
@@ -90,10 +91,17 @@ export function CommandRail({ route, onSignOut }: CommandRailProps): JSX.Element
   return (
     <header className="command">
       <div className="command-inner">
+        <button type="button" className="rail-open" onClick={onOpenRail} aria-label="Open the menu">
+          <Icon name="menu" />
+          {snapshot.waiting !== null && snapshot.waiting > 0 && (
+            <span className="count-badge" role="img" aria-label={`${snapshot.waiting} waiting`}>
+              {snapshot.waiting}
+            </span>
+          )}
+        </button>
         <a className="brand" href={hashForArea('home')} aria-label="alter-ego, Home">
           <Wordmark className="brand-mark" />
         </a>
-        <AreaBar route={route} waiting={snapshot.waiting} />
 
         <div className="command-actions">
           {route.area !== 'home' && (
@@ -135,10 +143,10 @@ export function CommandRail({ route, onSignOut }: CommandRailProps): JSX.Element
               className="menu-trigger"
               aria-haspopup="menu"
               aria-expanded={menuOpen}
-              aria-label="Menu"
+              aria-label="Appearance and account"
               onClick={() => setMenuOpen((open) => !open)}
             >
-              <Icon name="menu" />
+              <Icon name="profile" />
             </button>
             {menuOpen && (
               <div className="menu-nav" role="group" aria-label="Appearance and account">

@@ -6,11 +6,10 @@ import { watchForProblems } from './core/problems';
 import { startPageLog } from './core/log';
 
 // The Cortex token layer is imported first so every component style can map
-// onto it. Space Grotesk, Inter and IBM Plex Mono are self-hosted through
+// onto it. Instrument Sans and IBM Plex Mono are self-hosted through
 // @fontsource (no CDN links).
 import './styles/tokens.css';
-import '@fontsource/space-grotesk';
-import '@fontsource/inter';
+import '@fontsource-variable/instrument-sans';
 import '@fontsource/ibm-plex-mono';
 import './styles.css';
 import './styles/cortex.css';

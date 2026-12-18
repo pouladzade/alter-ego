@@ -58,6 +58,60 @@ export const AREAS: readonly Area[] = [
   { id: 'needs', label: 'Needs you', icon: 'approval', screens: ['approvals'] },
 ];
 
+/** One link of the left rail. `covers` lists every screen for which it is the current link. */
+export interface RailLink {
+  screen: ScreenId;
+  label: string;
+  covers: readonly ScreenId[];
+}
+
+/** A group of the left rail. The experts group is filled with the installed experts at run time. */
+export interface RailGroup {
+  id: 'top' | 'experts' | 'knowledge' | 'control';
+  label: string | null;
+  links: readonly RailLink[];
+}
+
+/** The records of what happened, shown as one place with its own tabs. */
+export const HISTORY_SCREENS: readonly ScreenId[] = ['tasks', 'activity', 'log', 'problems'];
+
+const link = (screen: ScreenId, label: string, covers?: readonly ScreenId[]): RailLink => ({
+  screen,
+  label,
+  covers: covers ?? [screen],
+});
+
+/**
+ * The left rail: every place in one list, so nothing hides behind a second row
+ * of tabs. Settings sits at the foot of the rail, outside the groups.
+ */
+export const RAIL: readonly RailGroup[] = [
+  { id: 'top', label: null, links: [link('approvals', 'Needs you'), link('home', 'Home')] },
+  { id: 'experts', label: 'Experts', links: [] },
+  {
+    id: 'knowledge',
+    label: 'Knowledge',
+    links: [
+      link('memory', 'Memory'),
+      link('profile', 'About you'),
+      link('documents', 'Documents'),
+      link('cases', 'Cases'),
+      link('chat', 'Earlier chats'),
+    ],
+  },
+  {
+    id: 'control',
+    label: 'Control',
+    links: [
+      link('limits', 'Limits'),
+      link('rules', 'Rules'),
+      link('schedule', 'Schedule'),
+      link('grants', 'Access'),
+      link('tasks', 'History', HISTORY_SCREENS),
+    ],
+  },
+];
+
 export interface Route {
   area: AreaId;
   screen: ScreenId;
