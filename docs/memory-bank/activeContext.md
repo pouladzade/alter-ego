@@ -9,13 +9,18 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   built twice. The first build swapped the value in through PreToolUse `updatedInput`; an independent leak review
   found it exploitable (faked page address, `browser_find` and Backspace oracles, unmasked failure output, a
   throwing hook). Rebuilt on Playwright MCP 0.0.87's own `--secrets <file>`: `prepareLogins` (agent-session.ts) writes
-  the task's logins under random `LOGIN_<hex>` keys (checked with the tool's own dotenv parser, 0600, in the session
-  folder, `removeLeftSessions` clears crash leftovers at start); the gate maps a placeholder to the key, so the value
+  the task's logins under random `LOGIN_<hex>` keys (checked with the tool's own dotenv parser, 0600, in an
+  `alter-ego-browser-keys-*` folder outside the readable session folder; `removeLeftSessions` clears crash leftovers); the gate maps a placeholder to the key, so the value
   never passes the hooks. The tool redacts it as `<secret>KEY</secret>` in replies, errors and files; `SecretMasker`
   turns keys into placeholders and hides values (a password also in 4-character pieces). Gate rules: own host or
   subdomain, sign-in page (Sign in button, no final button), matching field label, no dialog, no frame ref; after a
   fill no find, screenshot, editing keys, slow typing, wait-for-text or Grep; no line breaks in non-typing inputs;
-  `pageAddress` makes two address lines "unclear". Known limits: company websites still refuse sign-in ("needs an
+  `pageAddress` makes two address lines "unclear". A second review (2026-12-18) found four more holes, all fixed: Grep
+  on the secrets file (moved out of the readable folder); the tool's error path is not redacted (`fill("value")` in its
+  call log) and PostToolUseFailure cannot rewrite, so a failed fill or an error holding a value closes the query
+  (`gateHooks` onExposed, `continue: false`); `^` with `/m` matches after U+2028/U+2029/CR, so answers are normalized
+  and those separators refused in every input; a vault locked mid-task now stops fills (`vaultOpen`). User names are
+  masked case-insensitively; "Sign in with …" no longer counts as a sign-in button. Known limits: company websites still refuse sign-in ("needs an
   account"); Gmail's Google sign-in page is outside a Gmail task's site.
 - **Identity (2026-12-18):** the clone had no self; every chat turn now opens with its character
   (`packages/shared/src/character.ts`, owner-editable under About you, stored in `agent_settings.character`,

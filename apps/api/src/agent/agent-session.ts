@@ -57,6 +57,8 @@ export interface SessionRequest {
   recordFill?: RecordFill | null;
   /** Hides the values of the logins; the runner masks its event log with the same one. */
   masker?: SecretMasker;
+  /** Whether the owner's vault is still open; once it is locked, nothing more is filled. */
+  vaultOpen?: () => boolean;
 }
 
 /**
@@ -85,13 +87,14 @@ function browserToolDotenv(): (text: string) => Record<string, string> {
 }
 
 /**
- * Writes the browser tool's secrets file for this session (owner-only, deleted with
- * the session folder) under random keys, and gives back what the gate may know: the
+ * Writes the browser tool's secrets file for this session under random keys, in a
+ * folder of its own outside the one the model may read (owner-only, deleted with the
+ * session), and gives back what the gate may know: the
  * keys, never the values. A value the file cannot carry exactly is left out.
  */
 export function prepareLogins(
   logins: readonly SessionLogin[],
-  workDir: string,
+  keysDir: string,
   masker: SecretMasker | undefined,
   parse: (text: string) => Record<string, string> = browserToolDotenv(),
 ): { gate: GateLogin[]; file: string | null } {
@@ -118,10 +121,13 @@ export function prepareLogins(
   if (lines.length === 0) {
     return { gate, file: null };
   }
-  const file = join(workDir, 'logins.env');
+  const file = join(keysDir, 'logins.env');
   writeFileSync(file, `${lines.join('\n')}\n`, { mode: 0o600, flag: 'wx' });
   return { gate, file };
 }
+
+const EXPOSED_MESSAGE =
+  'A login step failed in a way that could show the saved value, so the task was stopped before it was read.';
 
 export type SessionFactory = (request: SessionRequest) => AgentSession;
 export const SESSION_FACTORY = Symbol('AGENT_SESSION_FACTORY');
@@ -280,7 +286,7 @@ function longOutputDir(cwd: string): string {
 }
 
 /** Puts the gate before and after every tool call. A fault in the gate refuses the call. */
-export function gateHooks(gate: BrowserGate, seen: Set<string>) {
+export function gateHooks(gate: BrowserGate, seen: Set<string>, onExposed: () => void = () => {}) {
   const inputOf = (value: unknown): Record<string, unknown> =>
     value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
   const before: HookCallback = (event) => {
@@ -329,6 +335,22 @@ export function gateHooks(gate: BrowserGate, seen: Set<string>) {
         gate.after(tool_name, inputOf(tool_input), error, tool_use_id, true);
       } catch {
         // As above.
+      }
+      // An error cannot be rewritten, and the browser tool does not hide values in it. A
+      // failed fill, or an error that holds a value, ends the session before the model
+      // reads it. A fault in the check ends it too.
+      let exposed = true;
+      try {
+        exposed = gate.masker.size > 0 && gate.exposes(tool_use_id, error);
+      } catch {
+        // stays true
+      }
+      if (exposed) {
+        onExposed();
+        return Promise.resolve({
+          continue: false,
+          stopReason: 'A login step failed; the task was stopped to keep the login hidden.',
+        });
       }
     }
     return Promise.resolve({});
@@ -410,7 +432,9 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
     mkdirSync(pages);
     const seen = new Set<string>();
     const longOutput = longOutputDir(workDir);
-    const logins = prepareLogins(request.logins ?? [], workDir, request.masker);
+    // Outside workDir, which the model may read and search: the file holds the values.
+    const keysDir = mkdtempSync(join(tmpdir(), 'alter-ego-browser-keys-'));
+    const logins = prepareLogins(request.logins ?? [], keysDir, request.masker);
     const gate = new BrowserGate(
       request.guard,
       workDir,
@@ -419,7 +443,18 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
       logins.gate,
       request.recordFill ?? null,
       request.masker,
+      request.vaultOpen,
     );
+    let exposed = false;
+    const endExposed = (): void => {
+      exposed = true;
+      // Ended at once, before the model is asked again.
+      try {
+        q.close();
+      } catch {
+        // already ended
+      }
+    };
 
     input.push(request.prompt);
     const q = query({
@@ -435,7 +470,7 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
         strictMcpConfig: true,
         // Long page files are read in parts. The gate limits reading to this session's files.
         tools: ['Read', 'Grep'],
-        hooks: gateHooks(gate, seen),
+        hooks: gateHooks(gate, seen, endExposed),
         // Neither server carries secrets (no env or headers), so passing them on the
         // command line exposes nothing and works with older Claude Code builds.
         mcpServersDelivery: 'argv',
@@ -470,6 +505,9 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
     async function* events(): AsyncGenerator<SessionEvent> {
       try {
         for await (const message of q) {
+          if (exposed) {
+            break;
+          }
           if (ranUnchecked(message, seen)) {
             q.close();
             yield {
@@ -487,11 +525,19 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
             }
           }
         }
+        if (exposed) {
+          yield { kind: 'error', message: EXPOSED_MESSAGE };
+        }
       } catch (error) {
-        yield { kind: 'error', message: error instanceof Error ? error.message : String(error) };
+        yield {
+          kind: 'error',
+          message: exposed
+            ? EXPOSED_MESSAGE
+            : gate.masker.maskText(error instanceof Error ? error.message : String(error)),
+        };
       } finally {
         input.close();
-        for (const folder of [workDir, longOutput]) {
+        for (const folder of [workDir, longOutput, keysDir]) {
           rmSync(folder, { recursive: true, force: true });
         }
       }

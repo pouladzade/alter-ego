@@ -131,8 +131,12 @@ hooks or reaches the agent. It is allowed only on the login's own site, on a sig
 send, and only in the matching sign-in field. After a fill the gate switches off whatever could read
 the value piece by piece (page search, pictures, editing keys, typing letter by letter, waiting for text,
 Grep), and the app hides any trace of it in what the agent reads back and in everything it records. A
-placeholder anywhere else is refused, and so is pressing Enter with it. While the vault is locked the
-agent reports that it must be opened. Specification: `tasks/22-fill-secrets-on-their-own-site.md`.
+placeholder anywhere else is refused, and so is pressing Enter with it. The secrets file lies in a folder
+of its own that the agent cannot read or search. The browser tool does not hide values in its error
+messages, so a fill that fails, or any error that quotes a value, ends the session before the agent reads
+it. Line and paragraph separators are refused in every step and count as spaces when the gate reads an
+answer, so typed text cannot pose as the page address. While the vault is locked, also when it is locked
+during a task, nothing is filled and the agent reports that it must be opened. Specification: `tasks/22-fill-secrets-on-their-own-site.md`.
 
 ## Live timeline and chat
 

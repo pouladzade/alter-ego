@@ -20,6 +20,7 @@ import type { PageNode } from './page-snapshot';
 import { ancestors, descendants, fullText, parseSnapshot, visibleText } from './page-snapshot';
 import { Trail, isOpenWebsite, tabsIn } from './trail';
 import {
+  LOCKED_REASON,
   SIGN_IN_BUTTON,
   SecretMasker,
   fieldTakes,
@@ -164,6 +165,9 @@ export class BrowserGate {
   private tab: number | null = null;
   /** Whether a saved login was filled in this task; Grep could then count its letters. */
   private hasFilled = false;
+  /** The calls that typed a login; when one fails, its error may quote the value. */
+  private readonly fillCalls = new Set<string>();
+  private currentId = '';
 
   constructor(
     private readonly guard: TaskGuard,
@@ -178,6 +182,8 @@ export class BrowserGate {
     private readonly recordFill: RecordFill | null = null,
     /** Hides the values of this task's logins in what comes back. Shared with the runner. */
     readonly masker: SecretMasker = new SecretMasker(),
+    /** Whether the owner's vault is still open; a locked vault fills nothing. */
+    private readonly vaultOpen: () => boolean = () => true,
   ) {
     const { kind, payload } = guard.task;
     this.plan = guard.plan ?? null;
@@ -211,6 +217,7 @@ export class BrowserGate {
     if (halted !== null) {
       return refuse(halted);
     }
+    this.currentId = id;
     const fills = tool === `${PREFIX}browser_type` || tool === `${PREFIX}browser_fill_form`;
     if (!fills && hasPlaceholder(input)) {
       return refuse(
@@ -243,7 +250,8 @@ export class BrowserGate {
     id = '',
     failed = false,
   ): void {
-    const result = responseText(response);
+    // Only a line feed starts a line: other line breaks inside typed or page text must not.
+    const result = oneKindOfLineBreak(responseText(response));
     const permitted = this.permitted !== null && this.permitted === id;
     this.permitted = permitted ? null : this.permitted;
     if (permitted && failed && /not found in the current page snapshot/i.test(result)) {
@@ -296,6 +304,9 @@ export class BrowserGate {
   /* ---------------------------------------------------------------------- */
 
   private checkBrowser(name: string, input: Record<string, unknown>, id: string): Verdict {
+    if (hasOddLineBreak(input)) {
+      return refuse('Leave line breaks out of this step.');
+    }
     if (name !== 'browser_type' && name !== 'browser_fill_form' && hasLineBreak(input)) {
       // A line break could make the answer of the tool look like another page.
       return refuse('Leave line breaks out of this step.');
@@ -818,7 +829,11 @@ export class BrowserGate {
     if (login.key === null) {
       return deny(login.problem ?? 'This saved login cannot be typed; your Master types it.');
     }
+    if (!this.vaultOpen()) {
+      return deny(LOCKED_REASON);
+    }
     this.hasFilled = true;
+    this.fillCalls.add(this.currentId);
     this.recordFill({ name: login.name, host, allowed: true, reason: '' });
     return { allow: true, value: login.key };
   }
@@ -1035,6 +1050,14 @@ export class BrowserGate {
     }
   }
 
+  /**
+   * Whether a failed call must end the session before the model reads its error: the
+   * browser tool does not hide values in errors, and a failed fill quotes what it typed.
+   */
+  exposes(id: string, error: string): boolean {
+    return this.fillCalls.has(id) || this.masker.exposes(error);
+  }
+
   private checkFile(path: string): Verdict {
     let real: string;
     try {
@@ -1062,7 +1085,8 @@ export class BrowserGate {
  * address unclear, and nothing is learned from what follows a dialog or a snapshot.
  */
 /** Null when the address is unclear, undefined when the answer has none. */
-export function pageAddress(result: string): string | null | undefined {
+export function pageAddress(answer: string): string | null | undefined {
+  const result = oneKindOfLineBreak(answer);
   const cut = /^### (Modal state|Snapshot)/m.exec(result);
   const head = cut ? result.slice(0, cut.index) : result;
   const pages = [...head.matchAll(/^- Page URL: (\S+)/gm)].map((m) => m[1]);
@@ -1071,6 +1095,27 @@ export function pageAddress(result: string): string | null | undefined {
   const tabs = [...head.matchAll(/^- \d+: \(current\) \[.*\]\((\S+)\)$/gm)].map((m) => m[1]);
   if (tabs.length > 1) return null;
   return tabs[0];
+}
+
+/**
+ * In a regular expression, ^ also matches after a carriage return and after the line
+ * and paragraph separators. Only the tool's own line feeds may start a line.
+ */
+function oneKindOfLineBreak(text: string): string {
+  return text.replace(/[\r\u2028\u2029\u0085]/g, ' ');
+}
+
+/** Line breaks no text a person types needs, which could start a line of the answer. */
+function hasOddLineBreak(value: unknown, depth = 0): boolean {
+  if (depth > 20) return true;
+  if (typeof value === 'string') return /[\u2028\u2029\u0085]/.test(value);
+  if (Array.isArray(value)) return value.some((item) => hasOddLineBreak(item, depth + 1));
+  if (value !== null && typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>).some((v) =>
+      hasOddLineBreak(v, depth + 1),
+    );
+  }
+  return false;
 }
 
 function hasLineBreak(value: unknown, depth = 0): boolean {

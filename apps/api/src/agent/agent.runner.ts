@@ -434,6 +434,7 @@ export class AgentRunner
         logins,
         recordFill: this.fillRecorder(taskId),
         masker,
+        vaultOpen: () => this.secrets?.isOpen() ?? false,
         guard: {
           task,
           halted: () => {

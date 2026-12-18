@@ -158,7 +158,8 @@ export function loginsFor<T extends LoginName>(names: readonly T[], hosts: reado
 }
 
 /** A button of a sign-in form. Only on a page with one may a login be filled. */
-export const SIGN_IN_BUTTON = /^(sign ?in|log ?in|login|anmelden|einloggen)\b/;
+export const SIGN_IN_BUTTON =
+  /^(sign ?in|log ?in|login|anmelden|einloggen)\b(?!.*\b(with|mit|using|via)\b)/;
 
 /** Labels of a field a password goes into, and of one a user name goes into. */
 const PASSWORD_FIELD = /\b(password|passwort|kennwort|passphrase|passcode|pin)\b/i;
@@ -217,10 +218,13 @@ function writings(value: string): string[] {
   return [...new Set([value, json, singleQuoted, html, link, link.replace(/%20/g, '+')])];
 }
 
-/** Matches the text with any whitespace between its characters, as pages and code reflow it. */
+/**
+ * Matches the text with any whitespace between its characters, as pages and code reflow
+ * it, in any case: a page may show a user name in capitals.
+ */
 function spaced(text: string): RegExp {
   const chars = [...text.replace(/\s+/g, '')];
-  return new RegExp(chars.map(escapeRegExp).join('\\s*'), 'g');
+  return new RegExp(chars.map(escapeRegExp).join('\\s*'), 'gi');
 }
 
 /** A piece of a password this long is hidden wherever it appears. */
@@ -279,6 +283,17 @@ export class SecretMasker {
     this.keys.push({
       pattern: new RegExp(`(?:<secret>)?${escapeRegExp(key)}(?:</secret>)?`, 'g'),
       placeholder,
+    });
+  }
+
+  /** True when the text holds a whole value or a key: an answer the model must never read. */
+  exposes(text: string): boolean {
+    return [
+      ...this.keys,
+      ...this.hidden.flatMap((h) => h.patterns.map((pattern) => ({ pattern }))),
+    ].some(({ pattern }) => {
+      pattern.lastIndex = 0;
+      return pattern.test(text);
     });
   }
 
