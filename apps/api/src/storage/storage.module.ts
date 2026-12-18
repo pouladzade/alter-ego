@@ -43,6 +43,9 @@ import {
 export const DATABASE = 'DATABASE';
 export type { DatabaseConnection };
 
+/** DI token for the resolved owner-only data directory. */
+export const DATA_DIR = 'DATA_DIR';
+
 /** DI token for the private vault root directory. */
 export const VAULT_ROOT = 'VAULT_ROOT';
 
@@ -65,6 +68,10 @@ export const VAULT_ROOT = 'VAULT_ROOT';
         chmodSync(dbPath, 0o600);
         return db;
       },
+    },
+    {
+      provide: DATA_DIR,
+      useFactory: (): string => resolveDataDir(),
     },
     {
       provide: VAULT_ROOT,
@@ -235,6 +242,7 @@ export const VAULT_ROOT = 'VAULT_ROOT';
   ],
   exports: [
     DATABASE,
+    DATA_DIR,
     VaultStore,
     EntityRepository,
     ClaimRepository,

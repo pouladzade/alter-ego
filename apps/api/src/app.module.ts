@@ -15,6 +15,7 @@ import { ExpertsModule } from './experts/experts.module';
 import { SchedulesModule } from './schedules/schedules.module';
 import { ProviderModule } from './provider/provider.module';
 import { EmbeddingsModule } from './embeddings/embeddings.module';
+import { SecretsModule } from './secrets/secrets.module';
 import { VoiceModule } from './voice/voice.module';
 import { OwnerSessionGuard } from './auth/owner-session.guard';
 import { CsrfGuard } from './auth/csrf.guard';
@@ -47,6 +48,7 @@ import { MulterExceptionFilter } from './filters/multer-exception.filter';
     NewsModule,
     VoiceModule,
     EmbeddingsModule,
+    SecretsModule,
     KnowledgeModule,
     DocumentsModule,
     RetrievalModule,

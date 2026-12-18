@@ -33,6 +33,7 @@ export * from './repositories/conversation.repository';
 export * from './repositories/draft.repository';
 export * from './repositories/mail-connection.repository';
 export * from './repositories/secret.repository';
+export * from './repositories/secrets.repository';
 export * from './repositories/mail-import.repository';
 export * from './repositories/mail-dispatch.repository';
 export * from './repositories/job-source.repository';

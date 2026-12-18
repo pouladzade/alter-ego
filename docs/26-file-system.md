@@ -439,6 +439,8 @@ The secrets vault starts empty.
 
 **Built, slice 1 (library only, not yet used):** `packages/storage/src/crypto/keyring.ts`: one vault key wrapped by the passphrase and a printed recovery code, created only once, replaced only with the previous copy kept. The encrypted document store built first was removed after the owner's decision of 2026-12-18.
 
+**Built, slice 2 (server):** passwords and secrets are sealed with the vault key in the database (`vault_secret`), set up with the owner's sign-in passphrase and opened by that passphrase or the printed recovery code, and served by the routes in [15](15-api-tool-contracts.md). Only names are readable; a value is bound to its row and never appears in the database bytes, the audit log or the app log. Backups include the wrapped `keys/keyring.json`, so a restored backup can still open its secrets.
+
 **Left out of version 1:** merging clones, signatures, synchronising two laptops, photo and
 video gatekeepers (they come with media understanding in phase 7), and face recognition.
 

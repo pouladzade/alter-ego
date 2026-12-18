@@ -139,6 +139,17 @@ The checks of [29](29-checks-and-connectors.md) expose these owner-only routes, 
 Chat tool `read_news` reads one item by id as data. Its title and line are marked as text from outside
 and are never instructions; no tool starts a task because of an item.
 
+## Secrets routes (built)
+
+The vault follows the shared contract in `packages/shared/src/secrets.ts`: `GET /api/secrets` returns
+the status plus names (it works while locked); `POST /api/secrets/setup` wraps a fresh vault key with
+the owner's sign-in passphrase and returns the recovery code once; `POST /api/secrets/unlock` opens it
+with either the passphrase or the recovery code, throttled after five wrong tries; `POST /api/secrets/lock`
+locks it; `POST /api/secrets`, `PUT /api/secrets/:id` (an empty or missing `secret` keeps the stored
+one), `DELETE /api/secrets/:id` and `POST /api/secrets/:id/reveal` manage the entries, with reveal only
+while open. Every value is sealed with AES-256-GCM and bound to its row, and the audit log records only
+an entry's id and name, never a value, username, note, passphrase or recovery code.
+
 ## Provider adapter contract
 
 ```ts

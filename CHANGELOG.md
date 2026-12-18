@@ -24,6 +24,10 @@ All notable changes are recorded here. The format follows
   approve; the clone points you to the buttons.
 - The speed of the voice, in Settings, Voice: slower or faster, from 0.75 to 2 times, without a higher
   pitch. It holds for Chatterbox and for the browser's voice.
+- Passwords and secrets are sealed with the vault key: set up once with your sign-in passphrase, open
+  only for you (or with the one recovery code shown at setup), and kept as a list of names while locked.
+  Each value is sealed for its own entry, backups keep the wrapped key, and no value ever reaches the
+  database, the audit log or the app log.
 
 ### Changed
 
