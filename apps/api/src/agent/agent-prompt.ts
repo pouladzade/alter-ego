@@ -1,3 +1,4 @@
+import type { LoginName } from './browser-gate/secret-fill';
 import type { BriefField, TaskBrief } from '../experts/expert-briefs';
 import type { TaskFile } from './agent-session';
 import { characterText } from '@alter-ego/shared';
@@ -86,6 +87,12 @@ export function selfLine(taskId: string, identity: string): string {
 }
 
 /** Builds the first message for a task session from the expert's files. */
+/** The saved logins a task may use, each only on its own site. Never a value. */
+export function loginsPart(logins: readonly LoginName[]): string {
+  const list = logins.map((login) => `${login.name} (${login.site})`).join(', ');
+  return `Saved logins you may use, each only on its own site: ${list}. Type {{secret:NAME|username}} for the user name and {{secret:NAME}} for the password, each alone in its field; the app fills them in. You never see or say the values. If the vault is locked, report that the vault must be opened.`;
+}
+
 export function buildTaskPrompt(
   taskId: string,
   brief: TaskBrief,
@@ -95,6 +102,8 @@ export function buildTaskPrompt(
   approvedAt?: string,
   /** The owner's character for the clone, from the database; the default one when not given. */
   identity = characterText('', profile),
+  /** Saved logins whose site belongs to this task; names and sites only. */
+  logins: readonly LoginName[] = [],
 ): string {
   const parts = [
     selfLine(taskId, identity),
@@ -144,6 +153,9 @@ export function buildTaskPrompt(
     parts.push(
       `The owner approved exactly this task at ${approvedAt}, as written above. Where a rule of the owner asks for the owner's approval before doing it, that approval is given: do not stop to ask again. The approval covers what the task says and nothing beyond it, and every other rule still holds.`,
     );
+  }
+  if (logins.length > 0) {
+    parts.push(loginsPart(logins));
   }
   if (brief.usesProfile && profile.trim()) {
     parts.push(`About the owner (standing answers, use for forms):\n${profile.trim()}`);

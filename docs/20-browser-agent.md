@@ -120,6 +120,37 @@ give the OK.
 Only one task runs at a time. A blocked submission does not hold up reads
 queued behind it.
 
+## Saved logins
+
+A task may sign in with a login saved under Settings, Passwords and secrets. The task's instructions
+name the saved logins whose site belongs to the task, names and sites only. The agent types
+`{{secret:NAME|username}}` and `{{secret:NAME}}`, each alone in its field. The gate
+(`apps/api/src/agent/browser-gate/secret-fill.ts`) turns the placeholder into a random key of the
+browser tool's secrets file, and the tool types the value; the value never passes through the app's
+hooks or reaches the agent. It is allowed only on the login's own site, on a sign-in page with nothing to
+send, and only in the matching sign-in field. After a fill the gate switches off whatever could read
+the value piece by piece (page search, pictures, editing keys, typing letter by letter, waiting for text,
+Grep), and the app hides any trace of it in what the agent reads back and in everything it records. A
+placeholder anywhere else is refused, and so is pressing Enter with it. The secrets file lies in a folder
+of its own that the agent cannot read or search. The browser tool does not hide values in its error
+messages, so when a task has logins it runs behind a relay
+(`apps/api/src/agent/browser-gate/tool-relay.ts`) that hides them, however escaped,
+in every message the tool sends back, and leaves the call log and element previews out of its errors,
+where a value could be cut. Only whole values are hidden: hiding a piece would tell the agent, which can
+type any text and see it come back, which pieces a value holds. Hiding a whole value would still answer a
+guess, so a saved password may show only as its key in the field the gate filled or in the code line of
+its own fill: anywhere else in what comes back, in any writing the masker would hide, (a search address the page decoded, letters typed one by one) it ends the session with the
+output hidden and locks the vault, so no task gets a login again until the owner opens it on its page (signing in does
+not open it after an alarm). A step that
+holds a saved password ends the session the same way (the gate, and the relay before the tool sees it),
+and so does a login field that shows only a part of its value. Every message of the session, the agent's own
+text included, is checked before it is stored, so no record ever holds a password hidden in place. Pages may not add tools
+of their own (`--no-webmcp`). After a fill, nothing but the placeholder
+may be typed into the login's field, so no part of it can be left to read. As a second safeguard, a fill that fails, or an error that still
+holds a value, ends the session. Line and paragraph separators are refused in every step and count as spaces when the gate reads an
+answer, so typed text cannot pose as the page address. While the vault is locked, also when it is locked
+during a task, nothing is filled and the agent reports that it must be opened. Specification: `tasks/22-fill-secrets-on-their-own-site.md`.
+
 ## Live timeline and chat
 
 The board's Live panel shows every agent step as a timeline: owner messages

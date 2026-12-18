@@ -19,6 +19,21 @@ import { inDialog, itemOfButton } from './page-item';
 import type { PageNode } from './page-snapshot';
 import { ancestors, descendants, fullText, parseSnapshot, visibleText } from './page-snapshot';
 import { Trail, isOpenWebsite, tabsIn } from './trail';
+import {
+  LOCKED_REASON,
+  SIGN_IN_BUTTON,
+  SecretMasker,
+  fieldTakes,
+  findLogin,
+  hasPlaceholder,
+  pageMatchesSite,
+  parsePlaceholder,
+  siteHost,
+} from './secret-fill';
+import type { GateLogin, RecordFill } from './secret-fill';
+
+const GUESS_REASON =
+  'Text of this task matched a saved password, so the task was stopped and the vault was locked.';
 
 export type Verdict =
   { allow: true; input?: Record<string, unknown> } | { allow: false; reason: string };
@@ -121,6 +136,19 @@ function responseText(value: unknown): string {
   return '';
 }
 
+/** Every string in a response, keys of objects included, whatever shape a tool gives it. */
+function allStrings(value: unknown, depth = 0): string {
+  if (typeof value === 'string') return value;
+  if (depth > 40) return '';
+  if (Array.isArray(value)) return value.map((item) => allStrings(item, depth + 1)).join('\n');
+  if (value !== null && typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, item]) => `${key}\n${allStrings(item, depth + 1)}`)
+      .join('\n');
+  }
+  return '';
+}
+
 /**
  * Checks every browser step of one task right before it happens. Reading tasks
  * cannot send or change anything, whatever the model was told. A sending task
@@ -151,6 +179,20 @@ export class BrowserGate {
   /** The one website that got the owner's files. */
   private fileSite: string | null = null;
   private tab: number | null = null;
+  /** Whether a saved login was filled in this task; Grep could then count its letters. */
+  private hasFilled = false;
+  /** The calls that typed a login; when one fails, its error may quote the value. */
+  private readonly fillCalls = new Set<string>();
+  /** The fields that hold a login: typing into one could leave a part of it to read. */
+  private readonly filledRefs = new Set<string>();
+  /**
+   * Set when the session must end before the model reads on: it typed a saved password
+   * (a guess), or a login's field shows only a part of its value.
+   */
+  stopReason: string | null = null;
+  /** Whether the stop answers a guess: then the vault is locked until the owner opens it. */
+  alarm = false;
+  private currentId = '';
 
   constructor(
     private readonly guard: TaskGuard,
@@ -159,6 +201,14 @@ export class BrowserGate {
     private readonly readable: readonly string[] = [],
     /** Where the files lie that this task may upload. */
     private readonly uploads: readonly string[] = [],
+    /** The saved logins of this task, each with the key the browser tool types its value for. */
+    private readonly logins: readonly GateLogin[] = [],
+    /** Records every fill, allowed or refused; never given a value. */
+    private readonly recordFill: RecordFill | null = null,
+    /** Hides the values of this task's logins in what comes back. Shared with the runner. */
+    readonly masker: SecretMasker = new SecretMasker(),
+    /** Whether the owner's vault is still open; a locked vault fills nothing. */
+    private readonly vaultOpen: () => boolean = () => true,
   ) {
     const { kind, payload } = guard.task;
     this.plan = guard.plan ?? null;
@@ -192,6 +242,24 @@ export class BrowserGate {
     if (halted !== null) {
       return refuse(halted);
     }
+    this.currentId = id;
+    if (this.masker.holdsSecret(input)) {
+      // Refusing alone would answer the guess; the session ends instead.
+      this.raiseAlarm();
+      return refuse(GUESS_REASON);
+    }
+    const fills = tool === `${PREFIX}browser_type` || tool === `${PREFIX}browser_fill_form`;
+    if (!fills && hasPlaceholder(input)) {
+      return refuse(
+        'A saved login is typed only with browser_type or browser_fill_form, alone in its own field.',
+      );
+    }
+    if (this.hasFilled) {
+      const locked = this.afterFill(tool, input);
+      if (locked !== null) {
+        return refuse(locked);
+      }
+    }
     if (tool === 'Read' || tool === 'Grep') {
       return this.checkFile(text(input['file_path'] ?? input['path']));
     }
@@ -212,7 +280,23 @@ export class BrowserGate {
     id = '',
     failed = false,
   ): void {
-    const result = responseText(response);
+    // Only a line feed starts a line: other line breaks inside typed or page text must not.
+    const result = oneKindOfLineBreak(responseText(response));
+    // Every string of the answer, such as the file a Read returns, not only its text.
+    if (this.showsPassword(oneKindOfLineBreak(allStrings(response)), this.fillCalls.has(id))) {
+      this.raiseAlarm();
+      return;
+    }
+    // Only the snapshot section holds the page; a title elsewhere can imitate its link.
+    const section = /^### Snapshot[^\n]*\n/m.exec(result);
+    const body = section ? result.slice(section.index + section[0].length) : '';
+    const file = /^- \[Snapshot\]\(([^)]+)\)$/m.exec(body)?.[1];
+    // The page file is checked before anything else, so no early return skips it.
+    const page = file === undefined ? null : this.readPage(file);
+    if (page !== null && this.showsPassword(page)) {
+      this.raiseAlarm();
+      return;
+    }
     const permitted = this.permitted !== null && this.permitted === id;
     this.permitted = permitted ? null : this.permitted;
     if (permitted && failed && /not found in the current page snapshot/i.test(result)) {
@@ -227,9 +311,15 @@ export class BrowserGate {
       this.nodes.clear();
       this.focus = null;
     }
-    const address =
-      /^- Page URL: (\S+)/m.exec(result)?.[1] ??
-      /^- \d+: \(current\) \[.*\]\((\S+)\)$/m.exec(result)?.[1];
+    const address = pageAddress(result);
+    if (address === null) {
+      // Text of the model or of a page can imitate the address line. Then nothing is
+      // known about the page until a clean answer, and every step on it is refused.
+      this.address = null;
+      this.nodes.clear();
+      this.focus = null;
+      return;
+    }
     if (address !== undefined) {
       this.address = address;
       this.visited += `\n${address}`;
@@ -242,20 +332,98 @@ export class BrowserGate {
       this.trail?.arrived(address, tabs);
       this.jobId = linkedinJobId(address) ?? (this.isOnSite(address) ? this.jobId : null);
     }
-    const file = /\[Snapshot\]\(([^)]+)\)/.exec(result)?.[1];
-    const inline = /```yaml\n([\s\S]*?)\n```/.exec(result)?.[1];
+    const inline = /```yaml\n([\s\S]*?)\n```/.exec(body)?.[1];
     // A partial snapshot hides what is around an element, so only complete ones count.
     const partial = input['target'] !== undefined || input['depth'] !== undefined;
-    if (file !== undefined) {
-      this.learn(this.readPage(file));
+    if (page !== null) {
+      this.learn(page);
     } else if (inline !== undefined && !partial) {
       this.learn(inline);
+    }
+    this.checkFilledFields();
+  }
+
+  /**
+   * A saved password shows only where the browser tool typed it: as its key, in the
+   * field the gate filled, and in the code line of the fill itself. Anywhere else, in
+   * any writing the masker would hide (another case, spaces, a link), it answers a
+   * guess, however the page decoded it, so the output is never read. The masker never
+   * hides a password the gate has not checked here.
+   */
+  private showsPassword(text: string, fillCall = false): boolean {
+    const keys = this.logins
+      .filter((login) => login.part === 'secret' && login.key !== null)
+      .map((login) => login.key as string);
+    const rest = text
+      .split('\n')
+      .filter((raw) => !this.isOwnKeyLine(raw, keys, fillCall))
+      .join('\n');
+    return keys.some((key) => rest.includes(key)) || this.masker.holdsSecret(rest);
+  }
+
+  /** The one line a password may show on: its own field, or the code of its own fill. */
+  private isOwnKeyLine(raw: string, keys: readonly string[], fillCall: boolean): boolean {
+    // A page file read with Read has a line number in front.
+    const line = raw.replace(/^\s*\d+(?:→|\t)/, '').trim();
+    const count = keys.reduce((n, key) => n + line.split(key).length - 1, 0);
+    if (count !== 1 || this.masker.holdsSecret(line)) return false;
+    if (fillCall && /^await [^\n]*\.(fill|pressSequentially)\(/.test(line)) return true;
+    const node = parseSnapshot(line)[0];
+    const inner = /^<secret>(.*)<\/secret>$/.exec(node?.text.trim() ?? '')?.[1];
+    return (
+      node !== undefined &&
+      node.role === 'textbox' &&
+      node.ref !== null &&
+      this.filledRefs.has(node.ref) &&
+      inner !== undefined &&
+      keys.includes(inner)
+    );
+  }
+
+  raiseAlarm(): void {
+    this.alarm = true;
+    this.stopReason = GUESS_REASON;
+  }
+
+  /**
+   * A field that holds a login shows the whole value, which the browser tool has hidden,
+   * or nothing. Anything else is a part of it, as a field shorter than the value or a
+   * page that changes it leaves, and the session ends before the model reads it.
+   */
+  private checkFilledFields(): void {
+    // A password field drawn again under another reference is checked as well.
+    const fields = [...this.nodes.values()]
+      .filter(
+        (n) =>
+          n.role === 'textbox' &&
+          n.ref !== null &&
+          fieldTakes(normalize(`${n.name} ${n.placeholder}`), 'secret'),
+      )
+      .map((n) => n.ref as string);
+    for (const ref of this.hasFilled ? new Set([...this.filledRefs, ...fields]) : []) {
+      const shown = this.nodes.get(ref)?.text.trim() ?? '';
+      const inner = /^<secret>(.*)<\/secret>$/.exec(shown)?.[1] ?? shown;
+      if (
+        shown !== '' &&
+        !this.isKey(inner) &&
+        parsePlaceholder(inner) === null &&
+        !/^[•●*·]+$/.test(shown)
+      ) {
+        this.stopReason = 'A field shows only a part of a saved login, so the task was stopped.';
+      }
     }
   }
 
   /* ---------------------------------------------------------------------- */
 
   private checkBrowser(name: string, input: Record<string, unknown>, id: string): Verdict {
+    if (hasOddLineBreak(input)) {
+      return refuse('Leave line breaks out of this step.');
+    }
+    if (name !== 'browser_type' && name !== 'browser_fill_form' && hasLineBreak(input)) {
+      // A line break could make the answer of the tool look like another page.
+      return refuse('Leave line breaks out of this step.');
+    }
     if (name === 'browser_snapshot') {
       // Always the complete page: a part of it hides what is around a button.
       return { allow: true, input: PAGE_TO_FILE };
@@ -649,6 +817,17 @@ export class BrowserGate {
       if (input['slowly'] === true && /[\r\n]/.test(value)) {
         return refuse('Text with line breaks must be typed without slowly.');
       }
+      if (this.isKey(value)) {
+        return refuse('Type a saved login only as its placeholder, such as {{secret:NAME}}.');
+      }
+      if (hasPlaceholder(value)) {
+        const filled = this.fillLogin(node, value);
+        if (!filled.allow) {
+          return filled;
+        }
+        this.focus = node;
+        return { allow: true, input: { ...input, text: filled.value } };
+      }
       const verdict = this.checkText(node, value);
       if (verdict.allow) {
         this.focus = node;
@@ -659,18 +838,172 @@ export class BrowserGate {
 
   private checkForm(input: Record<string, unknown>): Verdict {
     const fields = Array.isArray(input['fields']) ? (input['fields'] as unknown[]) : [];
+    const sent: unknown[] = [];
+    let replaced = false;
     for (const entry of fields) {
       const field = (entry ?? {}) as Record<string, unknown>;
       const typed = field['type'] === 'textbox';
-      const verdict = this.withElement(field, (node) =>
-        typed ? this.checkText(node, text(field['value'])) : allow,
-      );
+      let value: string | null = null;
+      const verdict = this.withElement(field, (node) => {
+        if (this.isKey(text(field['value']))) {
+          return refuse('Type a saved login only as its placeholder, such as {{secret:NAME}}.');
+        }
+        if (!hasPlaceholder(field['value'])) {
+          return typed ? this.checkText(node, text(field['value'])) : allow;
+        }
+        if (!typed) {
+          return refuse('A saved login goes only into a text field.');
+        }
+        const filled = this.fillLogin(node, text(field['value']));
+        if (!filled.allow) {
+          return filled;
+        }
+        value = filled.value;
+        return allow;
+      });
       if (!verdict.allow) {
         return verdict;
       }
+      replaced ||= value !== null;
+      sent.push(value === null ? entry : { ...field, value });
     }
     this.focus = null;
-    return allow;
+    return replaced ? { allow: true, input: { ...input, fields: sent } } : allow;
+  }
+
+  /**
+   * Puts a saved login in place of its placeholder, only on the login's own site and
+   * only into the field it belongs in. The task's own checks on typed text never see
+   * the value; every decision is recorded, never the value.
+   */
+  private fillLogin(
+    node: PageNode,
+    typed: string,
+  ): { allow: true; value: string } | { allow: false; reason: string } {
+    const wanted = parsePlaceholder(typed);
+    if (wanted === null) {
+      return {
+        allow: false,
+        reason: 'Type the placeholder alone in its field, such as {{secret:NAME}}.',
+      };
+    }
+    const { name, part } = wanted;
+    let host = '';
+    try {
+      host = new URL(this.address ?? '').hostname;
+    } catch {
+      // withElement has checked that a page of this task is open.
+    }
+    const deny = (reason: string): { allow: false; reason: string } => {
+      this.recordFill?.({ name, host, allowed: false, reason });
+      return { allow: false, reason };
+    };
+    if (this.recordFill === null) {
+      return { allow: false, reason: 'Saved logins are not available in this task.' };
+    }
+    const login = findLogin(
+      this.logins.filter((l) => l.part === part),
+      name,
+    );
+    if (login === 'ambiguous') {
+      return deny(`There are two saved logins called ${name}. Your Master gives one another name.`);
+    }
+    if (login === null || siteHost(login.site) === null) {
+      return deny(`There is no saved login called ${name} for the websites of this task.`);
+    }
+    if (!pageMatchesSite(this.address ?? '', login.site)) {
+      return deny(`${name} belongs to ${siteHost(login.site) ?? login.site}, not to this page.`);
+    }
+    if (node.ref?.startsWith('f')) {
+      // An element inside a frame may come from another website than the page.
+      return deny('A saved login is not typed into a frame inside the page.');
+    }
+    const label = normalize(`${node.name} ${node.placeholder}`);
+    if (
+      node.role !== 'textbox' ||
+      this.isSearch(node) ||
+      inDialog(node) ||
+      !fieldTakes(label, part)
+    ) {
+      return deny(
+        part === 'secret'
+          ? 'A saved password goes only into the password field of a sign-in form.'
+          : 'A saved user name goes only into the user name or email field of a sign-in form.',
+      );
+    }
+    const buttons = [...this.nodes.values()].filter((n) => BUTTONS.has(n.role));
+    const signIn = buttons.some((n) => SIGN_IN_BUTTON.test(this.label(n)));
+    const sends = buttons.some((n) => isFinalButton(this.label(n)) || this.isPlannedFinal(n));
+    if (!signIn || sends) {
+      return deny(
+        'A saved login is typed only on a sign-in page, with a Sign in button and nothing to send.',
+      );
+    }
+    if (login.key === null) {
+      return deny(login.problem ?? 'This saved login cannot be typed; your Master types it.');
+    }
+    if (!this.vaultOpen()) {
+      return deny(LOCKED_REASON);
+    }
+    this.hasFilled = true;
+    this.fillCalls.add(this.currentId);
+    if (node.ref) this.filledRefs.add(node.ref);
+    this.recordFill({ name: login.name, host, allowed: true, reason: '' });
+    return { allow: true, value: login.key };
+  }
+
+  /**
+   * Once a login was typed, its value is on the page. Whatever could read it piece by
+   * piece is switched off for the rest of the task: searching the page, pictures of it,
+   * keys that move or delete inside a field, typing letter by letter, waiting for text,
+   * and Grep, whose count of matches would tell its letters.
+   */
+  private afterFill(tool: string, input: Record<string, unknown>): string | null {
+    const name = tool.startsWith(PREFIX) ? tool.slice(PREFIX.length) : tool;
+    const off = 'is switched off after a saved login was typed in this task.';
+    if (name === 'Grep') return 'Read the page file instead.';
+    if (name === 'browser_find' || name === 'browser_take_screenshot') return `${name} ${off}`;
+    if (
+      name === 'browser_press_key' &&
+      !/^(Enter|Tab|Shift\+Tab|Escape)$/i.test(text(input['key']))
+    ) {
+      return `This key ${off} Click instead.`;
+    }
+    if (name === 'browser_type' && input['slowly'] === true) return `Typing slowly ${off}`;
+    const fields =
+      name === 'browser_type'
+        ? [{ target: input['target'], value: input['text'] }]
+        : name === 'browser_fill_form' && Array.isArray(input['fields'])
+          ? (input['fields'] as unknown[]).map((field) => {
+              const f = (field ?? {}) as Record<string, unknown>;
+              return { target: f['target'], value: f['value'] };
+            })
+          : [];
+    if (
+      fields.some(
+        ({ target, value }) =>
+          this.filledRefs.has(text(target)) && parsePlaceholder(text(value)) === null,
+      )
+    ) {
+      return 'This field holds a saved login. Only its placeholder may be typed into it.';
+    }
+    if (
+      name === 'browser_wait_for' &&
+      (input['text'] !== undefined || input['textGone'] !== undefined)
+    ) {
+      return `Waiting for text ${off} Wait for a time, then take a snapshot.`;
+    }
+    return null;
+  }
+
+  /** The browser tool types the value of any text that is exactly one of its keys. */
+  private isKey(value: string): boolean {
+    return this.logins.some((login) => login.key !== null && login.key === value);
+  }
+
+  /** The tool output with every filled value hidden, in the same shape. */
+  mask<T>(output: T): T {
+    return this.masker.mask(output);
   }
 
   private checkText(node: PageNode, value: string): Verdict {
@@ -840,7 +1173,20 @@ export class BrowserGate {
 
   private readPage(file: string): string {
     const path = resolve(this.workDir, file);
-    return this.inside(this.workDir, path) ? readFileSync(path, 'utf8') : '';
+    if (!this.inside(this.workDir, path)) return '';
+    try {
+      return readFileSync(path, 'utf8');
+    } catch {
+      return '';
+    }
+  }
+
+  /**
+   * Whether a failed call must end the session before the model reads its error: the
+   * browser tool does not hide values in errors, and a failed fill quotes what it typed.
+   */
+  exposes(id: string, error: string): boolean {
+    return this.fillCalls.has(id) || this.masker.exposes(error);
   }
 
   private checkFile(path: string): Verdict {
@@ -861,4 +1207,54 @@ export class BrowserGate {
       ? allow
       : refuse('Only the page files of this session can be read.');
   }
+}
+
+/**
+ * The address of the open page in an answer of the browser tool. Its own line comes
+ * once, before any dialog text and before the snapshot, which a page controls; text
+ * the model sent cannot hold a line break (see `before`). Two such lines make the
+ * address unclear, and nothing is learned from what follows a dialog or a snapshot.
+ */
+/** Null when the address is unclear, undefined when the answer has none. */
+export function pageAddress(answer: string): string | null | undefined {
+  const result = oneKindOfLineBreak(answer);
+  const cut = /^### (Modal state|Snapshot)/m.exec(result);
+  const head = cut ? result.slice(0, cut.index) : result;
+  const pages = [...head.matchAll(/^- Page URL: (\S+)/gm)].map((m) => m[1]);
+  if (pages.length > 1) return null;
+  if (pages.length === 1) return pages[0];
+  const tabs = [...head.matchAll(/^- \d+: \(current\) \[.*\]\((\S+)\)$/gm)].map((m) => m[1]);
+  if (tabs.length > 1) return null;
+  return tabs[0];
+}
+
+/**
+ * In a regular expression, ^ also matches after a carriage return and after the line
+ * and paragraph separators. Only the tool's own line feeds may start a line.
+ */
+function oneKindOfLineBreak(text: string): string {
+  return text.replace(/[\r\u2028\u2029\u0085]/g, ' ');
+}
+
+/** Line breaks no text a person types needs, which could start a line of the answer. */
+function hasOddLineBreak(value: unknown, depth = 0): boolean {
+  if (depth > 20) return true;
+  if (typeof value === 'string') return /[\u2028\u2029\u0085]/.test(value);
+  if (Array.isArray(value)) return value.some((item) => hasOddLineBreak(item, depth + 1));
+  if (value !== null && typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>).some((v) =>
+      hasOddLineBreak(v, depth + 1),
+    );
+  }
+  return false;
+}
+
+function hasLineBreak(value: unknown, depth = 0): boolean {
+  if (depth > 20) return true;
+  if (typeof value === 'string') return /[\r\n\u2028\u2029]/.test(value);
+  if (Array.isArray(value)) return value.some((item) => hasLineBreak(item, depth + 1));
+  if (value !== null && typeof value === 'object') {
+    return Object.values(value as Record<string, unknown>).some((v) => hasLineBreak(v, depth + 1));
+  }
+  return false;
 }

@@ -12,6 +12,45 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   Chat tools in `apps/api/src/agent/document-record-tools.ts`; `forModel` turns every `never_model` value into
   `(hidden)`. Web: `DocumentRecords.tsx` (Ends soon, What is missing, Describe form) with pure helpers in
   `documentRecordForm.ts`. Begun by a Cline worker; finished by the lead after the ClinePass weekly limit.
+- **Saved logins in the browser (2026-12-18, `tasks/22-fill-secrets-on-their-own-site.md`, Phase 4 slice 2):**
+  built twice. The first build swapped the value in through PreToolUse `updatedInput`; an independent leak review
+  found it exploitable (faked page address, `browser_find` and Backspace oracles, unmasked failure output, a
+  throwing hook). Rebuilt on Playwright MCP 0.0.87's own `--secrets <file>`: `prepareLogins` (agent-session.ts) writes
+  the task's logins under random `LOGIN_<hex>` keys (checked with the tool's own dotenv parser, 0600, in an
+  `alter-ego-browser-keys-*` folder outside the readable session folder; `removeLeftSessions` clears crash leftovers); the gate maps a placeholder to the key, so the value
+  never passes the hooks. The tool redacts it as `<secret>KEY</secret>` in replies, errors and files; `SecretMasker`
+  turns keys into placeholders and hides whole values. Gate rules: own host or
+  subdomain, sign-in page (Sign in button, no final button), matching field label, no dialog, no frame ref; after a
+  fill no find, screenshot, editing keys, slow typing, wait-for-text or Grep; no line breaks in non-typing inputs;
+  `pageAddress` makes two address lines "unclear". A second review (2026-12-18) found four more holes, all fixed: Grep
+  on the secrets file (moved out of the readable folder); the tool's error path is not redacted (`fill("value")` in its
+  call log) and PostToolUseFailure cannot rewrite. A third review showed that closing the query inside the hook
+  drops its `continue: false` and leaves the CLI 2 s, so the fix is `tool-relay.ts`: Playwright MCP runs behind a stdio
+  relay that masks every JSON-RPC line and stderr line (values to `<secret>KEY</secret>`, form and double-JSON writings;
+  values only, never JSON keys or the initialize/tools result; errors lose call log and `<element>` previews). A fourth
+  review found that piece masking (4-character pieces, cut ends) was itself an oracle: the model types text and sees
+  which pieces get hidden. Now only whole values are masked, and after a fill only the placeholder may be typed into
+  the login's field (`filledRefs`). A fifth review found whole-value masking still answers guesses (a thousand per
+  typed text). Now `holdsSecret` in any step input sets `gate.stopReason` and the hooks end the session
+  (`continue: false`, output hidden); the relay kills the tool on a `tools/call` holding a password. A filled field
+  showing anything but its redacted key ends it too (`checkFilledFields`); PIN and passcode boxes no longer take a
+  password; errors keep only headings and their first line; the relay passes through only answers to its own
+  initialize/tools/list request ids; `--no-webmcp`. User names are not guess-checked (forms ask for the same email). A sixth review found guesses the page decodes
+  (%-encoded search URLs, letters typed one by one) and that the chat agent's `add_task` could binary-search with one
+  bit per task. Now the gate's `showsPassword` ends the session when a password key shows anywhere but the filled
+  field's own snapshot line (checked in every output, Read included, and page files), and `gate.alarm` makes the runner
+  call `SecretsService.lockForAlarm`: one bit per owner unlock. A seventh review: page files are redacted exactly only,
+  so `showsPassword` now also alarms on any writing `masker.holdsSecret` finds, and a fill reply is exempt only for its
+  `await ….fill(` code line (one key, nothing else); after an alarm a `vault-alarm` file in the data dir stops
+  `unlockAtSignIn` until the owner opens the vault on its page. An eighth review found the agent's own text was masked
+  but never checked (a guess list in its reply, readable by the chat agent via `recent_events`): `events()` now checks
+  every SDK message with `holdsSecret` before `translate`, and on a hit raises the alarm and drops it. `after()` checks
+  every string of a response (Read returns `file.content`) and the page file before any early return; `endExposed`
+  schedules the close before calling `onAlarm`, which is wrapped. A failed fill or an error with a value still returns
+  `continue: false` and closes the query on the next tick; `^` with `/m` matches after U+2028/U+2029/CR, so answers are normalized
+  and those separators refused in every input; a vault locked mid-task now stops fills (`vaultOpen`). User names are
+  masked case-insensitively; "Sign in with …" no longer counts as a sign-in button. Known limits: company websites still refuse sign-in ("needs an
+  account"); Gmail's Google sign-in page is outside a Gmail task's site.
 - **Identity (2026-12-18):** the clone had no self; every chat turn now opens with its character
   (`packages/shared/src/character.ts`, owner-editable under About you, stored in `agent_settings.character`,
   migration 22) and the owner's name from the answers (`name = …`). The browser agent gets `selfLine`, which since
