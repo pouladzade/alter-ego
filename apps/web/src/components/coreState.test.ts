@@ -80,6 +80,22 @@ describe('coreState', () => {
     expect(snapshot.mood).toBe('ready');
   });
 
+  it('leaves a failure behind once the owner starts a new conversation', () => {
+    const failed = task({
+      status: 'failed',
+      error: 'Not sent.',
+      finishedAt: new Date(NOW - 60_000).toISOString(),
+    });
+    expect(coreState(input({ tasks: [failed] })).mood).toBe('problem');
+    const mark = event({
+      type: 'status',
+      text: 'New conversation.',
+      data: { fresh: true },
+      at: new Date(NOW - 30_000).toISOString(),
+    });
+    expect(coreState(input({ tasks: [failed], events: [mark] })).mood).toBe('ready');
+  });
+
   it('puts a question to the owner before the work of the run', () => {
     const asked = task({
       status: 'running',
