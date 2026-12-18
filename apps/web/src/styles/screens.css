@@ -839,3 +839,34 @@ section.facts {
     flex-basis: 100%;
   }
 }
+
+/* The speed of the voice: a slider with its ends named and the value in words below. */
+.voice-speed {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  max-width: 34rem;
+}
+
+.voice-speed > label {
+  font-weight: var(--weight-strong);
+}
+
+.voice-speed-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.voice-speed-row input[type='range'] {
+  flex: 1;
+  min-height: var(--touch-target);
+  accent-color: var(--accent);
+}
+
+.voice-speed > .muted {
+  margin: 0;
+  font-size: var(--text-sm);
+}

@@ -247,6 +247,10 @@ describe('voice transcription API', () => {
     await send('put', '/api/voice/speaking', { speaker: 'chatterbox' }).expect(400);
     await send('put', '/api/voice/speaking', { speaker: 'browser' }).expect(200);
     await send('post', '/api/voice/speaking/prepare', {}).expect(202);
+    const faster = await send('put', '/api/voice/speaking/speed', { speed: 1.5 }).expect(200);
+    expect((faster.body as { speed: number }).speed).toBe(1.5);
+    await send('put', '/api/voice/speaking/speed', { speed: 3 }).expect(400);
+    await send('put', '/api/voice/speaking/speed', { speed: '1.5' }).expect(400);
     await send('post', '/api/voice/speak', { text: 'Hi', language: 'en' }).expect(204);
     await send('post', '/api/voice/speak', { text: ' ', language: 'en' }).expect(400);
     await send('post', '/api/voice/speak', { text: 'a'.repeat(601), language: 'en' }).expect(400);

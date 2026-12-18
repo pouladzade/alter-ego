@@ -42,6 +42,7 @@ function setup() {
     {
       settings: () => ({}) as SpeakingSettings,
       choose: () => null,
+      setSpeed: () => undefined,
       prepare: () => Promise.resolve(),
       speak: () => Promise.resolve(null),
     },

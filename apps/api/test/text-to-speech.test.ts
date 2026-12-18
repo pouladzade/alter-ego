@@ -83,6 +83,16 @@ describe('the voices that read replies aloud', () => {
     expect(t.ben.prepared).toBe(0);
   });
 
+  it('reads at the pace of the voice until the owner sets a speed, and keeps it', () => {
+    const t = setup();
+    expect(t.voice.settings().speed).toBe(1);
+    t.voice.setSpeed({ speed: 1.25 });
+    expect(t.voice.settings().speed).toBe(1.25);
+    // A stored value that no longer fits counts as the voice's own pace.
+    t.saved.set('speaking-speed', '{"speed":9}');
+    expect(t.voice.settings().speed).toBe(1);
+  });
+
   it('refuses a voice that is unknown or not set up', () => {
     const t = setup();
     t.ben.missing = 'no model';

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { fetchSpeech } from '../api/voice';
+import { DEFAULT_SPEAKING_SPEED } from '@alter-ego/shared';
+import { fetchSpeaking, fetchSpeech } from '../api/voice';
 import { reportLevel, setSpeaking } from '../core/voiceActivity';
 import { speakInBrowser } from './browserVoice';
 import { canPlaySound, playSound } from './playSound';
@@ -95,16 +96,22 @@ async function read(
           }
           return null;
         });
+  // The speed is asked each time, so a change in Settings or another window holds at once.
+  const speedAsked = fetchSpeaking().then(
+    (settings) => settings.speed,
+    () => DEFAULT_SPEAKING_SPEED,
+  );
   let next = make(parts[0]);
+  const speed = await speedAsked;
   for (let i = 0; i < parts.length; i += 1) {
     const sound = await next;
     if (signal.aborted) return;
     if (sound === null) {
-      await speakInBrowser(parts.slice(i).join(' '), lang, signal, events);
+      await speakInBrowser(parts.slice(i).join(' '), lang, signal, events, speed);
       return;
     }
     next = make(parts[i + 1]);
-    await playSound(sound, signal, events);
+    await playSound(sound, signal, events, speed);
     if (signal.aborted) return;
   }
 }

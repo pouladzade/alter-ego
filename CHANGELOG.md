@@ -6,6 +6,11 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The speed of the voice, in Settings, Voice: slower or faster, from 0.75 to 2 times, without a higher
+  pitch. It holds for Chatterbox and for the browser's voice.
+
 ### Changed
 
 - A new look, "Clear desk": light and calm, one teal colour for what you can do, one font (Instrument Sans) for

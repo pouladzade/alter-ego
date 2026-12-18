@@ -462,6 +462,11 @@ The owner chooses in Settings, Voice, who reads replies aloud: Chatterbox (a nat
 German) or the browser's own voice. Without a choice Chatterbox is used when it is set up. The choice holds
 from the next reply.
 
+The owner also sets the speed there, from 0.75 to 2 times the voice's own pace (`PUT /api/voice/speaking/speed`,
+kept with the choice of voice). The page plays Chatterbox's sound at that speed through an audio element, which
+keeps the pitch, and gives the browser's voice the same rate. Each reading asks for the speed, so a change in
+Settings or in another window holds from the next reply on.
+
 - The page cuts a reply into parts and asks `POST /api/voice/speak` for each (up to 600 characters). It gets a
   WAV file, or 204 when the browser is to read. The next part is made while the one before is played, so the
   voice starts after the first sentence. Turning the sound off ends it at once.

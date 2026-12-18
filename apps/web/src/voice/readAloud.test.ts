@@ -5,8 +5,11 @@ const inBrowser: string[] = [];
 const asked: string[] = [];
 let answer: (text: string) => Promise<string | null>;
 let playing: (signal: AbortSignal) => Promise<void>;
+let speed = 1;
+const speeds: number[] = [];
 
 vi.mock('../api/voice', () => ({
+  fetchSpeaking: () => Promise.resolve({ speed }),
   fetchSpeech: async ({ text }: { text: string }) => {
     asked.push(text);
     return answer(text);
@@ -14,14 +17,27 @@ vi.mock('../api/voice', () => ({
 }));
 vi.mock('./playSound', () => ({
   canPlaySound: () => true,
-  playSound: async (sound: string, signal: AbortSignal, events: { onStart: () => void }) => {
+  playSound: async (
+    sound: string,
+    signal: AbortSignal,
+    events: { onStart: () => void },
+    rate: number,
+  ) => {
+    speeds.push(rate);
     events.onStart();
     played.push(sound);
     await playing(signal);
   },
 }));
 vi.mock('./browserVoice', () => ({
-  speakInBrowser: (text: string) => {
+  speakInBrowser: (
+    text: string,
+    _lang: string,
+    _signal: AbortSignal,
+    _events: unknown,
+    rate: number,
+  ) => {
+    speeds.push(rate);
     inBrowser.push(text);
     return Promise.resolve();
   },
@@ -35,12 +51,21 @@ const SECOND = 'Two people wrote to you.';
 const TEXT = `${FIRST} ${SECOND}`;
 
 beforeEach(() => {
-  for (const list of [played, inBrowser, asked]) list.length = 0;
+  for (const list of [played, inBrowser, asked, speeds]) list.length = 0;
+  speed = 1;
   answer = (text) => Promise.resolve(text);
   playing = () => Promise.resolve();
 });
 
 describe('readAloud', () => {
+  it('reads every part, local or in the browser, at the speed from Settings', async () => {
+    speed = 1.5;
+    await readAloud(TEXT);
+    answer = () => Promise.resolve(null);
+    await readAloud(TEXT);
+    expect(speeds).toEqual([1.5, 1.5, 1.5]);
+  });
+
   it('plays the parts in order and makes the next one while one is played', async () => {
     const askedWhilePlaying: number[] = [];
     playing = () => {
