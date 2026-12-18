@@ -46,4 +46,5 @@ export * from './operations/backup';
 export * from './operations/update-backup';
 export * from './operations/retention';
 export * from './lifecycle-lock';
+export * from './crypto';
 export { allMigrations } from './migrations';

@@ -453,6 +453,8 @@ app.
 | 5. Catalogue, rules | Move, rename, duplicate and unplugged drive are all recognised; every change is undone; no photo is shared against a rule                                                                 |
 | 6. Sharing          | A share package opens with standard tools and is in the disclosure log                                                                                                                    |
 
+**Built, slice 1 (library only, not yet used):** `packages/storage/src/crypto/` — a keyring (`keys/keyring.json`) that wraps separate documents and vault keys with the passphrase and a printed recovery code, 64 KiB chunked AES-256-GCM object encryption, and a content-addressed object store. The library and its tests pass `pnpm check`.
+
 **Left out of version 1:** merging clones, signatures, synchronising two laptops, photo and
 video gatekeepers (they come with media understanding in phase 7), and face recognition.
 
