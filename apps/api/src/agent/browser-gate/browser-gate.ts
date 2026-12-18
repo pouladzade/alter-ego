@@ -136,6 +136,19 @@ function responseText(value: unknown): string {
   return '';
 }
 
+/** Every string in a response, keys of objects included, whatever shape a tool gives it. */
+function allStrings(value: unknown, depth = 0): string {
+  if (typeof value === 'string') return value;
+  if (depth > 40) return '';
+  if (Array.isArray(value)) return value.map((item) => allStrings(item, depth + 1)).join('\n');
+  if (value !== null && typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, item]) => `${key}\n${allStrings(item, depth + 1)}`)
+      .join('\n');
+  }
+  return '';
+}
+
 /**
  * Checks every browser step of one task right before it happens. Reading tasks
  * cannot send or change anything, whatever the model was told. A sending task
@@ -269,7 +282,18 @@ export class BrowserGate {
   ): void {
     // Only a line feed starts a line: other line breaks inside typed or page text must not.
     const result = oneKindOfLineBreak(responseText(response));
-    if (this.showsPassword(result, this.fillCalls.has(id))) {
+    // Every string of the answer, such as the file a Read returns, not only its text.
+    if (this.showsPassword(oneKindOfLineBreak(allStrings(response)), this.fillCalls.has(id))) {
+      this.raiseAlarm();
+      return;
+    }
+    // Only the snapshot section holds the page; a title elsewhere can imitate its link.
+    const section = /^### Snapshot[^\n]*\n/m.exec(result);
+    const body = section ? result.slice(section.index + section[0].length) : '';
+    const file = /^- \[Snapshot\]\(([^)]+)\)$/m.exec(body)?.[1];
+    // The page file is checked before anything else, so no early return skips it.
+    const page = file === undefined ? null : this.readPage(file);
+    if (page !== null && this.showsPassword(page)) {
       this.raiseAlarm();
       return;
     }
@@ -308,19 +332,10 @@ export class BrowserGate {
       this.trail?.arrived(address, tabs);
       this.jobId = linkedinJobId(address) ?? (this.isOnSite(address) ? this.jobId : null);
     }
-    // Only the snapshot section holds the page; a title elsewhere can imitate its link.
-    const section = /^### Snapshot[^\n]*\n/m.exec(result);
-    const body = section ? result.slice(section.index + section[0].length) : '';
-    const file = /^- \[Snapshot\]\(([^)]+)\)$/m.exec(body)?.[1];
     const inline = /```yaml\n([\s\S]*?)\n```/.exec(body)?.[1];
     // A partial snapshot hides what is around an element, so only complete ones count.
     const partial = input['target'] !== undefined || input['depth'] !== undefined;
-    if (file !== undefined) {
-      const page = this.readPage(file);
-      if (this.showsPassword(page)) {
-        this.raiseAlarm();
-        return;
-      }
+    if (page !== null) {
       this.learn(page);
     } else if (inline !== undefined && !partial) {
       this.learn(inline);
@@ -365,7 +380,7 @@ export class BrowserGate {
     );
   }
 
-  private raiseAlarm(): void {
+  raiseAlarm(): void {
     this.alarm = true;
     this.stopReason = GUESS_REASON;
   }

@@ -473,10 +473,6 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
     let alarmed = false;
     const endExposed = (): void => {
       exposed = true;
-      if (gate.alarm && !alarmed) {
-        alarmed = true;
-        request.onAlarm?.();
-      }
       // The hook's answer (continue: false) goes out first; closing now would cut it off.
       setImmediate(() => {
         try {
@@ -485,6 +481,14 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
           // already ended
         }
       });
+      if (gate.alarm && !alarmed) {
+        alarmed = true;
+        try {
+          request.onAlarm?.();
+        } catch {
+          // The session ends all the same.
+        }
+      }
     };
 
     input.push(request.prompt);
@@ -540,6 +544,13 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
       try {
         for await (const message of q) {
           if (exposed) {
+            break;
+          }
+          // Nothing the agent writes or the tools return is stored with a password hidden
+          // in place: that would answer a guess. Such a message ends the session unread.
+          if (gate.masker.holdsSecret(message)) {
+            gate.raiseAlarm();
+            endExposed();
             break;
           }
           if (ranUnchecked(message, seen)) {

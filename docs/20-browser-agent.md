@@ -143,7 +143,8 @@ its own fill: anywhere else in what comes back, in any writing the masker would 
 output hidden and locks the vault, so no task gets a login again until the owner opens it on its page (signing in does
 not open it after an alarm). A step that
 holds a saved password ends the session the same way (the gate, and the relay before the tool sees it),
-and so does a login field that shows only a part of its value. Pages may not add tools
+and so does a login field that shows only a part of its value. Every message of the session, the agent's own
+text included, is checked before it is stored, so no record ever holds a password hidden in place. Pages may not add tools
 of their own (`--no-webmcp`). After a fill, nothing but the placeholder
 may be typed into the login's field, so no part of it can be left to read. As a second safeguard, a fill that fails, or an error that still
 holds a value, ends the session. Line and paragraph separators are refused in every step and count as spaces when the gate reads an

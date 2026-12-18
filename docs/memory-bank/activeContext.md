@@ -35,7 +35,11 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   call `SecretsService.lockForAlarm`: one bit per owner unlock. A seventh review: page files are redacted exactly only,
   so `showsPassword` now also alarms on any writing `masker.holdsSecret` finds, and a fill reply is exempt only for its
   `await ….fill(` code line (one key, nothing else); after an alarm a `vault-alarm` file in the data dir stops
-  `unlockAtSignIn` until the owner opens the vault on its page. A failed fill or an error with a value still returns
+  `unlockAtSignIn` until the owner opens the vault on its page. An eighth review found the agent's own text was masked
+  but never checked (a guess list in its reply, readable by the chat agent via `recent_events`): `events()` now checks
+  every SDK message with `holdsSecret` before `translate`, and on a hit raises the alarm and drops it. `after()` checks
+  every string of a response (Read returns `file.content`) and the page file before any early return; `endExposed`
+  schedules the close before calling `onAlarm`, which is wrapped. A failed fill or an error with a value still returns
   `continue: false` and closes the query on the next tick; `^` with `/m` matches after U+2028/U+2029/CR, so answers are normalized
   and those separators refused in every input; a vault locked mid-task now stops fills (`vaultOpen`). User names are
   masked case-insensitively; "Sign in with …" no longer counts as a sign-in button. Known limits: company websites still refuse sign-in ("needs an

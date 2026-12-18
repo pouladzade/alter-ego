@@ -816,6 +816,36 @@ describe('the gate fills a saved login', () => {
     expect(tabs.gate.alarm).toBe(true);
   });
 
+  it('checks the file a Read returns, and finds a guess in what the agent writes', () => {
+    const read = gateFor('linkedin_search');
+    read.gate.masker.add('LinkedIn', 'secret', PASSWORD);
+    // The SDK gives Read's answer as a file object, not as text.
+    read.gate.after(
+      'Read',
+      { file_path: 'pages/9.yml' },
+      {
+        type: 'text',
+        file: {
+          filePath: 'pages/9.yml',
+          content: `- searchbox [ref=e9]: a|${PASSWORD.toUpperCase()}|b`,
+        },
+      },
+    );
+    expect(read.gate.alarm).toBe(true);
+    // An assistant message with a guess list: the session checks every message this way.
+    const masker = new SecretMasker();
+    masker.add('LinkedIn', 'secret', PASSWORD);
+    masker.add('LinkedIn', 'username', USERNAME);
+    const said = (text: string) => ({
+      type: 'assistant',
+      message: { content: [{ type: 'text', text }] },
+    });
+    expect(masker.holdsSecret(said(`Winter2023!, ${PASSWORD.toLowerCase()}, qwerty`))).toBe(true);
+    expect(masker.holdsSecret(said(`Signed in as ${USERNAME} with {{secret:LinkedIn}}`))).toBe(
+      false,
+    );
+  });
+
   it('raises the alarm before any fill, when a page file shows a password', () => {
     const { gate, page } = gateFor('linkedin_search');
     page(LOGIN_PAGE, [
