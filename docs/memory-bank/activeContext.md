@@ -1,11 +1,22 @@
 # Active context — alter-ego
 
-Updated **2026-12-18** (design skills). This file records current engineering state; the
+Updated **2026-12-18** (redesign "Clear desk", design skills). This file records current engineering state; the
 canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
-## Latest state (2026-12-17)
+## Latest state (2026-12-18)
 
-- **Design skills (2026-12-18, branch `docs/design-skills`, local):** the owner asked for design and frontend skills
+- **Redesign "Clear desk" (merged into `main` 2026-12-18, pull request #24):** the owner approved the proposal canvas and its five
+  steps (2026-12-18): colours and font (Instrument Sans replaces Space Grotesk and Inter), the rail with every place
+  (`components/Rail.tsx`, `RAIL` in `core/navigation.ts`, History tabs in `core/AreaNav.tsx`), Home with Needs you
+  and Today (`components/homeDesk.ts`), five places per expert (`TAB_GROUPS` in `experts/route.ts`), and the
+  total limit as a sentence with the day's pace (`dayPace` in `experts/limits.ts`). Checked in a browser on a
+  throwaway copy with made-up data, light, dark, 1024px and phone. Not yet: Documents, Cases and Access in the new
+  look. Spec in [08](../08-interaction-ui.md), screens in `design/cortex/screens.md`.
+  Follow-up the owner asked for and approved ("perfect", 2026-12-18): the rail hides and its groups fold (both
+  remembered, `core/railState.ts`), every link and header control has help on hover and keyboard focus
+  (`components/TipLayer.tsx`, `data-tip`), and Cases, Earlier chats, Activity and Access left the rail for Settings,
+  Older pages (`OLDER_SCREENS`). Header and Home were brought closer to the design canvas. Installed on the laptop.
+- **Design skills (2026-12-18, pull request #25):** the owner asked for design and frontend skills
   for coding agents. Installed for the user (not in the repo): `design-taste-frontend` (Taste Skill 2.6) and
   `awesome-design-md` (134 reference DESIGN.md files); `frontend-design`, `web-design-guidelines`, `ui-ux-pro-max`
   and `vercel-react-best-practices` were already there. When to use each, the order for a screen and the install

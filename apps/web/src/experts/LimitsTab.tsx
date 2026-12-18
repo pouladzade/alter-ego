@@ -5,6 +5,8 @@ import { Icon } from '../components/Icon';
 import { ListControl } from './controls';
 import { errorText } from './useLoad';
 import {
+  dayPace,
+  durationWords,
   limitDraft,
   checkTotal,
   limitValues,
@@ -89,6 +91,95 @@ function NumberBox(props: {
   );
 }
 
+/** The id part of each number of the total, for its error line. */
+const FIELD_ID: Record<string, string> = {
+  perDay: 'perDay',
+  perMonth: 'perMonth',
+  minSecondsBetween: 'pause',
+  breakCount: 'breakCount',
+  breakMinutes: 'breakMinutes',
+};
+
+/** A number inside the sentence of the total. */
+function SentenceBox(props: {
+  id: string;
+  label: string;
+  value: string;
+  placeholder?: string;
+  error: string | undefined;
+  onChange: (v: string) => void;
+}): JSX.Element {
+  return (
+    <input
+      id={props.id}
+      className="xp-sentence-box"
+      type="text"
+      inputMode="numeric"
+      aria-label={props.label}
+      value={props.value}
+      placeholder={props.placeholder}
+      size={Math.max(2, props.value.length, props.placeholder?.length ?? 0) + 1}
+      aria-invalid={props.error ? true : undefined}
+      aria-describedby={props.error ? `${props.id}-error` : undefined}
+      autoComplete="off"
+      onChange={(e) => props.onChange(e.target.value)}
+    />
+  );
+}
+
+/** Beside the total: what the rule as typed means for today, before it is saved. */
+function PaceAside(props: { rule: LimitValues; used: number }): JSX.Element | null {
+  const pace = dayPace(props.rule, props.used);
+  if (pace.left === null) return null;
+  const perDay = props.rule.perDay ?? 0;
+  const rest = props.rule.breakAfter;
+  return (
+    <aside className="xp-pace" aria-labelledby="xp-pace-title">
+      <h4 id="xp-pace-title">What this means today</h4>
+      <div className="xp-pace-count">
+        <span>{props.used} used</span>
+        <span>{pace.left} left</span>
+      </div>
+      {pace.cells ? (
+        <div
+          className="xp-pace-cells"
+          role="img"
+          aria-label={`${Math.min(props.used, perDay)} of ${perDay} used today`}
+          style={{ gridTemplateColumns: `repeat(${pace.cells.length}, minmax(0, 1fr))` }}
+        >
+          {pace.cells.map((cell, i) => (
+            <span
+              key={i}
+              data-used={cell.used ? '' : undefined}
+              data-rest={cell.restAfter ? '' : undefined}
+            />
+          ))}
+        </div>
+      ) : null}
+      {rest && pace.cells ? (
+        <p className="hint">
+          The line after every {rest.count} is a rest of {rest.minutes} minutes.
+        </p>
+      ) : null}
+      <ul>
+        <li>
+          {pace.left === 0
+            ? 'Nothing more goes out today.'
+            : `The ${pace.left} left take at least ${durationWords(pace.leftSeconds ?? 0)}${
+                pace.restsLeft > 0
+                  ? `, ${pace.restsLeft === 1 ? 'one rest' : `${pace.restsLeft} rests`} included`
+                  : ''
+              }.`}
+        </li>
+        <li>
+          A whole day of {perDay} takes at least {durationWords(pace.daySeconds ?? 0)}.
+        </li>
+      </ul>
+      <p className="hint">Change a number and this changes with it, before you save.</p>
+    </aside>
+  );
+}
+
 function LimitRow(props: {
   expertId: string;
   limit: LimitView;
@@ -110,6 +201,14 @@ function LimitRow(props: {
   const has = (c: LimitControl): boolean => limit.controls.includes(c);
   const set = (patch: Partial<LimitDraft>): void => {
     setDraft((d) => ({ ...d, ...patch }));
+    // A field the owner has just changed no longer shows its old error.
+    setErrors((e) => {
+      const keys = Object.keys(patch).filter((k) => k in e);
+      if (keys.length === 0) return e;
+      const next = { ...e };
+      for (const k of keys) delete next[k];
+      return next;
+    });
     props.onSaved(null);
   };
 
@@ -169,6 +268,8 @@ function LimitRow(props: {
 
   const money = draft.currency;
   const headingId = `${key}-h`;
+  // The total reads as one sentence with the numbers inside it.
+  const sentence = total === true && has('perDay') && has('minSecondsBetween') && has('breakAfter');
 
   return (
     <section className="xp-limit" aria-labelledby={headingId}>
@@ -195,110 +296,179 @@ function LimitRow(props: {
           This rule covers the outgoing actions of all experts together.
         </p>
       ) : null}
-      <LimitUsage limit={limit} />
-      <div className="xp-controls">
-        {has('perDay') ? (
-          <NumberBox
-            id={`${key}-perDay`}
-            required={total}
-            label="Each day"
-            value={draft.perDay}
-            error={errors['perDay']}
-            onChange={(v) => set({ perDay: v })}
-          />
-        ) : null}
-        {has('perMonth') ? (
-          <NumberBox
-            id={`${key}-perMonth`}
-            label="Each month"
-            value={draft.perMonth}
-            error={errors['perMonth']}
-            onChange={(v) => set({ perMonth: v })}
-          />
-        ) : null}
-        {has('minSecondsBetween') ? (
-          <NumberBox
-            id={`${key}-pause`}
-            required={total}
-            label="Pause between two"
-            unit="seconds"
-            value={draft.minSecondsBetween}
-            error={errors['minSecondsBetween']}
-            onChange={(v) => set({ minSecondsBetween: v })}
-          />
-        ) : null}
-        {has('breakAfter') ? (
-          <>
-            <NumberBox
-              id={`${key}-breakCount`}
-              required={total}
-              label="Rest after"
-              unit="in a row"
-              value={draft.breakCount}
-              error={errors['breakCount']}
-              onChange={(v) => set({ breakCount: v })}
-            />
-            <NumberBox
-              id={`${key}-breakMinutes`}
-              required={total}
-              label="Rest for"
-              unit="minutes"
-              value={draft.breakMinutes}
-              error={errors['breakMinutes']}
-              onChange={(v) => set({ breakMinutes: v })}
-            />
-          </>
-        ) : null}
-        {has('money') ? (
-          <>
-            <div className="xp-num">
-              <label htmlFor={`${key}-currency`}>Currency</label>
-              <input
-                id={`${key}-currency`}
-                className="xp-code"
-                type="text"
-                maxLength={3}
-                value={draft.currency}
-                aria-invalid={errors['currency'] ? true : undefined}
-                autoComplete="off"
-                onChange={(e) => set({ currency: e.target.value.toUpperCase() })}
-              />
-              {errors['currency'] ? (
-                <span className="xp-error" role="alert">
-                  {errors['currency']}
-                </span>
+      {sentence ? null : <LimitUsage limit={limit} />}
+      {sentence ? (
+        <div className="xp-total">
+          <div className="xp-total-form">
+            <p className="xp-sentence">
+              Your clone may take up to{' '}
+              <SentenceBox
+                id={`${key}-perDay`}
+                label="Actions each day"
+                value={draft.perDay}
+                error={errors['perDay']}
+                onChange={(v) => set({ perDay: v })}
+              />{' '}
+              outgoing actions a day
+              {has('perMonth') ? (
+                <>
+                  {' '}
+                  and{' '}
+                  <SentenceBox
+                    id={`${key}-perMonth`}
+                    label="Actions each month"
+                    value={draft.perMonth}
+                    placeholder="any"
+                    error={errors['perMonth']}
+                    onChange={(v) => set({ perMonth: v })}
+                  />{' '}
+                  a month
+                </>
               ) : null}
-            </div>
+              , waits{' '}
+              <SentenceBox
+                id={`${key}-pause`}
+                label="Seconds between two actions"
+                value={draft.minSecondsBetween}
+                error={errors['minSecondsBetween']}
+                onChange={(v) => set({ minSecondsBetween: v })}
+              />{' '}
+              seconds between two, and rests{' '}
+              <SentenceBox
+                id={`${key}-breakMinutes`}
+                label="Minutes of rest"
+                value={draft.breakMinutes}
+                error={errors['breakMinutes']}
+                onChange={(v) => set({ breakMinutes: v })}
+              />{' '}
+              minutes after{' '}
+              <SentenceBox
+                id={`${key}-breakCount`}
+                label="Actions in a row before a rest"
+                value={draft.breakCount}
+                error={errors['breakCount']}
+                onChange={(v) => set({ breakCount: v })}
+              />{' '}
+              in a row.
+            </p>
+            {Object.entries(errors).length > 0 ? (
+              <ul className="xp-sentence-errors" role="alert">
+                {Object.entries(errors).map(([field, message]) => (
+                  <li key={field} id={`${key}-${FIELD_ID[field] ?? field}-error`}>
+                    {message}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+          <PaceAside rule={converted.ok ? converted.values : inForce} used={limit.used.today} />
+        </div>
+      ) : null}
+      {sentence ? null : (
+        <div className="xp-controls">
+          {has('perDay') ? (
             <NumberBox
-              money
-              id={`${key}-moneyPerAction`}
-              label="Each purchase"
-              unit={money}
-              value={draft.moneyPerAction}
-              error={errors['moneyPerAction']}
-              onChange={(v) => set({ moneyPerAction: v })}
-            />
-            <NumberBox
-              money
-              id={`${key}-moneyPerDay`}
+              id={`${key}-perDay`}
+              required={total}
               label="Each day"
-              unit={money}
-              value={draft.moneyPerDay}
-              error={errors['moneyPerDay']}
-              onChange={(v) => set({ moneyPerDay: v })}
+              value={draft.perDay}
+              error={errors['perDay']}
+              onChange={(v) => set({ perDay: v })}
             />
+          ) : null}
+          {has('perMonth') ? (
             <NumberBox
-              money
-              id={`${key}-moneyPerMonth`}
+              id={`${key}-perMonth`}
               label="Each month"
-              unit={money}
-              value={draft.moneyPerMonth}
-              error={errors['moneyPerMonth']}
-              onChange={(v) => set({ moneyPerMonth: v })}
+              value={draft.perMonth}
+              error={errors['perMonth']}
+              onChange={(v) => set({ perMonth: v })}
             />
-          </>
-        ) : null}
-      </div>
+          ) : null}
+          {has('minSecondsBetween') ? (
+            <NumberBox
+              id={`${key}-pause`}
+              required={total}
+              label="Pause between two"
+              unit="seconds"
+              value={draft.minSecondsBetween}
+              error={errors['minSecondsBetween']}
+              onChange={(v) => set({ minSecondsBetween: v })}
+            />
+          ) : null}
+          {has('breakAfter') ? (
+            <>
+              <NumberBox
+                id={`${key}-breakCount`}
+                required={total}
+                label="Rest after"
+                unit="in a row"
+                value={draft.breakCount}
+                error={errors['breakCount']}
+                onChange={(v) => set({ breakCount: v })}
+              />
+              <NumberBox
+                id={`${key}-breakMinutes`}
+                required={total}
+                label="Rest for"
+                unit="minutes"
+                value={draft.breakMinutes}
+                error={errors['breakMinutes']}
+                onChange={(v) => set({ breakMinutes: v })}
+              />
+            </>
+          ) : null}
+          {has('money') ? (
+            <>
+              <div className="xp-num">
+                <label htmlFor={`${key}-currency`}>Currency</label>
+                <input
+                  id={`${key}-currency`}
+                  className="xp-code"
+                  type="text"
+                  maxLength={3}
+                  value={draft.currency}
+                  aria-invalid={errors['currency'] ? true : undefined}
+                  autoComplete="off"
+                  onChange={(e) => set({ currency: e.target.value.toUpperCase() })}
+                />
+                {errors['currency'] ? (
+                  <span className="xp-error" role="alert">
+                    {errors['currency']}
+                  </span>
+                ) : null}
+              </div>
+              <NumberBox
+                money
+                id={`${key}-moneyPerAction`}
+                label="Each purchase"
+                unit={money}
+                value={draft.moneyPerAction}
+                error={errors['moneyPerAction']}
+                onChange={(v) => set({ moneyPerAction: v })}
+              />
+              <NumberBox
+                money
+                id={`${key}-moneyPerDay`}
+                label="Each day"
+                unit={money}
+                value={draft.moneyPerDay}
+                error={errors['moneyPerDay']}
+                onChange={(v) => set({ moneyPerDay: v })}
+              />
+              <NumberBox
+                money
+                id={`${key}-moneyPerMonth`}
+                label="Each month"
+                unit={money}
+                value={draft.moneyPerMonth}
+                error={errors['moneyPerMonth']}
+                onChange={(v) => set({ moneyPerMonth: v })}
+              />
+            </>
+          ) : null}
+        </div>
+      )}
       {has('sites') ? (
         <div className="xp-sub">
           <h4>Websites</h4>

@@ -13,12 +13,13 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'home',
     label: 'Home',
-    description: 'Your clone, its experts, and one place to talk to it.',
+    description: 'Talk to your clone, and see what needs you and what got done today.',
   },
   {
     id: 'chat',
     label: 'Earlier chats',
-    description: 'The older chat with its own conversations. To talk to your clone, use Home.',
+    description:
+      'From the first version: the older chat with its own conversations. To talk to your clone, use Home.',
   },
   {
     id: 'experts',
@@ -33,12 +34,12 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'documents',
     label: 'Documents',
-    description: 'Your documents, and the search in them.',
+    description: 'Files your clone may read and search, such as your CV.',
   },
   {
     id: 'cases',
     label: 'Cases',
-    description: 'Longer goals, with their state and progress.',
+    description: 'From the first version: longer goals and cases, with their state and progress.',
   },
   {
     id: 'profile',
@@ -73,12 +74,13 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'grants',
     label: 'Access',
-    description: 'Who may read or use which of your data, for what, and until when.',
+    description:
+      'From the first version: who may read or use which of your data, for what, and until when.',
   },
   {
     id: 'activity',
     label: 'Activity',
-    description: 'What happened, what was shared, and what it used.',
+    description: 'From the first version: the raw record of decisions and case events.',
   },
   {
     id: 'problems',
@@ -93,6 +95,6 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'settings',
     label: 'Settings',
-    description: 'Display, search, voice, and technical details.',
+    description: 'Display, model, reports, search, voice, and technical details.',
   },
 ];

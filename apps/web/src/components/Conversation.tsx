@@ -7,7 +7,6 @@ import { useSpokenReplies } from '../voice/useSpokenReplies';
 import { VoiceDock } from '../voice/VoiceDock';
 import { conversationOf, dayLabel } from './conversation';
 import { EventRow } from './EventRow';
-import { Icon } from './Icon';
 
 const REPLY_LIMIT_MS = 90_000;
 /** Messages shown at first, and added with each "Show older messages". */
@@ -152,11 +151,11 @@ export function Conversation({
           type="submit"
           className="btn primary talk-send"
           disabled={!message.trim() || sending}
-          aria-label={sending ? 'Sending' : 'Send'}
         >
-          <Icon name="send" />
+          {sending ? 'Sending' : 'Send'}
         </button>
       </form>
+      <p className="talk-hint">Press Ctrl+Alt+Space anywhere to talk.</p>
       {problem && (
         <p className="talk-problem" role="alert">
           {problem}

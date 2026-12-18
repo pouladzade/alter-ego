@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { useId, type JSX } from 'react';
 
 /**
  * Inline brand assets (design/cortex/wordmark.svg and mark.svg). They are inline
@@ -11,15 +11,17 @@ interface BrandProps {
 }
 
 export function Wordmark({ className }: BrandProps): JSX.Element {
+  // The mark can be on the page twice (rail and narrow bar); each needs its own title id.
+  const titleId = useId();
   return (
     <svg
       className={className}
       viewBox="0 0 4694 970"
       role="img"
-      aria-labelledby="wordmark-title"
+      aria-labelledby={titleId}
       focusable="false"
     >
-      <title id="wordmark-title">alter—ego</title>
+      <title id={titleId}>alter—ego</title>
       <g fill="currentColor" transform="translate(-3 735) scale(1 -1)">
         <path
           transform="translate(0 0)"

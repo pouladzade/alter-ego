@@ -58,6 +58,69 @@ export const AREAS: readonly Area[] = [
   { id: 'needs', label: 'Needs you', icon: 'approval', screens: ['approvals'] },
 ];
 
+/** One link of the left rail. `covers` lists every screen for which it is the current link. */
+export interface RailLink {
+  screen: ScreenId;
+  label: string;
+  covers: readonly ScreenId[];
+  /** The help shown beside the link; without it, the screen's own description. */
+  tip?: string;
+}
+
+/** A group of the left rail. The experts group is filled with the installed experts at run time. */
+export interface RailGroup {
+  id: 'top' | 'experts' | 'knowledge' | 'control';
+  label: string | null;
+  links: readonly RailLink[];
+}
+
+/** The records of what happened, shown as one place with its own tabs. */
+export const HISTORY_SCREENS: readonly ScreenId[] = ['tasks', 'log', 'problems'];
+
+/**
+ * Pages of the first version that nothing new feeds: goals and cases, the
+ * older chat, the raw audit trail, and data grants for the old draft runs.
+ * They are not in the rail; Settings lists them under its technical details,
+ * so what is stored in them stays reachable until it has moved.
+ */
+export const OLDER_SCREENS: readonly ScreenId[] = ['cases', 'chat', 'activity', 'grants'];
+
+const link = (
+  screen: ScreenId,
+  label: string,
+  covers?: readonly ScreenId[],
+  tip?: string,
+): RailLink => ({ screen, label, covers: covers ?? [screen], ...(tip ? { tip } : {}) });
+
+/**
+ * The left rail: every place in one list, so nothing hides behind a second row
+ * of tabs. Settings sits at the foot of the rail, outside the groups.
+ */
+export const RAIL: readonly RailGroup[] = [
+  { id: 'top', label: null, links: [link('approvals', 'Needs you'), link('home', 'Home')] },
+  { id: 'experts', label: 'Experts', links: [] },
+  {
+    id: 'knowledge',
+    label: 'Knowledge',
+    links: [link('memory', 'Memory'), link('profile', 'About you'), link('documents', 'Documents')],
+  },
+  {
+    id: 'control',
+    label: 'Control',
+    links: [
+      link('limits', 'Limits'),
+      link('rules', 'Rules'),
+      link('schedule', 'Schedule'),
+      link(
+        'tasks',
+        'History',
+        HISTORY_SCREENS,
+        'What ran and what waits, the full log, and what went wrong: to see what happened and why.',
+      ),
+    ],
+  },
+];
+
 export interface Route {
   area: AreaId;
   screen: ScreenId;

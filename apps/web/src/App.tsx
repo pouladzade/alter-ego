@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuthStatus, HealthReport } from '@alter-ego/shared';
 import { fetchHealth } from './api/health';
 import { fetchAuthStatus, refreshCsrf } from './api/auth';
@@ -20,6 +20,9 @@ import { ActivityView } from './components/ActivityView';
 import { ChatView } from './components/ChatView';
 import { CasesView } from './components/CasesView';
 import { CommandRail } from './components/CommandRail';
+import { Rail } from './components/Rail';
+import { TipLayer } from './components/TipLayer';
+import { useRailHidden, useWideScreen } from './core/railState';
 import { ExpertsView } from './experts/ExpertsView';
 import { ScreenBar } from './core/AreaNav';
 import { CoreProvider, useCore } from './core/CoreContext';
@@ -149,8 +152,37 @@ interface ShellProps {
 /** The signed-in app: the header, what is inside the open area, and the open screen. */
 function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
   const route = useRoute();
-  const { experts } = useCore();
+  const { experts, tasks, snapshot } = useCore();
   const active = route.screen;
+  // On narrow screens the rail is a drawer; it closes on Escape and on every move.
+  const [railOpen, setRailOpen] = useState(false);
+  // On wide screens the owner can hide it for more room; the choice is remembered.
+  const wide = useWideScreen();
+  const [railHidden, setRailHidden] = useRailHidden();
+  const hidden = wide && railHidden;
+  const moveFocus = useRef<'rail-hide' | 'rail-show' | null>(null);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    document.getElementById(moveFocus.current)?.focus();
+    moveFocus.current = null;
+  }, [hidden]);
+  const onMenuButton = () => {
+    if (wide) {
+      moveFocus.current = 'rail-hide';
+      setRailHidden(false);
+    } else setRailOpen(true);
+  };
+  useEffect(() => {
+    setRailOpen(false);
+  }, [route]);
+  useEffect(() => {
+    if (!railOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setRailOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [railOpen]);
   // Another screen starts at its top, not where the last one was scrolled to.
   // The braces matter: newer browsers return a promise, which React would call as a cleanup.
   useEffect(() => {
@@ -159,47 +191,80 @@ function Shell({ health, onRefreshHealth, onSignOut }: ShellProps) {
   const section = SECTIONS.find((item) => item.id === active);
 
   return (
-    <div className="app">
-      <CommandRail route={route} onSignOut={onSignOut} />
-      <ScreenBar route={route} experts={experts ?? []} />
-      <ProblemBoundary key={active}>
-        {active === 'home' ? (
-          <main className="main main-bleed">
-            <HomeView />
-          </main>
-        ) : active === 'experts' ? (
-          <main className="main">
-            <ExpertsView />
-          </main>
-        ) : (
-          <main className="main">
-            <header className="screen-head">
-              <h1 className="screen-title">{section?.label}</h1>
-              <p className="screen-lede">{section?.description}</p>
-            </header>
+    <div className="app app-shell" data-rail={hidden ? 'hidden' : railOpen ? 'open' : undefined}>
+      <TipLayer />
+      {!hidden && (
+        <Rail
+          route={route}
+          experts={experts ?? []}
+          tasks={tasks}
+          waiting={snapshot.waiting}
+          onClose={railOpen ? () => setRailOpen(false) : null}
+          onHide={
+            wide
+              ? () => {
+                  moveFocus.current = 'rail-show';
+                  setRailHidden(true);
+                }
+              : null
+          }
+        />
+      )}
+      {railOpen && (
+        <button
+          type="button"
+          className="rail-scrim"
+          aria-label="Close the menu"
+          onClick={() => setRailOpen(false)}
+        />
+      )}
+      <div className="app-column">
+        <CommandRail
+          route={route}
+          onSignOut={onSignOut}
+          railHidden={hidden}
+          onOpenRail={onMenuButton}
+        />
+        <ScreenBar route={route} />
+        <ProblemBoundary key={active}>
+          {active === 'home' ? (
+            <main className="main main-bleed">
+              <HomeView />
+            </main>
+          ) : active === 'experts' ? (
+            <main className="main">
+              <ExpertsView />
+            </main>
+          ) : (
+            <main className="main">
+              <header className="screen-head">
+                <h1 className="screen-title">{section?.label}</h1>
+                <p className="screen-lede">{section?.description}</p>
+              </header>
 
-            {active === 'memory' && <MemoryView />}
-            {active === 'profile' && <ProfileView />}
-            {active === 'documents' && <DocumentsView />}
-            {active === 'cases' && <CasesView />}
-            {active === 'chat' && <ChatView />}
-            {active === 'limits' && <LimitsView />}
-            {active === 'rules' && <RulesView />}
-            {active === 'schedule' && <ScheduleView />}
-            {active === 'tasks' && <TasksView />}
-            {active === 'activity' && <ActivityView />}
-            {active === 'problems' && <ProblemsView />}
-            {active === 'log' && <LogView />}
-            {active === 'grants' && <GrantsView />}
-            {active === 'approvals' && <ApprovalsView />}
-            {active === 'settings' && (
-              <ProviderView>
-                <HealthPanel health={health} onRefresh={onRefreshHealth} />
-              </ProviderView>
-            )}
-          </main>
-        )}
-      </ProblemBoundary>
+              {active === 'memory' && <MemoryView />}
+              {active === 'profile' && <ProfileView />}
+              {active === 'documents' && <DocumentsView />}
+              {active === 'cases' && <CasesView />}
+              {active === 'chat' && <ChatView />}
+              {active === 'limits' && <LimitsView />}
+              {active === 'rules' && <RulesView />}
+              {active === 'schedule' && <ScheduleView />}
+              {active === 'tasks' && <TasksView />}
+              {active === 'activity' && <ActivityView />}
+              {active === 'problems' && <ProblemsView />}
+              {active === 'log' && <LogView />}
+              {active === 'grants' && <GrantsView />}
+              {active === 'approvals' && <ApprovalsView />}
+              {active === 'settings' && (
+                <ProviderView>
+                  <HealthPanel health={health} onRefresh={onRefreshHealth} />
+                </ProviderView>
+              )}
+            </main>
+          )}
+        </ProblemBoundary>
+      </div>
     </div>
   );
 }

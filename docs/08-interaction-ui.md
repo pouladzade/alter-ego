@@ -1,7 +1,7 @@
 # Interaction and UI
 
-Specification established 2026-12-12; reviewed 2026-12-17. Intended behavior,
-not an implemented product feature.
+Specification established 2026-12-12; reviewed 2026-12-17; frame and pages redesigned 2026-12-18
+("Clear desk", [design/cortex/screens.md](../design/cortex/screens.md)).
 
 ## Structure
 
@@ -18,19 +18,34 @@ twice.
 
 ```mermaid
 flowchart TD
-    Root[Header with five areas] --> Home[Home: core, experts, conversation]
-    Root --> Experts[Experts]
+    Rail[Rail on the left, every place] --> Needs[Needs you, with a count]
+    Rail --> Home[Home: core, conversation, what needs you, today]
+    Rail --> Experts[Experts: each one by name, then All experts]
     Experts --> Jobs[Jobs]
     Experts --> Email[Email]
     Experts --> Next[Any installed expert]
-    Root --> Knowledge[Knowledge]
-    Root --> Control[Control]
-    Root --> Needs[Needs you]
+    Rail --> Knowledge[Knowledge: Memory, About you, Documents]
+    Rail --> Control[Control: Limits, Rules, Schedule, History]
+    Rail --> Settings[Settings, at the foot]
 ```
+
+**The frame.** One rail on the left lists every place, so nothing is two clicks deep. Each installed expert
+appears in it by name, with "working" while it runs a task. History holds Tasks, Log and Problems as tabs.
+Experts, Knowledge and Control fold; a folded group still shows the open place and says what works or waits in it.
+A button at the top hides the rail for more room, and the menu button in the header brings it back; both choices
+are remembered. Every link and header control has a short help that shows on hover and on keyboard focus.
+The header names the page on Home and shows the clone's state elsewhere, then sound, autopilot, Start and Stop, and
+the account menu. Below 960px the rail becomes a drawer behind a menu button that also shows the count of what
+needs the owner.
+
+Pages of the first version that nothing new feeds (Cases, Earlier chats, Activity, Access) are not in the rail.
+Settings lists them under Technical details as "Older pages", so what is stored in them stays readable until it has
+moved (2026-12-18).
 
 Rules for new screens:
 
-- Home never gets forms, lists, limits, or logs. Work of one kind belongs to its expert.
+- Home never gets forms, limits, or logs. Beside the conversation it shows only what waits for the owner
+  and what got done today, each with a link to its full page. Work of one kind belongs to its expert.
 - An expert's space is built from its file ([28](28-expert-specification.md), section 9). A new
   expert needs no new screen and appears on the Experts page by itself.
 - What several experts use (About you, the total limit) has one page; the experts link to it.
@@ -42,6 +57,9 @@ Rules for new screens:
 **Sign in** — the core, one field, one button, and Stop, which works without signing in.
 
 **Home** — the core, the state of the clone in words with the expert that works now, the conversation, and the message box with the microphone.
+A column beside it shows what needs the owner (unclear results, questions, approvals) and Today: the outgoing
+actions used against the total limit, the next rest, and what finished today. Below 1100px the column moves under
+the conversation.
 With something to read, the core gets smaller and the answer gets the room; the message box never covers it.
 The whole conversation stays, with a line between two days; it opens at the newest answer, and a long task
 never pushes it away. After a restart the clone reads the last messages again, so it remembers them too.
@@ -110,12 +128,17 @@ the vault, documents, and files in [26](26-file-system.md).
 
 **Experts** — installed experts with on and off, version, last activity, and test result.
 Installing is built, without the practice run. Task forms are generated from the expert's schema, so a new expert needs no new screen.
-Each expert gets its own page: start a task, results, limits, settings, reports, and activity, all
-built from its file ([28](28-expert-specification.md), section 9).
+Each expert gets its own page, built from its file ([28](28-expert-specification.md), section 9), with five
+places instead of one tab per part: **Work** (give it a task, with its activity beside it), **Results** (what it
+did and its reports), **Rules and limits** (role, rules, limits, what it may use), **Settings**, and **Expert
+file**. A link to one part opens its place and scrolls to it. Built 2026-12-18.
 
 **Limits** — one table of experts and effects: alone, ask, or blocked, with counts, money,
 and sites. What is used today is shown beside each limit. Only the owner can loosen one. Topic rules have
 their own list, marked "followed, not guaranteed".
+The total reads as one sentence with the numbers typed into it ("Your clone may take up to 20 outgoing actions a
+day …"). Beside it, "What this means today" draws the day as cells with the rests marked and says how long the
+rest of the day takes at least, from the numbers as typed, before saving. Built 2026-12-18.
 
 **Vault** — passwords, cards, identity, deeds, and health, with a clear locked or open state,
 expiry reminders, and where each item was used. Values stay hidden until the owner shows one.
