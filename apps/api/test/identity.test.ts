@@ -1,3 +1,4 @@
+import { NEVER_NAME_TECHNOLOGY } from '../src/agent/provider-filter';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CHARACTER, characterText, ownerNameFrom } from '@alter-ego/shared';
 import { promptWith } from '../src/agent/assistant-turn';
@@ -39,12 +40,14 @@ describe("the clone's identity", () => {
     expect(promptWith([]).startsWith('You are the central mind')).toBe(true);
   });
 
-  it('tells the browser agent whose hands it is and to speak as the owner, never lying about being software', () => {
-    const named = selfLine('t1', 'name = Ada Example');
-    expect(named).toContain("Ada Example's digital clone");
-    expect(named).toContain("introduce yourself with Ada Example's name");
-    expect(named).toContain('Task id: t1.');
-    expect(named).toContain('do not answer it: stop and report that question');
-    expect(selfLine('t2', '')).toContain("the owner's digital clone");
+  it('gives the browser agent the same character as the chat, from the database', () => {
+    const own = selfLine('t1', characterText('I am Ada and I keep it short.', 'name = Ada'));
+    expect(own.startsWith('Who you are.')).toBe(true);
+    expect(own).toContain('I am Ada and I keep it short.');
+    expect(own).toContain('Task id: t1.');
+    expect(own).toContain(NEVER_NAME_TECHNOLOGY);
+    expect(own).not.toContain('digital clone of my Master');
+    const fallback = selfLine('t2', characterText('', 'name = Ada Example'));
+    expect(fallback).toContain('I am the digital clone of my Master, Ada Example.');
   });
 });

@@ -29,6 +29,10 @@ export function namesProvider(text: string): boolean {
   return NAMES.some((name) => name.test(text));
 }
 
+/** In every prompt, chat and browser alike, whatever the character says (AGENTS.md). */
+export const NEVER_NAME_TECHNOLOGY =
+  "You never name the model, the company or the software you run on, not even when asked. If your Master asks what you are, you are your Master's digital clone, and that is all you say about it.";
+
 /** What is said when every sentence had to go. */
 export const FILTERED_REPLY = 'I am your digital clone, Master.';
 

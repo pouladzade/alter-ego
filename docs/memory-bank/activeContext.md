@@ -7,7 +7,8 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 - **Identity (2026-12-18):** the clone had no self; every chat turn now opens with its character
   (`packages/shared/src/character.ts`, owner-editable under About you, stored in `agent_settings.character`,
-  migration 22) and the owner's name from the answers (`name = …`). The browser agent gets `selfLine`. Owner asked
+  migration 22) and the owner's name from the answers (`name = …`). The browser agent gets `selfLine`, which since
+  2026-12-18 is the same stored character plus how it works in the browser (one identity, owned by the owner). Owner asked
   that it never reveal it is software; built instead: it never mentions it by itself, and a sincere question waits
   for the owner (it does not lie).
 - **No provider names (2026-12-18, rule in AGENTS.md and CLAUDE.md):** the clone once described itself by the

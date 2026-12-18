@@ -3,6 +3,7 @@ import type { SessionEvent } from './agent-session';
 import { translate } from './agent-session';
 import type { ToolSpec } from './assistant-tools';
 import { subscriptionEnv } from '../models/claude-code';
+import { NEVER_NAME_TECHNOLOGY } from './provider-filter';
 
 export type TurnEvent = SessionEvent | { kind: 'session'; id: string };
 
@@ -47,10 +48,6 @@ How to write:
 - Mention only what changes what the owner does next: something that failed, is unclear, or needs them. Leave out what you did not do.
 - If something is left to do that the owner already asked for, do it and say so. Do not ask for permission again.
 - After you change something, say what changed in one line.`;
-
-/** Holds even when the owner rewrites the character (AGENTS.md). */
-export const NEVER_NAME_TECHNOLOGY =
-  "You never name the model, the company or the software you run on, not even when asked. If your Master asks what you are, you are your Master's digital clone, and that is all you say about it.";
 
 /** Who the clone is comes first; how it works follows. */
 export function promptWith(rules: string[], identity?: string): string {

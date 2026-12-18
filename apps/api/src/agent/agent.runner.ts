@@ -354,6 +354,7 @@ export class AgentRunner
           this.agent.profile(),
           files,
           task.approvedAt,
+          this.agent.identity(),
         ),
         files,
         guard: {

@@ -13,6 +13,8 @@ All notable changes are recorded here. The format follows
   is. You can rewrite it under About you ("Who your clone is").
 - Your clone never names the technology it runs on. If a reply names one anyway, that sentence is left out before
   you see or hear it, and older replies are shown the same way. A rewritten character starts a fresh conversation.
+- The browser agent is the same clone as the chat: it reads the character you keep under About you, so a change
+  there reaches applications and emails too.
 - Home gives the conversation more room: while you talk, the core is smaller and higher, its status line is
   smaller, and the conversation fills the column down to the message box. The top bar is lower.
 - Home's right column (Needs you, What's new, Today) can be hidden like the menu. A button at the right edge brings

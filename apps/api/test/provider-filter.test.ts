@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { FILTERED_REPLY, namesProvider, withoutProviderNames } from '../src/agent/provider-filter';
-import { NEVER_NAME_TECHNOLOGY, promptWith } from '../src/agent/assistant-turn';
+import {
+  FILTERED_REPLY,
+  NEVER_NAME_TECHNOLOGY,
+  namesProvider,
+  withoutProviderNames,
+} from '../src/agent/provider-filter';
+import { promptWith } from '../src/agent/assistant-turn';
 
 describe('provider filter', () => {
   it('drops the sentence that names the technology and keeps the rest', () => {
