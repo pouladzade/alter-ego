@@ -3,6 +3,7 @@ import type {
   AgentSettings,
   AgentTask,
   Claim,
+  DocumentRecord,
   LogLevel,
   LogSource,
   UpdateAgentSettingsInput,
@@ -18,6 +19,8 @@ import type { AuthorizationContext } from '../authorization/authorization-contex
 import type { AgentRunner } from './agent.runner';
 import type { AgentService } from './agent.service';
 import type { DocumentsService } from '../documents/documents.service';
+import type { DocumentRecordsService } from '../document-records/document-records.service';
+import { buildDocumentRecordTools } from './document-record-tools';
 import type { DomainsService } from '../domains/domains.service';
 import type { KnowledgeService } from '../knowledge/knowledge.service';
 import type { ExpertsForChat } from './expert-tools';
@@ -54,6 +57,11 @@ export interface AssistantDeps {
   >;
   retrieval: Pick<RetrievalService, 'search'>;
   documents: Pick<DocumentsService, 'listDocuments'>;
+  /** Absent where records are not wired, such as the clone test. */
+  records?: Pick<
+    DocumentRecordsService,
+    'recordsForModel' | 'forModel' | 'save' | 'missing' | 'ending'
+  > | null;
   domains: Pick<DomainsService, 'listGoals' | 'listCases'>;
   /** Absent where no expert can be started, such as the clone test. */
   experts?: ExpertsForChat | null;
@@ -184,6 +192,7 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
     ...(deps.addFollowUp ? [followUpTool(ctx, agent, deps.addFollowUp)] : []),
     ...(deps.problems ? [problemsTool(ctx, deps.problems)] : []),
     ...(deps.logs ? [logTool(ctx, deps.logs)] : []),
+    ...(deps.records ? buildDocumentRecordTools(ctx, deps.records) : []),
     {
       name: 'get_profile',
       description: "Read the owner's standing answers (work permit, languages, salary, ...).",
@@ -417,9 +426,16 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
     },
     {
       name: 'documents_list',
-      description: "List the documents in the owner's vault.",
+      description:
+        "List the documents in the owner's vault, each with its record (type, dates, fields) when it has one. A value shown as (hidden) is never given to you.",
       shape: {},
-      run: () => documents.listDocuments(ctx).slice(0, 100),
+      run: () => {
+        const byDocument = deps.records?.recordsForModel(ctx) ?? new Map<string, DocumentRecord>();
+        return documents
+          .listDocuments(ctx)
+          .slice(0, 100)
+          .map((doc) => ({ ...doc, record: byDocument.get(doc.id) ?? null }));
+      },
     },
     {
       name: 'goals_list',

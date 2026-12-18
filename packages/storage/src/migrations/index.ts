@@ -20,6 +20,7 @@ import { reportsMigration } from './019-reports';
 import { checksMigration } from './020-checks';
 import { secretsMigration } from './021-secrets';
 import { characterMigration } from './022-character';
+import { documentRecordsMigration } from './023-document-records';
 import type { Migration } from '../migrate';
 
 /** All migrations in the order they must apply. */
@@ -46,4 +47,5 @@ export const allMigrations: Migration[] = [
   checksMigration,
   secretsMigration,
   characterMigration,
+  documentRecordsMigration,
 ];

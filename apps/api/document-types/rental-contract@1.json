@@ -1,0 +1,8 @@
+{
+  "id": "rental-contract@1",
+  "name": "Rental contract",
+  "group": "housing",
+  "period": "none",
+  "expires": false,
+  "fields": []
+}

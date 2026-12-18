@@ -441,6 +441,8 @@ The secrets vault starts empty.
 
 **Built, slice 2 (server):** passwords and secrets are sealed with the vault key in the database (`vault_secret`), set up with the owner's sign-in passphrase and opened by that passphrase or the printed recovery code, and served by the routes in [15](15-api-tool-contracts.md). Only names are readable; a value is bound to its row and never appears in the database bytes, the audit log or the app log. Backups include the wrapped `keys/keyring.json`, so a restored backup can still open its secrets.
 
+**Built, slice 4 (records, sets, reminders):** each document can have one record (`document_record`, migration 023, not encrypted by the owner's decision of 2026-12-18): type, group, title, issuer, dates, period and the type's fields. Types and sets are JSON files in `apps/api/document-types/` and `apps/api/document-sets/`, checked when the app starts; a broken file stops the start and is named. The clone proposes records (`review = proposed`) and the owner confirms them on the Documents page; only confirmed records count. What a set is missing and what ends soon are worked out on request ([15](15-api-tool-contracts.md)). A field of class `never_model` reaches the model only as `(hidden)`. The sealed values, places, holder and relations of the design above are not built.
+
 **Left out of version 1:** merging clones, signatures, synchronising two laptops, photo and
 video gatekeepers (they come with media understanding in phase 7), and face recognition.
 

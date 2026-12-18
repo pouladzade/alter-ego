@@ -1,0 +1,8 @@
+{
+  "id": "credit-report@1",
+  "name": "Credit report",
+  "group": "housing",
+  "period": "none",
+  "expires": true,
+  "fields": []
+}

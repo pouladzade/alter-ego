@@ -6,6 +6,7 @@ import { requireOwner } from '../authorization/authorization-context';
 import { AgentRunner } from './agent.runner';
 import { AgentService } from './agent.service';
 import { DocumentsService } from '../documents/documents.service';
+import { DocumentRecordsService } from '../document-records/document-records.service';
 import { DomainsService } from '../domains/domains.service';
 import { ExpertsService } from '../experts/experts.service';
 import { KnowledgeService } from '../knowledge/knowledge.service';
@@ -97,6 +98,9 @@ export class AssistantService {
     @Optional()
     @Inject(NewsService)
     private readonly news: NewsService | null = null,
+    @Optional()
+    @Inject(DocumentRecordsService)
+    private readonly records: DocumentRecordsService | null = null,
   ) {}
 
   /** Records the owner's message and answers it in the background. */
@@ -162,6 +166,7 @@ export class AssistantService {
         knowledge: this.knowledge,
         retrieval: this.retrieval,
         documents: this.documents,
+        records: this.records,
         domains: this.domains,
         experts: this.experts,
         schedules: this.schedules,

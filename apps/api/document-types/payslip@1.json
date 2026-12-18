@@ -1,0 +1,8 @@
+{
+  "id": "payslip@1",
+  "name": "Payslip",
+  "group": "tax",
+  "period": "month",
+  "expires": false,
+  "fields": []
+}

@@ -150,6 +150,20 @@ one), `DELETE /api/secrets/:id` and `POST /api/secrets/:id/reveal` manage the en
 while open. Every value is sealed with AES-256-GCM and bound to its row, and the audit log records only
 an entry's id and name, never a value, username, note, passphrase or recovery code.
 
+## Document record routes (built)
+
+The contract is `packages/shared/src/document-records.ts`. `GET /api/documents/types` returns the shipped
+types and sets; `GET /api/documents/records` every record of a document that is not deleted;
+`PUT /api/documents/:documentId/record` creates or replaces the record of a document (from the screen it
+is `confirmed`) and refuses an unknown type, a field the type does not have, an end date for a type that
+does not end and a period of the wrong kind; `DELETE /api/documents/:documentId/record` removes it.
+`GET /api/documents/sets/:setId/missing?period=2025` answers `{ set, period, slots: [{ label, need, have,
+missing }] }` from confirmed records, and `GET /api/documents/ending?days=90` lists confirmed records whose
+end date is within the days or past, nearest first. Saves and deletes are audited as
+`document_record.save` and `document_record.delete`. The chat has `documents_list` (with each record),
+`document_record_propose` (saved as `proposed`), `document_set_missing` and `documents_ending`; every
+`never_model` value reaches it as `(hidden)`.
+
 ## Provider adapter contract
 
 ```ts

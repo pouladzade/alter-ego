@@ -1,7 +1,8 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { DocumentSummary, VaultFileDetail } from '@alter-ego/shared';
 import {
+  DocumentRecordRepository,
   VaultRepository,
   VaultStore,
   cutPassages,
@@ -36,6 +37,9 @@ export class DocumentsService {
   constructor(
     @Inject(VaultRepository) private readonly vault: VaultRepository,
     @Inject(VaultStore) private readonly store: VaultStore,
+    @Optional()
+    @Inject(DocumentRecordRepository)
+    private readonly records: DocumentRecordRepository | null = null,
   ) {}
 
   async upload(ctx: AuthorizationContext, input: UploadInput): Promise<DocumentSummary> {
@@ -147,8 +151,10 @@ export class DocumentsService {
       throw notFound('vault file', vaultFileId);
     }
     // Tombstone + passage invalidation + FTS removal; physical blob removal is
-    // governed by the retention policy and deferred.
+    // governed by the retention policy and deferred. Deleting a document also
+    // deletes its record, so a later re-upload never finds stale details.
     this.vault.tombstoneFile(vaultFileId);
+    this.records?.deleteForVaultFile(vaultFileId);
   }
 }
 

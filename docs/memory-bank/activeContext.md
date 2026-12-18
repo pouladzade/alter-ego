@@ -5,6 +5,13 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-18)
 
+- **Document records (2026-12-18, `tasks/23-document-records-and-sets.md`, Phase 4 slice 4):** table
+  `document_record` (migration 23), `DocumentRecordRepository`, `DocumentRecordsService` and
+  `DocumentRecordsController` in `apps/api/src/document-records/`, wired in `DocumentsModule`. Types and sets are JSON
+  in `apps/api/document-types/` (16) and `apps/api/document-sets/` (2), loaded by `loadDocumentCatalog` at start.
+  Chat tools in `apps/api/src/agent/document-record-tools.ts`; `forModel` turns every `never_model` value into
+  `(hidden)`. Web: `DocumentRecords.tsx` (Ends soon, What is missing, Describe form) with pure helpers in
+  `documentRecordForm.ts`. Begun by a Cline worker; finished by the lead after the ClinePass weekly limit.
 - **Identity (2026-12-18):** the clone had no self; every chat turn now opens with its character
   (`packages/shared/src/character.ts`, owner-editable under About you, stored in `agent_settings.character`,
   migration 22) and the owner's name from the answers (`name = …`). The browser agent gets `selfLine`, which since

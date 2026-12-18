@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Documents can say what they are: a **Describe** button stores the type, dates, period and the type's fields.
+  **Ends soon** lists what ends within 90 days or has ended, and **What is missing** checks a German tax year
+  or an apartment application against your confirmed documents. The clone can propose a description; it
+  counts once you press **Confirm**. A field such as a permit number is never shown to the clone.
 - "New conversation" under the message box: the clone forgets the chat so far and starts over, also after a restart.
   What it saved in Memory stays, and History keeps every message.
 - When someone asks whether they are dealing with a person or a program, or whether AI was used, the clone asks you

@@ -34,6 +34,7 @@ export * from './repositories/draft.repository';
 export * from './repositories/mail-connection.repository';
 export * from './repositories/secret.repository';
 export * from './repositories/secrets.repository';
+export * from './repositories/document-record.repository';
 export * from './repositories/mail-import.repository';
 export * from './repositories/mail-dispatch.repository';
 export * from './repositories/job-source.repository';

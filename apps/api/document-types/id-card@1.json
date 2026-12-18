@@ -1,0 +1,8 @@
+{
+  "id": "id-card@1",
+  "name": "ID card",
+  "group": "identity",
+  "period": "none",
+  "expires": true,
+  "fields": [{ "name": "number", "label": "Number", "kind": "text", "class": "never_model" }]
+}

@@ -1,0 +1,8 @@
+{
+  "id": "de.health-insurance-certificate@1",
+  "name": "Health insurance certificate",
+  "group": "tax",
+  "period": "year",
+  "expires": false,
+  "fields": []
+}

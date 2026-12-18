@@ -37,6 +37,7 @@ import {
   JobSourceRepository,
   ProviderRepository,
   ChecksRepository,
+  DocumentRecordRepository,
 } from '@alter-ego/storage';
 
 /** DI token for the single application-owned SQLite connection. */
@@ -239,6 +240,12 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       useFactory: (db: DatabaseConnection): ChecksRepository => new ChecksRepository(db),
       inject: [DATABASE],
     },
+    {
+      provide: DocumentRecordRepository,
+      useFactory: (db: DatabaseConnection): DocumentRecordRepository =>
+        new DocumentRecordRepository(db),
+      inject: [DATABASE],
+    },
   ],
   exports: [
     DATABASE,
@@ -274,6 +281,7 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     JobSourceRepository,
     ProviderRepository,
     ChecksRepository,
+    DocumentRecordRepository,
   ],
 })
 export class StorageModule {}
