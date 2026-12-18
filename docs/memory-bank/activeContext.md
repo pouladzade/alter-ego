@@ -12,7 +12,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   look (`apps/api/src/system/`, chat tool `system_look`). The vault keyring (`tasks/19`, library only, `packages/storage/src/crypto/keyring.ts`):
   one vault key wrapped by the passphrase and a recovery code. Owner 2026-12-18: only passwords and secrets are
   encrypted, never documents, so the encrypted document store was removed. An independent review of all the
-  workers' code followed; its fixes are in `fix/review-*` worker branches. Open: whether the Gmail page gives a stable link per message (needs one real look by the owner); the
+  workers' code followed (2026-12-18) and every confirmed finding is fixed on the branch: the Linux look kills a
+  stuck command and uses an allowlist; the passage backfill runs once and skips deleted files; checks prove the
+  opened page's own address, count a new reply by its full date and time only, and Clear all clears only what is
+  shown. Open: whether the Gmail page gives a stable link per message (needs one real look by the owner); the
   Documents page redesign waits for the owner's yes.
 - **Approved tasks and the sending agent (branch `fix/approved-tasks`, on top of `feat/voice-speed`):** an
   email to a provider failed three times (2026-12-18). A rule in words ("ask before sending any email") made the
