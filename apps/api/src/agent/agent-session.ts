@@ -574,11 +574,15 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
           yield { kind: 'error', message: gate.stopReason ?? EXPOSED_MESSAGE };
         }
       } catch (error) {
+        const said = error instanceof Error ? error.message : String(error);
+        if (!exposed && gate.masker.holdsSecret(said)) {
+          // As with every message: never stored with a password hidden in place.
+          gate.raiseAlarm();
+          endExposed();
+        }
         yield {
           kind: 'error',
-          message: exposed
-            ? (gate.stopReason ?? EXPOSED_MESSAGE)
-            : gate.masker.maskText(error instanceof Error ? error.message : String(error)),
+          message: exposed ? (gate.stopReason ?? EXPOSED_MESSAGE) : gate.masker.maskText(said),
         };
       } finally {
         input.close();
