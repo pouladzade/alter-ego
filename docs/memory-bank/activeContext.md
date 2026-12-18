@@ -5,6 +5,18 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-18)
 
+- **Approved tasks and the sending agent (branch `fix/approved-tasks`, on top of `feat/voice-speed`):** an
+  email to a provider failed three times (2026-12-18). A rule in words ("ask before sending any email") made the
+  agent stop, and it never learned of the owner's yes: the task prompt now states `approvedAt`
+  (`agent/agent-prompt.ts`). A rule in words never holds a task in Needs you; only Limits, Email, Ask does. The owner
+  chose (2026-12-18, "yes do all") that approval stays a click: Home shows the waiting draft above the message box
+  with answers named for the work (`answerLabels` in `components/taskAttention.ts`, `WaitingForYou` in
+  `Conversation.tsx`); the chat clone is told it cannot approve and that "ask first" is a Limits setting
+  (`ASSISTANT_PROMPT`). Home's conversation shows the latest exchange with "Earlier messages" (`latestExchangeStart`).
+  Pull request #27 (base `feat/voice-speed`, #26). Browser steps may wait 15 s
+  (`BROWSER_ACTION_TIMEOUT_MS`), Gmail's Compose was not clickable within 5 s.
+- **Voice speed and Home (branch `feat/voice-speed`, pull request #26):** speed slider in Settings, Voice; calmer, larger core
+  with rings; Stop under the core while working.
 - **Redesign "Clear desk" (merged into `main` 2026-12-18, pull request #24):** the owner approved the proposal canvas and its five
   steps (2026-12-18): colours and font (Instrument Sans replaces Space Grotesk and Inter), the rail with every place
   (`components/Rail.tsx`, `RAIL` in `core/navigation.ts`, History tabs in `core/AreaNav.tsx`), Home with Needs you

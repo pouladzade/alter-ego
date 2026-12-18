@@ -176,6 +176,9 @@ export interface SdkSessionOptions {
   cdpEndpoint: string;
 }
 
+/** How long one click, typing or screenshot may wait for the page. */
+export const BROWSER_ACTION_TIMEOUT_MS = 15_000;
+
 /** The browser tool installed with the app, always the exact version in package.json. */
 export function browserToolPath(): string {
   const manifest = createRequire(__filename).resolve('@playwright/mcp/package.json');
@@ -316,7 +319,16 @@ export function createSdkSessionFactory(options: SdkSessionOptions): SessionFact
         mcpServers: {
           playwright: {
             command: process.execPath,
-            args: [browserToolPath(), '--cdp-endpoint', options.cdpEndpoint, '--output-dir', pages],
+            args: [
+              browserToolPath(),
+              '--cdp-endpoint',
+              options.cdpEndpoint,
+              '--output-dir',
+              pages,
+              // Heavy pages such as Gmail need more than the default 5 seconds before a button can be clicked.
+              '--timeout-action',
+              String(BROWSER_ACTION_TIMEOUT_MS),
+            ],
           },
           alterego: createSdkMcpServer({ name: 'alterego', tools: [report] }),
         },

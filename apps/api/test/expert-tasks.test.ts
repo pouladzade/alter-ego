@@ -285,6 +285,21 @@ describe('a role made by the owner', () => {
     expect(prompt).toContain('name = Test Person');
   });
 
+  it('tells the agent when the owner approved exactly this task, and only then', () => {
+    const t = setup(work);
+    t.records.saveRules('*', ['Ask the owner before sending any email'], '2026-12-18');
+    const brief = createExpertBriefs(t.db, () => t.clock.now).brief(t.task);
+    const plain = buildTaskPrompt('t', brief);
+    expect(plain).not.toContain('approved exactly this task');
+    const approved = buildTaskPrompt('t', brief, '', [], '2026-12-18T03:10:00.000Z');
+    expect(approved).toContain('The owner approved exactly this task at 2026-12-18T03:10:00.000Z');
+    expect(approved).toContain('every other rule still holds');
+    // The approval comes after the rules it answers.
+    expect(approved.indexOf('approved exactly')).toBeGreaterThan(
+      approved.indexOf('Ask the owner before sending any email'),
+    );
+  });
+
   it('gets a readable id that nobody else has', () => {
     expect(roleId('Café Scout', () => false)).toBe('cafe-scout');
     expect(roleId('Jobs', (id) => id === 'jobs')).toBe('jobs-2');

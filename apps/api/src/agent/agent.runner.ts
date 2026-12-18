@@ -343,7 +343,13 @@ export class AgentRunner
       const files = await this.briefs.files(task);
       await this.prepare?.();
       session = this.factory({
-        prompt: buildTaskPrompt(taskId, this.briefs.brief(task), this.agent.profile(), files),
+        prompt: buildTaskPrompt(
+          taskId,
+          this.briefs.brief(task),
+          this.agent.profile(),
+          files,
+          task.approvedAt,
+        ),
         files,
         guard: {
           task,

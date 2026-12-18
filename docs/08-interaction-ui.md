@@ -61,8 +61,14 @@ A column beside it shows what needs the owner (unclear results, questions, appro
 actions used against the total limit, the next rest, and what finished today. Below 1100px the column moves under
 the conversation.
 With something to read, the core gets smaller and the answer gets the room; the message box never covers it.
-The whole conversation stays, with a line between two days; it opens at the newest answer, and a long task
-never pushes it away. After a restart the clone reads the last messages again, so it remembers them too.
+Home shows the latest exchange: the owner's last message and what came after it, with "Earlier messages" above
+to open the rest; a new message folds it again. The Conversation screen keeps the whole conversation, with a line
+between two days; it opens at the newest answer, and a long task never pushes it away.
+Work that waits for the owner's yes sits right above the message box: the full draft (to, subject, message, or
+what would be done) and two answers named for the work, such as "Send it" and "Don't send". The core gets smaller
+so the draft and both answers fit on one screen. Only that click approves: a yes typed into the conversation
+does not, and the clone says so and points to the buttons. "Ask me first" for a kind of work is set in the
+expert's Limits (Ask), not written as a rule; a rule in words guides the clone but never holds a task. After a restart the clone reads the last messages again, so it remembers them too.
 Answers show tables, lists and links. HTML stays text and pictures are never loaded, because a text can
 come from a website. The clone answers in a few lines and goes into detail only when asked.
 
