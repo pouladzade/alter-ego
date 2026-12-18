@@ -64,6 +64,8 @@ export interface AssistantDeps {
   logs?: Pick<LogsService, 'read'> | null;
   /** Absent when the clone has gone on by itself often enough. */
   addFollowUp?: AddFollowUp | null;
+  /** The owner's message of this turn, exactly as written; null when the turn is not the owner's. */
+  ownerWords?: string | null;
 }
 
 function withoutProfile(settings: object): Record<string, unknown> {
@@ -235,6 +237,28 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
           throw new Error(`invalid task: ${parsed.error.issues.map((i) => i.message).join('; ')}`);
         }
         return brief(agent.create(ctx, parsed.data));
+      },
+    },
+    {
+      name: 'send_owner_words',
+      writes: true,
+      description:
+        "Reply by email with your Master's words, exactly as written. Use it when the message to answer asks whether the writer deals with a person or a program, or whether AI was used, and your Master has just written the answer in the chat. The whole body is your Master's current message, taken by the app as it is: you do not write or change it. It waits for the same limits as every email.",
+      shape: {
+        to: z.string().email(),
+        subject: z.string().min(1).max(300),
+      },
+      run: (args) => {
+        const words = deps.ownerWords?.trim() ?? '';
+        if (words === '') {
+          throw new Error('your Master has not written the answer in this message; ask for it');
+        }
+        return brief(
+          agent.create(ctx, {
+            kind: 'gmail_send',
+            payload: { to: String(args['to']), subject: String(args['subject']), body: words },
+          }),
+        );
       },
     },
     {

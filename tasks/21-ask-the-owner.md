@@ -35,6 +35,14 @@ reported the task as failed, so every such form ended the application.
 8. Audit: `agent_task.question_asked`, `agent_task.question_answered` (with the answer),
    `agent_task.question_declined`. Timeline: one status line each.
 
+## In the chat
+
+When the owner asks the chat clone to answer an email that asks this question, the clone asks the owner
+in one sentence what to answer. With the owner's words it calls `send_owner_words { to, subject }`: the
+app takes the owner's message of that turn as the whole body (`ownerWords`), so the model never writes or
+changes it. "The truth" makes the clone write that it is an AI working for its Master. Added after the
+owner's first test, where the chat clone wrote the answer itself.
+
 ## Limits
 
 - One question at a time; a second `ask_master` while one waits is refused ("Wait for the answer").

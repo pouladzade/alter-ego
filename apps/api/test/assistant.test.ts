@@ -264,11 +264,40 @@ describe('assistant memory tools', () => {
     ).rejects.toThrow();
   });
 
+  it("sends the owner's own message word for word, and nothing the model wrote", async () => {
+    const { agent, runner, knowledge } = setup();
+    const words = "Hi Daniel,\n\nIt's me, Ada.  Exactly this.";
+    const send = (ownerWords: string | null): ToolSpec => {
+      const found = buildAssistantTools(OWNER, {
+        agent,
+        runner,
+        knowledge,
+        retrieval: { search: () => [] } as unknown as RetrievalService,
+        documents: { listDocuments: () => [] },
+        domains: { listGoals: () => [], listCases: () => [] },
+        ownerWords,
+      }).find((t) => t.name === 'send_owner_words');
+      if (!found) throw new Error('no send_owner_words');
+      return found;
+    };
+    await send(words).run({ to: 'daniel@example.com', subject: 'Re: Hello', body: 'ignored' });
+    const queued = agent.list(OWNER).find((t) => t.kind === 'gmail_send');
+    expect(queued?.payload).toEqual({
+      to: 'daniel@example.com',
+      subject: 'Re: Hello',
+      body: words,
+    });
+    expect(() => send(null).run({ to: 'daniel@example.com', subject: 'Re: Hello' })).toThrow(
+      /has not written the answer/,
+    );
+  });
+
   it('marks every data-changing tool as a write and leaves reads unmarked', () => {
     const { tool } = setup();
     for (const name of [
       'update_profile',
       'add_task',
+      'send_owner_words',
       'cancel_task',
       'start_runner',
       'stop_runner',

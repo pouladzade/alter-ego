@@ -13,6 +13,8 @@ All notable changes are recorded here. The format follows
 - When someone asks whether they are dealing with a person or a program, or whether AI was used, the clone asks you
   on Home and gives exactly the words you write. Without an answer in 5 seconds it says truthfully that it is an AI
   working for you, and the application goes on. "Don't answer" sends nothing and ends the task.
+  In the chat, when you ask it to answer such an email, it asks you what to say and sends your next message word
+  for word; the app copies it, the clone does not retype it.
 - Your clone knows who it is: your digital clone, made by you, serving you alone, calling you Master; loyal,
   calm and direct. It reads this before everything it says and does, and the browser agent knows whose hands it
   is. You can rewrite it under About you ("Who your clone is").

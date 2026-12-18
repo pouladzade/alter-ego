@@ -174,6 +174,8 @@ export class AssistantService {
             ? (taskIds, what) =>
                 this.followUps?.add({ taskIds, what, step: step + 1 }, new Date().toISOString())
             : null,
+        // Only a message the owner wrote can be sent as the owner's own words.
+        ownerWords: step === 0 ? message : null,
       }).map((spec) =>
         spec.writes
           ? {
