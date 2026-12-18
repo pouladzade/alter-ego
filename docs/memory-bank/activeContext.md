@@ -5,6 +5,13 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-18)
 
+- **Roadmap wave 1 (branch `feat/roadmap-wave-1`, local, on `fix/approved-tasks`; owner 2026-12-18: "start the
+  others", shopping postponed, Cline DeepSeek workers under review):** specs `tasks/16` to `tasks/19`. Built and
+  reviewed: checks that remember (server, `apps/api/src/news/`, migration 20; the Home panel is next and is built by
+  the lead), whole-page search (`cutPassages`, `PassageBackfillService`, one-transaction `replacePassage`), the Linux
+  look (`apps/api/src/system/`, chat tool `system_look`). Running: encrypted objects and keys (`tasks/19`, library
+  only). Open: whether the Gmail page gives a stable link per message (needs one real look by the owner); the
+  Documents page redesign waits for the owner's yes.
 - **Approved tasks and the sending agent (branch `fix/approved-tasks`, on top of `feat/voice-speed`):** an
   email to a provider failed three times (2026-12-18). A rule in words ("ask before sending any email") made the
   agent stop, and it never learned of the owner's yes: the task prompt now states `approvedAt`
