@@ -12,6 +12,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   total limit as a sentence with the day's pace (`dayPace` in `experts/limits.ts`). Checked in a browser on a
   throwaway copy with made-up data, light, dark, 1024px and phone. Not yet: Documents, Cases and Access in the new
   look. Spec in [08](../08-interaction-ui.md), screens in `design/cortex/screens.md`.
+  Follow-up the owner asked for and approved ("perfect", 2026-12-18): the rail hides and its groups fold (both
+  remembered, `core/railState.ts`), every link and header control has help on hover and keyboard focus
+  (`components/TipLayer.tsx`, `data-tip`), and Cases, Earlier chats, Activity and Access left the rail for Settings,
+  Older pages (`OLDER_SCREENS`). Header and Home were brought closer to the design canvas. Installed on the laptop.
 - **Design skills (branch `docs/design-skills`, local):** taste, frontend design, web design guidelines and the
   DESIGN.md library are installed for design work ([10](../10-engineering.md), Design and frontend work).
 - **Release 0.3.0 (2026-12-17):** the owner approved publishing everything since 0.2.0 (the local branches up to
