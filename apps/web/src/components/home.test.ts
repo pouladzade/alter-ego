@@ -17,6 +17,16 @@ function event(overrides: Partial<AgentEvent>): AgentEvent {
 }
 
 describe('conversationOf', () => {
+  it('starts after the last new conversation', () => {
+    const talk = conversationOf([
+      event({ type: 'owner', text: 'Old question' }),
+      event({ type: 'status', text: 'New conversation.', data: { fresh: true } }),
+      event({ type: 'assistant', text: 'Old reply that came late', taskId: 't1' }),
+      event({ type: 'owner', text: 'New question' }),
+    ]);
+    expect(talk.map((e) => e.text)).toEqual(['New question']);
+  });
+
   it('keeps the talk and leaves the work out', () => {
     const talk = conversationOf([
       event({ type: 'owner', text: 'Any new mail?' }),

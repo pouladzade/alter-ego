@@ -63,6 +63,11 @@ export function sendAgentChat(message: string, via?: 'typed' | 'voice'): Promise
   return postJson<AgentEvent>('/api/agent/chat', via ? { message, via } : { message });
 }
 
+/** Starts a new conversation: the clone forgets the chat so far, its memory stays. */
+export function startNewConversation(): Promise<AgentEvent> {
+  return postJson<AgentEvent>('/api/agent/chat/new', {});
+}
+
 export interface RunnerStatus {
   state: 'idle' | 'running' | 'stopping';
   taskId: string | null;

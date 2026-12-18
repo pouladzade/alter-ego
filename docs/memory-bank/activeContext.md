@@ -11,6 +11,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
   2026-12-18 is the same stored character plus how it works in the browser (one identity, owned by the owner). Owner asked
   that it never reveal it is software; built instead: it never mentions it by itself, and a sincere question waits
   for the owner (it does not lie).
+- **New conversation (2026-12-18):** `POST /api/agent/chat/new` records a status event with `data.fresh`;
+  `AssistantService` drops its session and replays nothing before the latest mark, also after a restart
+  (`AgentEventRepository.latestFreshStart`). The web conversation starts after the mark (`freshStart`). Error events
+  get neutral words for provider names (`withNeutralNames`).
 - **Questions only the owner answers (2026-12-18, `tasks/21-ask-the-owner.md`):** browser tool `ask_master`; the
   question lives in memory in `AgentService` (`ask`, `answerQuestion`, `declineQuestion`, `dropQuestion`) and shows
   on the task as `question`. Home shows a card above the message box (`TaskAttention` -> `QuestionCard`). The owner's

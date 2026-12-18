@@ -6,7 +6,17 @@ import type { AgentEvent } from '@alter-ego/shared';
  * conversation; only the end of the assistant itself is shown as an error.
  */
 export function conversationOf(events: readonly AgentEvent[]): AgentEvent[] {
-  return events.filter(isTalk);
+  const fresh = freshStart(events);
+  return events.filter((event) => event.id > fresh && isTalk(event));
+}
+
+/** Where the owner last started a new conversation; what came before is not shown. 0 when never. */
+export function freshStart(events: readonly AgentEvent[]): number {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (event?.type === 'status' && event.data?.['fresh'] === true) return event.id;
+  }
+  return 0;
 }
 
 /** Where the latest exchange starts: the owner's last message, or the start when there is none. */

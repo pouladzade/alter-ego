@@ -1,7 +1,7 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import type { AgentEvent } from '@alter-ego/shared';
-import { sendAgentChat } from '../api/agent';
+import { sendAgentChat, startNewConversation } from '../api/agent';
 import { useCore } from '../core/CoreContext';
 import { useSpokenReplies } from '../voice/useSpokenReplies';
 import { VoiceDock } from '../voice/VoiceDock';
@@ -102,6 +102,20 @@ export function Conversation({
     }
   };
 
+  const [starting, setStarting] = useState(false);
+  const startOver = async (): Promise<void> => {
+    setStarting(true);
+    setProblem(null);
+    try {
+      await startNewConversation();
+      setCount(PAGE);
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : String(err));
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -179,7 +193,20 @@ export function Conversation({
           {sending ? 'Sending' : 'Send'}
         </button>
       </form>
-      <p className="talk-hint">Press Ctrl+Alt+Space anywhere to talk.</p>
+      <div className="talk-foot">
+        <p className="talk-hint">Press Ctrl+Alt+Space anywhere to talk.</p>
+        {talk.length > 0 && (
+          <button
+            type="button"
+            className="btn talk-new"
+            disabled={starting}
+            onClick={() => void startOver()}
+            data-tip="The clone forgets this chat. What it saved in Memory stays."
+          >
+            New conversation
+          </button>
+        )}
+      </div>
       {problem && (
         <p className="talk-problem" role="alert">
           {problem}

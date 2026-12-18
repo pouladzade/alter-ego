@@ -12,7 +12,7 @@ import type {
   UpdateAgentSettingsInput,
 } from '@alter-ego/shared';
 import { SUBMISSION_KINDS, characterText } from '@alter-ego/shared';
-import { withoutProviderNames } from './provider-filter';
+import { withNeutralNames, withoutProviderNames } from './provider-filter';
 import type { EffectTarget, LedgerRow } from '@alter-ego/storage';
 import {
   AgentEventRepository,
@@ -410,7 +410,7 @@ export class AgentService {
       taskId: options.taskId ?? null,
       type,
       // The clone never names the technology it runs on (AGENTS.md).
-      text: type === 'assistant' ? withoutProviderNames(text) : text,
+      text: shownText(type, text),
       data: options.data ?? null,
       at: this.clock().toISOString(),
     });
@@ -505,6 +505,19 @@ export class AgentService {
   identity(): string {
     const settings = this.tasks.getSettings();
     return characterText(settings.character, settings.profile);
+  }
+
+  /** The owner starts a new conversation: nothing said before it carries over, also after a restart. */
+  markFreshStart(ctx: AuthorizationContext): AgentEvent {
+    requireOwner(ctx);
+    return this.recordEvent('status', 'New conversation. Nothing said before carries over.', {
+      data: { fresh: true },
+    });
+  }
+
+  /** Where the current conversation starts; 0 when the owner never started a new one. */
+  freshStartId(): number {
+    return this.events.latestFreshStart();
   }
 
   /** Internal: highest event id so far. */
@@ -839,7 +852,13 @@ export class AgentService {
 
 /** A reply saved before the provider filter existed is shown and replayed without the names too. */
 function cleaned(event: AgentEvent): AgentEvent {
-  if (event.type !== 'assistant') return event;
-  const text = withoutProviderNames(event.text);
+  const text = shownText(event.type, event.text);
   return text === event.text ? event : { ...event, text };
+}
+
+/** The clone's words lose any sentence naming the technology; error lines get neutral words. */
+function shownText(type: AgentEvent['type'], text: string): string {
+  if (type === 'assistant') return withoutProviderNames(text);
+  if (type === 'error') return withNeutralNames(text);
+  return text;
 }

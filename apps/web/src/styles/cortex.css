@@ -960,6 +960,21 @@
   border-radius: 12px;
 }
 
+/* Under the message box: the key to talk, and a way to start the chat over. */
+.talk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.talk-new {
+  min-height: 32px;
+  padding-block: 0;
+  font-size: var(--text-xs);
+}
+
 .talk-hint {
   margin: 0;
   text-align: center;
@@ -1653,6 +1668,10 @@ input:-webkit-autofill:focus {
 
   .talk-hint {
     display: none;
+  }
+
+  .talk-new {
+    min-height: var(--touch-target);
   }
 }
 

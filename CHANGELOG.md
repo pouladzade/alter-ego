@@ -8,6 +8,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- "New conversation" under the message box: the clone forgets the chat so far and starts over, also after a restart.
+  What it saved in Memory stays, and History keeps every message.
 - When someone asks whether they are dealing with a person or a program, or whether AI was used, the clone asks you
   on Home and gives exactly the words you write. Without an answer in 5 seconds it says truthfully that it is an AI
   working for you, and the application goes on. "Don't answer" sends nothing and ends the task.
@@ -15,7 +17,8 @@ All notable changes are recorded here. The format follows
   calm and direct. It reads this before everything it says and does, and the browser agent knows whose hands it
   is. You can rewrite it under About you ("Who your clone is").
 - Your clone never names the technology it runs on. If a reply names one anyway, that sentence is left out before
-  you see or hear it, and older replies are shown the same way. A rewritten character starts a fresh conversation.
+  you see or hear it, and older replies are shown the same way. Error lines say "the model" instead. A rewritten
+  character starts a fresh conversation.
 - The browser agent is the same clone as the chat: it reads the character you keep under About you, so a change
   there reaches applications and emails too.
 - Home gives the conversation more room: while you talk, the core is smaller and higher, its status line is

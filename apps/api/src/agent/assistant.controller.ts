@@ -23,4 +23,10 @@ export class AssistantController {
       input.data.via,
     );
   }
+
+  /** Starts a new conversation: the clone forgets the chat so far. Its memory stays. */
+  @Post('chat/new')
+  newConversation(@Req() req: AuthenticatedRequest): AgentEvent {
+    return this.assistant.newConversation(ownerContextFor(req, 'agent.chat.new'));
+  }
 }

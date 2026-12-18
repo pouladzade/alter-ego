@@ -3,6 +3,7 @@ import {
   FILTERED_REPLY,
   NEVER_NAME_TECHNOLOGY,
   namesProvider,
+  withNeutralNames,
   withoutProviderNames,
 } from '../src/agent/provider-filter';
 import { promptWith } from '../src/agent/assistant-turn';
@@ -59,5 +60,14 @@ describe('provider filter', () => {
   it('puts the rule in the prompt even with a custom character', () => {
     expect(promptWith([], 'I am a pirate.')).toContain(NEVER_NAME_TECHNOLOGY);
     expect(namesProvider(NEVER_NAME_TECHNOLOGY)).toBe(false);
+  });
+
+  it('keeps error lines readable with neutral words', () => {
+    expect(withNeutralNames('Assistant failed: Claude Code process exited with code 1')).toBe(
+      'Assistant failed: the model process exited with code 1',
+    );
+    expect(withNeutralNames("Anthropic's API is overloaded.")).toBe('the provider is overloaded.');
+    expect(namesProvider(withNeutralNames('Claude Code was not found.'))).toBe(false);
+    expect(withNeutralNames('Claude Martin wrote back.')).toBe('Claude Martin wrote back.');
   });
 });

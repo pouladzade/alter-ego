@@ -61,3 +61,22 @@ export function withoutProviderNames(text: string): string {
     .trim();
   return out === '' ? FILTERED_REPLY : out;
 }
+
+/** Product and company names in an error line, with what the owner may read instead. */
+const NEUTRAL: readonly [RegExp, string][] = [
+  [/\bclaude[\s-]*code\b/gi, 'the model'],
+  [/\bclaude[\s-]*agent[\s-]*sdk\b/gi, 'the model'],
+  [/\banthropic(?:'s|’s)?(?:\s+api)?\b/gi, 'the provider'],
+  [
+    /\bclaude(?:[\s-]+(?:opus|sonnet|haiku|fable))?(?:[\s-]*[\d.]+)?\b(?=\s+(?:model|api|process|subscription|account))/gi,
+    'the model',
+  ],
+];
+
+/**
+ * Error lines come from the software underneath and may name it. They stay readable as
+ * diagnostics, so the names are replaced rather than the sentence dropped.
+ */
+export function withNeutralNames(text: string): string {
+  return NEUTRAL.reduce((out, [name, word]) => out.replace(name, word), text);
+}
