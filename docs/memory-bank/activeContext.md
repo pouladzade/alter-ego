@@ -128,8 +128,10 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 - **Open work is on the private board** ([alter-ego](https://github.com/users/pouladzade/projects/1), created 2026-12-17, 25 drafts). This file
   keeps no task list ([25](../25-backlog-practice.md)).
 - **Architecture review findings** about limits, repeats, Stop and backups are closed
-  ([20](../20-browser-agent.md)). Still open: text after the first 512 tokens of a page is invisible to
-  search by meaning.
+  ([20](../20-browser-agent.md)). The long-standing search gap — text after the first 512 tokens of a
+  page was invisible to search by meaning — is closed by short passages on upload, a one-time backfill
+  for existing long passages, and dropping question words from keyword queries
+  ([24](../24-embeddings-plan.md), task 17 on `feat/search-whole-page`).
 - **In use:** the owner's agent already applies to LinkedIn jobs with the CV. No change may
   interrupt that ([20](../20-browser-agent.md), [27](../27-expert-platform.md)).
 - **All documents were reviewed together on 2026-12-17** and made consistent: one home per topic

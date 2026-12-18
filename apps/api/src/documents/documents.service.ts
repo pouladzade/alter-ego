@@ -4,6 +4,7 @@ import type { DocumentSummary, VaultFileDetail } from '@alter-ego/shared';
 import {
   VaultRepository,
   VaultStore,
+  cutPassages,
   extractText,
   isAllowedMimeType,
   isAllowedExtension,
@@ -87,15 +88,17 @@ export class DocumentsService {
     const documentId = this.vault.createDocument(version.id, input.mimeType);
     for (const page of result.pages) {
       this.vault.addPage(documentId, page.pageNo, contentHashFor(page.text));
-      this.vault.addPassage({
-        documentId,
-        vaultFileVersionId: version.id,
-        pageNo: page.pageNo,
-        startOffset: 0,
-        endOffset: page.text.length,
-        text: page.text,
-        textHash: contentHashFor(page.text),
-      });
+      for (const passage of cutPassages(page.text)) {
+        this.vault.addPassage({
+          documentId,
+          vaultFileVersionId: version.id,
+          pageNo: page.pageNo,
+          startOffset: passage.startOffset,
+          endOffset: passage.endOffset,
+          text: passage.text,
+          textHash: contentHashFor(passage.text),
+        });
+      }
     }
     this.vault.updateIngestionJob(jobId, 'completed');
 

@@ -39,6 +39,7 @@ export * from './repositories/provider.repository';
 export * from './vault/limits';
 export * from './vault/vault-store';
 export * from './extraction/text-extractor';
+export * from './extraction/passages';
 export * from './vector/vector-search-adapter';
 export * from './operations/backup';
 export * from './operations/update-backup';

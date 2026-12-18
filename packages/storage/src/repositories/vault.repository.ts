@@ -6,6 +6,7 @@ import type {
 } from '@alter-ego/shared';
 import type { DatabaseConnection } from '../database';
 import { newId } from '../id';
+import { LONG_PASSAGE_MIN_CHARS } from '../extraction/passages';
 
 interface VaultFileRow {
   id: string;
@@ -63,6 +64,41 @@ function toVersion(row: VaultFileVersionRow): VaultFileVersion {
     origin: row.origin,
     sourceUrl: row.source_url,
     createdAt: row.created_at,
+  };
+}
+
+interface PassageRow {
+  id: string;
+  document_id: string;
+  vault_file_version_id: string;
+  page_no: number;
+  start_offset: number;
+  end_offset: number;
+  text: string;
+  text_hash: string;
+}
+
+export interface PassageRecord {
+  id: string;
+  documentId: string;
+  vaultFileVersionId: string;
+  pageNo: number;
+  startOffset: number;
+  endOffset: number;
+  text: string;
+  textHash: string;
+}
+
+function toPassageRecord(row: PassageRow): PassageRecord {
+  return {
+    id: row.id,
+    documentId: row.document_id,
+    vaultFileVersionId: row.vault_file_version_id,
+    pageNo: row.page_no,
+    startOffset: row.start_offset,
+    endOffset: row.end_offset,
+    text: row.text,
+    textHash: row.text_hash,
   };
 }
 
@@ -340,6 +376,79 @@ export class VaultRepository {
       .prepare('SELECT id, text, text_hash FROM passage WHERE id = ?')
       .get(passageId) as { id: string; text: string; text_hash: string } | undefined;
     return row ? { id: row.id, text: row.text, textHash: row.text_hash } : null;
+  }
+
+  /**
+   * Live passages that could still be over the short-passage limit. The length
+   * filter is only a cheap lower bound; callers decide with the same word-count
+   * rule the upload pipeline uses.
+   */
+  listLongPassages(): PassageRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT p.id, p.document_id, p.vault_file_version_id, p.page_no,
+                p.start_offset, p.end_offset, p.text, p.text_hash
+         FROM passage p
+         JOIN vault_file_version vfv ON vfv.id = p.vault_file_version_id
+         JOIN vault_file vf ON vf.id = vfv.vault_file_id
+         WHERE p.invalidated_at IS NULL AND vf.deleted_at IS NULL AND length(p.text) >= ?
+         ORDER BY p.rowid`,
+      )
+      .all(LONG_PASSAGE_MIN_CHARS) as PassageRow[];
+    return rows.map(toPassageRecord);
+  }
+
+  /**
+   * Invalidates one passage exactly the way file deletion does: its FTS row is
+   * removed and its embeddings are invalidated in the same transaction, while
+   * the passage row itself stays for provenance.
+   */
+  invalidatePassage(passageId: string): void {
+    const now = new Date().toISOString();
+    const run = this.db.transaction(() => {
+      this.db
+        .prepare(
+          `INSERT INTO passage_fts (passage_fts, rowid, text)
+           SELECT 'delete', rowid, text FROM passage
+           WHERE id = ? AND invalidated_at IS NULL`,
+        )
+        .run(passageId);
+      this.db
+        .prepare('UPDATE passage SET invalidated_at = ? WHERE id = ? AND invalidated_at IS NULL')
+        .run(now, passageId);
+      this.db
+        .prepare(
+          'UPDATE passage_embedding SET invalidated_at = ? WHERE passage_id = ? AND invalidated_at IS NULL',
+        )
+        .run(now, passageId);
+    });
+    run();
+  }
+
+  /**
+   * Replaces one passage by shorter ones in a single transaction, so a crash leaves either the old
+   * passage or the new ones, never a page without any. Span offsets are relative to the old
+   * passage's text and are moved to page offsets here.
+   */
+  replacePassage(
+    passage: PassageRecord,
+    spans: readonly { startOffset: number; endOffset: number; text: string; textHash: string }[],
+  ): void {
+    const run = this.db.transaction(() => {
+      this.invalidatePassage(passage.id);
+      for (const span of spans) {
+        this.addPassage({
+          documentId: passage.documentId,
+          vaultFileVersionId: passage.vaultFileVersionId,
+          pageNo: passage.pageNo,
+          startOffset: passage.startOffset + span.startOffset,
+          endOffset: passage.startOffset + span.endOffset,
+          text: span.text,
+          textHash: span.textHash,
+        });
+      }
+    });
+    run();
   }
 
   /**
