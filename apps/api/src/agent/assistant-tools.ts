@@ -277,6 +277,35 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
       },
     },
     {
+      name: 'send_again',
+      writes: true,
+      description:
+        "Queue an email that failed or was stopped again, exactly as it was (same address, subject and text). It waits under the conversation for your Master's button and goes out on the click. Use it when your Master approves an email that was refused for lack of approval; never write the email anew for that.",
+      shape: { id: z.string() },
+      run: (args) => {
+        const id = String(args['id']);
+        const old = agent.find(ctx, id);
+        if (!old || old.kind !== 'gmail_send') throw new Error('no email task with this id');
+        if (old.status !== 'failed' && old.status !== 'cancelled') {
+          throw new Error(
+            `this email is ${old.status}; only a failed or stopped one can be sent again`,
+          );
+        }
+        const { to, subject, body } = old.payload;
+        return brief(
+          agent.create(ctx, {
+            kind: 'gmail_send',
+            payload: {
+              to: String(to),
+              subject: String(subject),
+              body: String(body),
+              askFirst: true,
+            },
+          }),
+        );
+      },
+    },
+    {
       name: 'cancel_task',
       writes: true,
       description: 'Cancel a queued task by id. Running or finished tasks cannot be cancelled.',

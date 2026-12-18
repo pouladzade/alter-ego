@@ -100,7 +100,11 @@ export class AgentController {
 
   @Post('tasks/:id/approve')
   approve(@Req() req: AuthenticatedRequest, @Param('id') id: string): AgentTask {
-    return this.agent.approve(ownerContextFor(req, 'agent.approve'), id);
+    const ctx = ownerContextFor(req, 'agent.approve');
+    const task = this.agent.approve(ctx, id);
+    // The owner's own words go out on the click, without starting the rest of the queue.
+    if (task.payload['askFirst'] === true) this.runner.startOnly(ctx, [task.id]);
+    return task;
   }
 
   @Post('tasks/:id/question/answer')

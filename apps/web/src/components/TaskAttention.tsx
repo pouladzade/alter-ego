@@ -49,7 +49,10 @@ export function TaskAttention(props: {
   const allow = (): Promise<void> =>
     run(
       () => approveAgentTask(task.id),
-      allowedNote(runner?.state === 'running' && !runner.onlyPlanned),
+      // The owner's own words go out on the click.
+      task.payload['askFirst'] === true
+        ? 'Sending now.'
+        : allowedNote(runner?.state === 'running' && !runner.onlyPlanned),
     );
   const cancel = (): Promise<void> => run(() => cancelAgentTask(task.id), 'Task cancelled.');
   const settle = (sent: boolean): Promise<void> =>

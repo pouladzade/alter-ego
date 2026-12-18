@@ -297,6 +297,20 @@ describe('assistant memory tools', () => {
     expect(agent.list(OWNER).filter((t) => t.kind === 'gmail_send')).toHaveLength(1);
     // The button releases it.
     expect(agent.approve(OWNER, queued?.id ?? '').held).toBeUndefined();
+    // A failed email goes again unchanged, waiting for the button.
+    agent.cancel(OWNER, queued?.id ?? '');
+    const again = buildAssistantTools(OWNER, {
+      agent,
+      runner,
+      knowledge,
+      retrieval: { search: () => [] } as unknown as RetrievalService,
+      documents: { listDocuments: () => [] },
+      domains: { listGoals: () => [], listCases: () => [] },
+    }).find((t) => t.name === 'send_again');
+    await again?.run({ id: queued?.id ?? '' });
+    const waiting = agent.list(OWNER).find((t) => t.kind === 'gmail_send' && t.status === 'queued');
+    expect(waiting?.payload).toEqual({ ...queued?.payload });
+    expect(waiting?.held?.kind).toBe('ask');
     expect(() => send(null).run({ to: 'daniel@example.com', subject: 'Re: Hello' })).toThrow(
       /has not written the answer/,
     );
@@ -308,6 +322,7 @@ describe('assistant memory tools', () => {
       'update_profile',
       'add_task',
       'send_owner_words',
+      'send_again',
       'cancel_task',
       'start_runner',
       'stop_runner',
