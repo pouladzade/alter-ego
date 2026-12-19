@@ -304,7 +304,7 @@ describe('SecretsService entries', () => {
     const f = makeFixture();
     try {
       await f.service.setup(OWNER, PASS);
-      const secret = 'TOPSECRET-SENTINEL-7a1c9f';
+      const secret = 'made-up bank secret 4410';
       const entry = f.service.create(OWNER, { name: 'Bank', secret });
       f.service.reveal(OWNER, entry.id);
 
