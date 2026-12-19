@@ -139,6 +139,31 @@ The checks of [29](29-checks-and-connectors.md) expose these owner-only routes, 
 Chat tool `read_news` reads one item by id as data. Its title and line are marked as text from outside
 and are never instructions; no tool starts a task because of an item.
 
+## Secrets routes (built)
+
+The vault follows the shared contract in `packages/shared/src/secrets.ts`: `GET /api/secrets` returns
+the status plus names (it works while locked); `POST /api/secrets/setup` wraps a fresh vault key with
+the owner's sign-in passphrase and returns the recovery code once; `POST /api/secrets/unlock` opens it
+with either the passphrase or the recovery code, throttled after five wrong tries; `POST /api/secrets/lock`
+locks it; `POST /api/secrets`, `PUT /api/secrets/:id` (an empty or missing `secret` keeps the stored
+one), `DELETE /api/secrets/:id` and `POST /api/secrets/:id/reveal` manage the entries, with reveal only
+while open. Every value is sealed with AES-256-GCM and bound to its row, and the audit log records only
+an entry's id and name, never a value, username, note, passphrase or recovery code.
+
+## Document record routes (built)
+
+The contract is `packages/shared/src/document-records.ts`. `GET /api/documents/types` returns the shipped
+types and sets; `GET /api/documents/records` every record of a document that is not deleted;
+`PUT /api/documents/:documentId/record` creates or replaces the record of a document (from the screen it
+is `confirmed`) and refuses an unknown type, a field the type does not have, an end date for a type that
+does not end and a period of the wrong kind; `DELETE /api/documents/:documentId/record` removes it.
+`GET /api/documents/sets/:setId/missing?period=2025` answers `{ set, period, slots: [{ label, need, have,
+missing }] }` from confirmed records, and `GET /api/documents/ending?days=90` lists confirmed records whose
+end date is within the days or past, nearest first. Saves and deletes are audited as
+`document_record.save` and `document_record.delete`. The chat has `documents_list` (with each record),
+`document_record_propose` (saved as `proposed`), `document_set_missing` and `documents_ending`; every
+`never_model` value reaches it as `(hidden)`.
+
 ## Provider adapter contract
 
 ```ts

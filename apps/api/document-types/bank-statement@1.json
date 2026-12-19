@@ -1,0 +1,8 @@
+{
+  "id": "bank-statement@1",
+  "name": "Bank statement",
+  "group": "finance",
+  "period": "month",
+  "expires": false,
+  "fields": []
+}

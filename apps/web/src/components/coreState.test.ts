@@ -80,6 +80,39 @@ describe('coreState', () => {
     expect(snapshot.mood).toBe('ready');
   });
 
+  it('leaves a failure behind once the owner starts a new conversation', () => {
+    const failed = task({
+      status: 'failed',
+      error: 'Not sent.',
+      finishedAt: new Date(NOW - 60_000).toISOString(),
+    });
+    expect(coreState(input({ tasks: [failed] })).mood).toBe('problem');
+    const mark = event({
+      type: 'status',
+      text: 'New conversation.',
+      data: { fresh: true },
+      at: new Date(NOW - 30_000).toISOString(),
+    });
+    expect(coreState(input({ tasks: [failed], events: [mark] })).mood).toBe('ready');
+  });
+
+  it('puts a question to the owner before the work of the run', () => {
+    const asked = task({
+      status: 'running',
+      question: { id: 'q', text: 'Human?', askedAt: '', until: '' },
+    });
+    const snapshot = coreState(
+      input({
+        runner: running,
+        tasks: [asked],
+        events: [event({ type: 'tool', text: 'memory_facts', taskId: 't1' })],
+      }),
+    );
+    expect(snapshot.mood).toBe('needs');
+    expect(snapshot.label).toBe('Asks you');
+    expect(snapshot.waiting).toBe(1);
+  });
+
   it('is working during a tool call and points at the area of the tool', () => {
     const snapshot = coreState(
       input({

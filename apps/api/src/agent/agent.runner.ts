@@ -11,9 +11,18 @@ import { requireOwner } from '../authorization/authorization-context';
 import { AppException } from '../errors';
 import { ExpertBriefs } from '../experts/expert-briefs';
 import { NewsService } from '../news/news.service';
-import { buildTaskPrompt } from './agent-prompt';
+import {
+  DECLINED_MESSAGE,
+  QUESTION_WAIT_MS,
+  answerMessage,
+  buildTaskPrompt,
+  noAnswerMessage,
+} from './agent-prompt';
 import type { AgentSession, SessionEvent, SessionFactory } from './agent-session';
 import { SESSION_FACTORY } from './agent-session';
+import { LOCKED_REASON, SecretMasker, fillProblem, loginsFor } from './browser-gate/secret-fill';
+import type { RecordFill, SessionLogin } from './browser-gate/secret-fill';
+import { SecretsService } from '../secrets/secrets.service';
 import { AgentService } from './agent.service';
 
 /** Opens the owner's signed-in browser before a session starts. */
@@ -113,7 +122,56 @@ export class AgentRunner
     @Optional()
     @Inject(BROWSER_PREPARE)
     private readonly prepare: (() => Promise<void>) | null = null,
+    @Optional()
+    @Inject(SecretsService)
+    private readonly secrets: Pick<
+      SecretsService,
+      'logins' | 'isOpen' | 'valueForFill' | 'recordFill' | 'lockForAlarm'
+    > | null = null,
   ) {}
+
+  /**
+   * The saved logins of this task's websites, each part with its value or why it
+   * cannot be filled. The values go to the session's secrets file and the masker only.
+   */
+  private loginsFor(hosts: readonly string[]): SessionLogin[] {
+    const vault = this.secrets;
+    if (!vault) {
+      return [];
+    }
+    const open = vault.isOpen();
+    return loginsFor(vault.logins(), hosts).flatMap((login) =>
+      (['username', 'secret'] as const).map((part): SessionLogin => {
+        const value = open ? vault.valueForFill(login.name, part) : null;
+        const problem = !open
+          ? LOCKED_REASON
+          : value === null
+            ? part === 'username'
+              ? `${login.name} has no saved user name.`
+              : `${login.name} could not be opened.`
+            : fillProblem(part, value);
+        return { ...login, part, value: problem === null ? value : null, problem };
+      }),
+    );
+  }
+
+  /** One audit row and one line in the timeline per fill; never a value. */
+  private fillRecorder(taskId: string): RecordFill | null {
+    const vault = this.secrets;
+    if (!vault) {
+      return null;
+    }
+    return ({ name, host, allowed, reason }) => {
+      vault.recordFill({ name, host, taskId, allowed, reason });
+      this.agent.recordEvent(
+        'status',
+        allowed
+          ? `Filled the saved login ${name} on ${host}.`
+          : `Did not fill the saved login ${name}: ${reason}`,
+        { taskId },
+      );
+    };
+  }
 
   onModuleInit(): void {
     const [again] = this.agent.recoverInterrupted(this.memory.get(STARTED_AGAIN_KEY));
@@ -341,21 +399,50 @@ export class AgentRunner
     this.agent.recordEvent('status', `Started ${name}.`, { taskId });
     let reported = false;
     let reminders = 0;
+    // Filled values of this task, hidden from the event log as from the model.
+    const masker = new SecretMasker();
     let usedUp: number | null = null;
     let session: AgentSession;
     const box: { session: AgentSession | null } = { session: null };
+    // The turn that asked ends without a result, and rightly so: the answer starts the next one.
+    let askingTurn = false;
+    let questionTimer: NodeJS.Timeout | null = null;
+    const endWait = (): void => {
+      if (questionTimer !== null) clearTimeout(questionTimer);
+      questionTimer = null;
+    };
     try {
       const files = await this.briefs.files(task);
       await this.prepare?.();
+      const brief = this.briefs.brief(task);
+      const logins = this.loginsFor(taskHosts(task, brief.sites));
+      // Names and sites only, once per login.
+      const named = [
+        ...new Map(logins.map((l) => [l.name, { name: l.name, site: l.site }])).values(),
+      ];
       session = this.factory({
         prompt: buildTaskPrompt(
           taskId,
-          this.briefs.brief(task),
+          brief,
           this.agent.profile(),
           files,
           task.approvedAt,
+          this.agent.identity(),
+          named,
         ),
         files,
+        logins,
+        recordFill: this.fillRecorder(taskId),
+        masker,
+        vaultOpen: () => this.secrets?.isOpen() ?? false,
+        onAlarm: () => {
+          this.secrets?.lockForAlarm(taskId);
+          this.agent.recordEvent(
+            'error',
+            'Text of this task matched a saved password. The vault is locked: look at this task before you open it again.',
+            { taskId },
+          );
+        },
         guard: {
           task,
           halted: () => {
@@ -378,10 +465,46 @@ export class AgentRunner
           release: (note) => this.agent.release(taskId, note),
           givesFile: (file, site) => this.agent.givesFile(task, file, site),
         },
-        onReport: (report) => {
+        onAsk: (raw) => {
+          const question = masker.maskText(raw);
+          if (reported || this.stopRequested) return 'This task is over. Do nothing more.';
+          // No answer in time: the clone tells the truth by itself, and the task goes on.
+          const waitUntil = (at: Date): void => {
+            endWait();
+            questionTimer = setTimeout(
+              () => {
+                questionTimer = null;
+                if (this.agent.dropQuestion(taskId, 'No answer in time: it says it is an AI.')) {
+                  box.session?.send(noAnswerMessage(question));
+                }
+              },
+              Math.max(0, at.getTime() - Date.now()),
+            );
+            questionTimer.unref();
+          };
+          const until = new Date(Date.now() + QUESTION_WAIT_MS);
+          const asked = this.agent.ask(
+            taskId,
+            question,
+            until,
+            (answer) => {
+              endWait();
+              box.session?.send(
+                answer === null ? DECLINED_MESSAGE : answerMessage(question, answer),
+              );
+            },
+            waitUntil,
+          );
+          if (asked === null) return 'A question already waits. Wait for its answer.';
+          askingTurn = true;
+          waitUntil(until);
+          return 'Your Master is asked. Do nothing now; the answer comes as a message.';
+        },
+        onReport: (said) => {
           if (reported) {
             return;
           }
+          const report = masker.mask(said);
           reported = true;
           if (report.ok) {
             const details =
@@ -440,6 +563,11 @@ export class AgentRunner
           continue;
         }
         if (event.kind === 'result' && !reported && !this.stopRequested) {
+          if (event.ok && askingTurn) {
+            askingTurn = false;
+            this.record(masker.mask(event), taskId);
+            continue;
+          }
           if (event.ok && reminders < MAX_REMINDERS) {
             reminders += 1;
             this.agent.recordEvent('status', 'It stopped without a result and was told to go on.', {
@@ -452,12 +580,14 @@ export class AgentRunner
             usedUp ??= Date.now() + SUBSCRIPTION_WAIT_MS;
           }
         }
-        this.record(event, taskId);
+        this.record(masker.mask(event), taskId);
       }
     } catch (error) {
       this.agent.recordEvent('error', `Agent session error: ${this.describe(error)}`, { taskId });
     } finally {
       clearInterval(chat);
+      endWait();
+      this.agent.dropQuestion(taskId, null);
       this.current = null;
     }
 
@@ -472,7 +602,7 @@ export class AgentRunner
       this.usedUpUntil = usedUp;
       this.agent.recordEvent(
         'assistant',
-        `Your Claude subscription is used up for now. I go on by myself at ${clockTime(new Date(usedUp))}.`,
+        `The subscription is used up for now. I go on by myself at ${clockTime(new Date(usedUp))}.`,
       );
     }
     const cutOff = this.closing
@@ -533,4 +663,18 @@ export class AgentRunner
         break;
     }
   }
+}
+
+/** The hosts of a task: its websites and the host of every link it carries. */
+export function taskHosts(task: AgentTask, sites: readonly string[]): string[] {
+  const hosts = new Set(sites.map((site) => site.toLowerCase()));
+  for (const value of Object.values(task.payload)) {
+    if (typeof value !== 'string' || !/^https:\/\//i.test(value)) continue;
+    try {
+      hosts.add(new URL(value).hostname.toLowerCase());
+    } catch {
+      // Not a link.
+    }
+  }
+  return [...hosts];
 }

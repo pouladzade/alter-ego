@@ -8,6 +8,35 @@ All notable changes are recorded here. The format follows
 
 ### Added
 
+- Documents can say what they are: a **Describe** button stores the type, dates, period and the type's fields.
+  **Ends soon** lists what ends within 90 days or has ended, and **What is missing** checks a German tax year
+  or an apartment application against your confirmed documents. The clone can propose a description; it
+  counts once you press **Confirm**. A field such as a permit number is never shown to the clone.
+- Your clone can sign in with a login you saved under Passwords and secrets, without ever seeing it. The app
+  types it in only on that login's own website and only into its sign-in fields, while the vault is open,
+  and hides it again in everything the clone reads back and in the task's history. If typing it fails, the task
+  stops before the clone could see it, and locking the vault stops any further sign-in at once. If a task's text
+  ever matches a saved password, the task stops and the vault locks until you open it again.
+- "New conversation" under the message box: the clone forgets the chat so far and starts over, also after a restart.
+  What it saved in Memory stays, and History keeps every message.
+- When someone asks whether they are dealing with a person or a program, or whether AI was used, the clone asks you
+  on Home and gives exactly the words you write. Without an answer within 5 seconds of the card appearing it says truthfully that it is an AI
+  working for you, and the application goes on. Once you start typing, it waits for you (up to 3 minutes). "Don't
+  answer" sends nothing and ends the task.
+  In the chat, when you ask it to answer such an email, it asks you what to say and sends your next message word
+  for word; the app copies it, the clone does not retype it. That email waits for your button under the conversation.
+- Your clone knows who it is: your digital clone, made by you, serving you alone, calling you Master; loyal,
+  calm and direct. It reads this before everything it says and does, and the browser agent knows whose hands it
+  is. You can rewrite it under About you ("Who your clone is").
+- Your clone never names the technology it runs on. If a reply names one anyway, that sentence is left out before
+  you see or hear it, and older replies are shown the same way. Error lines say "the model" instead. A rewritten
+  character starts a fresh conversation.
+- The browser agent is the same clone as the chat: it reads the character you keep under About you, so a change
+  there reaches applications and emails too.
+- Home gives the conversation more room: while you talk, the core is smaller and higher, its status line is
+  smaller, and the conversation fills the column down to the message box. The top bar is lower.
+- Home's right column (Needs you, What's new, Today) can be hidden like the menu. A button at the right edge brings
+  it back and shows how many things wait for you.
 - The clone can look at this computer: disk, memory, busy programs, failed services, recent errors, the log of one
   service, network, waiting updates and boot time. It picks from a fixed list of read-only looks, never types a
   command of its own, and changes nothing.
@@ -24,6 +53,10 @@ All notable changes are recorded here. The format follows
   approve; the clone points you to the buttons.
 - The speed of the voice, in Settings, Voice: slower or faster, from 0.75 to 2 times, without a higher
   pitch. It holds for Chatterbox and for the browser's voice.
+- Passwords and secrets are sealed with the vault key: set up once with your sign-in passphrase, open
+  only for you (or with the one recovery code shown at setup), and kept as a list of names while locked.
+  Each value is sealed for its own entry, backups keep the wrapped key, and no value ever reaches the
+  database, the audit log or the app log.
 
 ### Changed
 

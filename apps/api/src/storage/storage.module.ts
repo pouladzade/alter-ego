@@ -37,11 +37,15 @@ import {
   JobSourceRepository,
   ProviderRepository,
   ChecksRepository,
+  DocumentRecordRepository,
 } from '@alter-ego/storage';
 
 /** DI token for the single application-owned SQLite connection. */
 export const DATABASE = 'DATABASE';
 export type { DatabaseConnection };
+
+/** DI token for the resolved owner-only data directory. */
+export const DATA_DIR = 'DATA_DIR';
 
 /** DI token for the private vault root directory. */
 export const VAULT_ROOT = 'VAULT_ROOT';
@@ -65,6 +69,10 @@ export const VAULT_ROOT = 'VAULT_ROOT';
         chmodSync(dbPath, 0o600);
         return db;
       },
+    },
+    {
+      provide: DATA_DIR,
+      useFactory: (): string => resolveDataDir(),
     },
     {
       provide: VAULT_ROOT,
@@ -232,9 +240,16 @@ export const VAULT_ROOT = 'VAULT_ROOT';
       useFactory: (db: DatabaseConnection): ChecksRepository => new ChecksRepository(db),
       inject: [DATABASE],
     },
+    {
+      provide: DocumentRecordRepository,
+      useFactory: (db: DatabaseConnection): DocumentRecordRepository =>
+        new DocumentRecordRepository(db),
+      inject: [DATABASE],
+    },
   ],
   exports: [
     DATABASE,
+    DATA_DIR,
     VaultStore,
     EntityRepository,
     ClaimRepository,
@@ -266,6 +281,7 @@ export const VAULT_ROOT = 'VAULT_ROOT';
     JobSourceRepository,
     ProviderRepository,
     ChecksRepository,
+    DocumentRecordRepository,
   ],
 })
 export class StorageModule {}

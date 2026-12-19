@@ -1,14 +1,14 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
 import type { AgentEvent } from '@alter-ego/shared';
-import { sendAgentChat } from '../api/agent';
+import { sendAgentChat, startNewConversation } from '../api/agent';
 import { useCore } from '../core/CoreContext';
 import { useSpokenReplies } from '../voice/useSpokenReplies';
 import { VoiceDock } from '../voice/VoiceDock';
 import { conversationOf, dayLabel, latestExchangeStart } from './conversation';
 import { EventRow } from './EventRow';
 import { TaskAttention } from './TaskAttention';
-import { askingTasks } from './taskAttention';
+import { askingTasks, questionTasks } from './taskAttention';
 import { taskKindName, taskTitle } from './taskDetail';
 
 const REPLY_LIMIT_MS = 90_000;
@@ -102,6 +102,20 @@ export function Conversation({
     }
   };
 
+  const [starting, setStarting] = useState(false);
+  const startOver = async (): Promise<void> => {
+    setStarting(true);
+    setProblem(null);
+    try {
+      await startNewConversation();
+      setCount(PAGE);
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : String(err));
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -179,7 +193,20 @@ export function Conversation({
           {sending ? 'Sending' : 'Send'}
         </button>
       </form>
-      <p className="talk-hint">Press Ctrl+Alt+Space anywhere to talk.</p>
+      <div className="talk-foot">
+        <p className="talk-hint">Press Ctrl+Alt+Space anywhere to talk.</p>
+        {talk.length > 0 && (
+          <button
+            type="button"
+            className="btn talk-new"
+            disabled={starting}
+            onClick={() => void startOver()}
+            data-tip="The clone forgets this chat. What it saved in Memory stays."
+          >
+            New conversation
+          </button>
+        )}
+      </div>
       {problem && (
         <p className="talk-problem" role="alert">
           {problem}
@@ -196,9 +223,16 @@ export function Conversation({
 function WaitingForYou(): JSX.Element | null {
   const { tasks } = useCore();
   const waiting = askingTasks(tasks);
-  if (waiting.length === 0) return null;
+  const asked = questionTasks(tasks);
+  if (waiting.length === 0 && asked.length === 0) return null;
   return (
-    <section className="talk-waiting" aria-label="Waiting for your yes">
+    <section className="talk-waiting" aria-label="Waiting for you">
+      {asked.map((task) => (
+        <article key={task.id} className="talk-waiting-card" data-question="">
+          <h2 className="talk-waiting-title">Asks you: {taskTitle(task) || taskKindName(task)}</h2>
+          <TaskAttention task={task} />
+        </article>
+      ))}
       {waiting.map((task) => (
         <article key={task.id} className="talk-waiting-card">
           <h2 className="talk-waiting-title">

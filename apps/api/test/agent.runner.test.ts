@@ -18,7 +18,14 @@ import { AgentService } from '../src/agent/agent.service';
 import { createExpertBriefs } from '../src/experts/expert-briefs';
 import { createExpertLimits } from '../src/experts/expert-limits';
 import { AgentRunner, nextMorning } from '../src/agent/agent.runner';
-import { buildTaskPrompt } from '../src/agent/agent-prompt';
+import {
+  DECLINED_MESSAGE,
+  QUESTION_TYPING_MS,
+  QUESTION_WAIT_MS,
+  answerMessage,
+  buildTaskPrompt,
+  noAnswerMessage,
+} from '../src/agent/agent-prompt';
 import type {
   AgentSession,
   SessionEvent,
@@ -86,7 +93,11 @@ function scripted(
 }
 
 function setup(
-  factory: (onReport: (r: ReportArg) => void, prompt: string) => AgentSession,
+  factory: (
+    onReport: (r: ReportArg) => void,
+    prompt: string,
+    request: SessionRequest,
+  ) => AgentSession,
   news?: {
     recordFinish: (taskId: string, seen: ReadonlySet<string>) => { added: number; skipped: number };
   },
@@ -106,7 +117,7 @@ function setup(
   const sessionFactory: SessionFactory = (req) => {
     prompts.push(req.prompt);
     guards.push(req.guard);
-    return factory(req.onReport, req.prompt);
+    return factory(req.onReport, req.prompt, req);
   };
   const briefs = createExpertBriefs(db, () => new Date());
   const meta = new AppMetaRepository(db);
@@ -510,6 +521,102 @@ describe('going on without being asked again', () => {
     t.guards[0]?.permit(undefined);
     await t.runner.beforeApplicationShutdown();
     expect(t.service.list(OWNER)[0]).toMatchObject({ status: 'failed', effectState: 'unknown' });
+  });
+
+  describe('a question only the owner answers', () => {
+    const QUESTION = 'Are you a human or an AI?';
+    const waiting: SessionEvent = { kind: 'result', ok: true, text: 'I wait.', costUsd: 0 };
+
+    /** The agent asks, ends its turn, and reports once a message comes back. */
+    function asking(replies: string[]) {
+      let sent: string[] = [];
+      const t = setup(
+        (onReport, _prompt, request) =>
+          scripted(async (api) => {
+            sent = api.sent;
+            replies.push(request.onAsk?.(QUESTION) ?? '');
+            replies.push(request.onAsk?.('Twice?') ?? '');
+            api.emit(waiting);
+            await until(() => api.sent.length > 0, QUESTION_WAIT_MS + 3000);
+            onReport({ ok: true, summary: 'Applied.', warning: false, details: {} });
+            api.emit(waiting);
+          }).session,
+      );
+      return { ...t, sent: () => sent };
+    }
+
+    it("gives the owner's exact words and goes on, without a reminder", async () => {
+      const replies: string[] = [];
+      const t = asking(replies);
+      const task = t.service.create(OWNER, READ);
+      t.runner.start(OWNER);
+      await until(() => t.service.find(OWNER, task.id)?.question !== undefined);
+      expect(t.service.find(OWNER, task.id)?.question?.text).toBe(QUESTION);
+      expect(replies[1]).toContain('already waits');
+
+      t.service.answerQuestion(OWNER, task.id, 'Yes, I am.  Exactly this.');
+      await until(() => t.runner.status(OWNER).state === 'idle');
+      expect(t.sent()).toEqual([answerMessage(QUESTION, 'Yes, I am.  Exactly this.')]);
+      const done = t.service.find(OWNER, task.id);
+      expect(done?.status).toBe('succeeded');
+      expect(done?.question).toBeUndefined();
+      expect(() => t.service.answerQuestion(OWNER, task.id, 'Again')).toThrow(/no question/);
+    });
+
+    it('sends nothing when the owner does not answer', async () => {
+      const t = asking([]);
+      const task = t.service.create(OWNER, READ);
+      t.runner.start(OWNER);
+      await until(() => t.service.find(OWNER, task.id)?.question !== undefined);
+      t.service.declineQuestion(OWNER, task.id);
+      await until(() => t.runner.status(OWNER).state === 'idle');
+      expect(t.sent()).toEqual([DECLINED_MESSAGE]);
+    });
+
+    it(
+      'counts from when the owner sees it, and waits while the owner types',
+      async () => {
+        const t = asking([]);
+        const task = t.service.create(OWNER, READ);
+        t.runner.start(OWNER);
+        await until(() => t.service.find(OWNER, task.id)?.question !== undefined);
+        const asked = Date.parse(t.service.find(OWNER, task.id)?.question?.until ?? '');
+        await new Promise((r) => setTimeout(r, 1000));
+        const seen = t.service.holdQuestion(OWNER, task.id, false).question;
+        expect(Date.parse(seen?.until ?? '')).toBeGreaterThan(asked + 500);
+        // Seeing it again gives no more time.
+        expect(t.service.holdQuestion(OWNER, task.id, false).question?.until).toBe(seen?.until);
+        const typing = t.service.holdQuestion(OWNER, task.id, true).question;
+        expect(typing?.typing).toBe(true);
+        expect(Date.parse(typing?.until ?? '') - Date.now()).toBeGreaterThan(
+          QUESTION_TYPING_MS - 5000,
+        );
+        // Past the short wait, the question still waits for the owner.
+        await new Promise((r) => setTimeout(r, QUESTION_WAIT_MS + 1000));
+        expect(t.service.find(OWNER, task.id)?.question).toBeDefined();
+        t.service.answerQuestion(OWNER, task.id, 'My own words.');
+        await until(() => t.runner.status(OWNER).state === 'idle');
+        expect(t.sent()).toEqual([answerMessage(QUESTION, 'My own words.')]);
+      },
+      QUESTION_WAIT_MS + 8000,
+    );
+
+    it(
+      'says truthfully that it is an AI when no answer comes in time',
+      async () => {
+        const t = asking([]);
+        const task = t.service.create(OWNER, READ);
+        t.runner.start(OWNER);
+        await until(() => t.runner.status(OWNER).state === 'idle', QUESTION_WAIT_MS + 4000);
+        expect(t.sent()).toEqual([noAnswerMessage(QUESTION)]);
+        expect(noAnswerMessage(QUESTION)).toContain('you are an AI working for your Master');
+        expect(t.service.find(OWNER, task.id)?.status).toBe('succeeded');
+        expect(t.service.listEvents(OWNER).map((e) => e.text)).toContain(
+          'No answer in time: it says it is an AI.',
+        );
+      },
+      QUESTION_WAIT_MS + 6000,
+    );
   });
 
   it('tells an agent that stops too early to go on, twice at most', async () => {

@@ -65,6 +65,8 @@ export const gmailSendPayloadSchema = z.object({
   to: z.string().email(),
   subject: z.string().min(1).max(300),
   body: z.string().min(1).max(20_000),
+  /** The owner's own words: it waits for the owner's button even where the limit lets email go alone. */
+  askFirst: z.boolean().optional(),
 });
 
 /** What an `expert_task` holds. The input was checked against the form of the expert. */
@@ -111,7 +113,29 @@ export const agentTaskSchema = z.object({
       sentence: z.string(),
     })
     .optional(),
+  /** A question of the running task that only the owner answers; absent when none waits. */
+  question: z
+    .object({
+      id: z.string(),
+      /** The exact words on the page. They come from a website: show them as plain text. */
+      text: z.string(),
+      askedAt: z.string(),
+      /** When the clone answers by itself that it is an AI. */
+      until: z.string(),
+      /** The owner is writing the answer; the clone waits for it. */
+      typing: z.boolean().optional(),
+    })
+    .optional(),
 });
+
+/** POST /api/agent/tasks/:id/question/answer: sent exactly as written. */
+export const answerTaskQuestionInputSchema = z.object({
+  answer: z.string().trim().min(1, 'Write your answer.').max(4000, 'The answer is too long.'),
+});
+export type AnswerTaskQuestionInput = z.infer<typeof answerTaskQuestionInputSchema>;
+
+/** POST /api/agent/tasks/:id/question/hold: the owner sees the question, or is typing. */
+export const holdTaskQuestionInputSchema = z.object({ typing: z.boolean() });
 /** How an `expert_task` is shown; the server takes it from the expert's files. */
 export interface TaskAbout {
   expert: string;
@@ -135,6 +159,8 @@ export const agentSettingsSchema = z.object({
   breakMinutes: z.number().int().min(0).max(240),
   /** Standing answers the agent uses to fill forms (work permit, start date, languages...). */
   profile: z.string().max(8000),
+  /** Who the clone is, as the owner edited it; empty means the default character. */
+  character: z.string().max(4000),
   updatedAt: z.string(),
 });
 export type AgentSettings = z.infer<typeof agentSettingsSchema>;
@@ -147,6 +173,7 @@ export const updateAgentSettingsInputSchema = z
     breakAfter: z.number().int().min(1).max(100),
     breakMinutes: z.number().int().min(0).max(240),
     profile: z.string().max(8000),
+    character: z.string().max(4000),
   })
   .partial();
 export type UpdateAgentSettingsInput = z.infer<typeof updateAgentSettingsInputSchema>;

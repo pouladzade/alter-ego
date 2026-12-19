@@ -118,6 +118,17 @@ export class AgentEventRepository {
     return rows.reverse().map(toEvent);
   }
 
+  /** Where the owner last started a new conversation with the clone; 0 when never. */
+  latestFreshStart(): number {
+    const row = this.db
+      .prepare(
+        `SELECT MAX(id) AS id FROM agent_event
+         WHERE type = 'status' AND task_id IS NULL AND json_extract(data, '$.fresh') = 1`,
+      )
+      .get() as { id: number | null } | undefined;
+    return row?.id ?? 0;
+  }
+
   /** Highest event id recorded so far; 0 when the log is empty. */
   latestId(): number {
     const row = this.db.prepare('SELECT MAX(id) AS id FROM agent_event').get() as

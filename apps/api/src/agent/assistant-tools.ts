@@ -3,6 +3,7 @@ import type {
   AgentSettings,
   AgentTask,
   Claim,
+  DocumentRecord,
   LogLevel,
   LogSource,
   UpdateAgentSettingsInput,
@@ -18,6 +19,8 @@ import type { AuthorizationContext } from '../authorization/authorization-contex
 import type { AgentRunner } from './agent.runner';
 import type { AgentService } from './agent.service';
 import type { DocumentsService } from '../documents/documents.service';
+import type { DocumentRecordsService } from '../document-records/document-records.service';
+import { buildDocumentRecordTools } from './document-record-tools';
 import type { DomainsService } from '../domains/domains.service';
 import type { KnowledgeService } from '../knowledge/knowledge.service';
 import type { ExpertsForChat } from './expert-tools';
@@ -54,6 +57,11 @@ export interface AssistantDeps {
   >;
   retrieval: Pick<RetrievalService, 'search'>;
   documents: Pick<DocumentsService, 'listDocuments'>;
+  /** Absent where records are not wired, such as the clone test. */
+  records?: Pick<
+    DocumentRecordsService,
+    'recordsForModel' | 'forModel' | 'save' | 'missing' | 'ending'
+  > | null;
   domains: Pick<DomainsService, 'listGoals' | 'listCases'>;
   /** Absent where no expert can be started, such as the clone test. */
   experts?: ExpertsForChat | null;
@@ -64,6 +72,8 @@ export interface AssistantDeps {
   logs?: Pick<LogsService, 'read'> | null;
   /** Absent when the clone has gone on by itself often enough. */
   addFollowUp?: AddFollowUp | null;
+  /** The owner's message of this turn, exactly as written; null when the turn is not the owner's. */
+  ownerWords?: string | null;
 }
 
 function withoutProfile(settings: object): Record<string, unknown> {
@@ -182,6 +192,7 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
     ...(deps.addFollowUp ? [followUpTool(ctx, agent, deps.addFollowUp)] : []),
     ...(deps.problems ? [problemsTool(ctx, deps.problems)] : []),
     ...(deps.logs ? [logTool(ctx, deps.logs)] : []),
+    ...(deps.records ? buildDocumentRecordTools(ctx, deps.records) : []),
     {
       name: 'get_profile',
       description: "Read the owner's standing answers (work permit, languages, salary, ...).",
@@ -235,6 +246,72 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
           throw new Error(`invalid task: ${parsed.error.issues.map((i) => i.message).join('; ')}`);
         }
         return brief(agent.create(ctx, parsed.data));
+      },
+    },
+    {
+      name: 'send_owner_words',
+      writes: true,
+      description:
+        "Reply by email with your Master's words, exactly as written. Use it when the message to answer asks whether the writer deals with a person or a program, or whether AI was used, and your Master has just written the answer in the chat. The whole body is your Master's current message, taken by the app as it is: you do not write or change it. The email then waits under the conversation for your Master's button. Call it once per answer, never for a message such as yes, send it or I approved it.",
+      shape: {
+        to: z.string().email(),
+        subject: z.string().min(1).max(300),
+      },
+      run: (args) => {
+        const words = deps.ownerWords?.trim() ?? '';
+        if (words === '') {
+          throw new Error('your Master has not written the answer in this message; ask for it');
+        }
+        const to = String(args['to']);
+        const waiting = agent
+          .list(ctx)
+          .find(
+            (t) =>
+              t.kind === 'gmail_send' &&
+              t.status === 'queued' &&
+              t.payload['askFirst'] === true &&
+              t.payload['to'] === to,
+          );
+        if (waiting) {
+          throw new Error(
+            "your Master's words to this person already wait for the button under the conversation; send nothing new",
+          );
+        }
+        return brief(
+          agent.create(ctx, {
+            kind: 'gmail_send',
+            payload: { to, subject: String(args['subject']), body: words, askFirst: true },
+          }),
+        );
+      },
+    },
+    {
+      name: 'send_again',
+      writes: true,
+      description:
+        "Queue an email that failed or was stopped again, exactly as it was (same address, subject and text). It waits under the conversation for your Master's button and goes out on the click. Use it when your Master approves an email that was refused for lack of approval; never write the email anew for that.",
+      shape: { id: z.string() },
+      run: (args) => {
+        const id = String(args['id']);
+        const old = agent.find(ctx, id);
+        if (!old || old.kind !== 'gmail_send') throw new Error('no email task with this id');
+        if (old.status !== 'failed' && old.status !== 'cancelled') {
+          throw new Error(
+            `this email is ${old.status}; only a failed or stopped one can be sent again`,
+          );
+        }
+        const { to, subject, body } = old.payload;
+        return brief(
+          agent.create(ctx, {
+            kind: 'gmail_send',
+            payload: {
+              to: String(to),
+              subject: String(subject),
+              body: String(body),
+              askFirst: true,
+            },
+          }),
+        );
       },
     },
     {
@@ -349,9 +426,16 @@ export function buildAssistantTools(ctx: AuthorizationContext, deps: AssistantDe
     },
     {
       name: 'documents_list',
-      description: "List the documents in the owner's vault.",
+      description:
+        "List the documents in the owner's vault, each with its record (type, dates, fields) when it has one. A value shown as (hidden) is never given to you.",
       shape: {},
-      run: () => documents.listDocuments(ctx).slice(0, 100),
+      run: () => {
+        const byDocument = deps.records?.recordsForModel(ctx) ?? new Map<string, DocumentRecord>();
+        return documents
+          .listDocuments(ctx)
+          .slice(0, 100)
+          .map((doc) => ({ ...doc, record: byDocument.get(doc.id) ?? null }));
+      },
     },
     {
       name: 'goals_list',

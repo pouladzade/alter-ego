@@ -1,0 +1,8 @@
+{
+  "id": "de.tax-return@1",
+  "name": "Tax return",
+  "group": "tax",
+  "period": "year",
+  "expires": false,
+  "fields": []
+}

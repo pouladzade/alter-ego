@@ -264,11 +264,65 @@ describe('assistant memory tools', () => {
     ).rejects.toThrow();
   });
 
+  it("sends the owner's own message word for word, and nothing the model wrote", async () => {
+    const { agent, runner, knowledge } = setup();
+    const words = "Hi Daniel,\n\nIt's me, Ada.  Exactly this.";
+    const send = (ownerWords: string | null): ToolSpec => {
+      const found = buildAssistantTools(OWNER, {
+        agent,
+        runner,
+        knowledge,
+        retrieval: { search: () => [] } as unknown as RetrievalService,
+        documents: { listDocuments: () => [] },
+        domains: { listGoals: () => [], listCases: () => [] },
+        ownerWords,
+      }).find((t) => t.name === 'send_owner_words');
+      if (!found) throw new Error('no send_owner_words');
+      return found;
+    };
+    await send(words).run({ to: 'daniel@example.com', subject: 'Re: Hello', body: 'ignored' });
+    const queued = agent.list(OWNER).find((t) => t.kind === 'gmail_send');
+    expect(queued?.payload).toEqual({
+      to: 'daniel@example.com',
+      subject: 'Re: Hello',
+      body: words,
+      askFirst: true,
+    });
+    // It waits for the owner's button, even though email may go alone under the limits.
+    expect(queued?.held?.kind).toBe('ask');
+    // "I approved it" never becomes a second email.
+    expect(() =>
+      send('I approved it').run({ to: 'daniel@example.com', subject: 'Re: Hello' }),
+    ).toThrow(/already wait for the button/);
+    expect(agent.list(OWNER).filter((t) => t.kind === 'gmail_send')).toHaveLength(1);
+    // The button releases it.
+    expect(agent.approve(OWNER, queued?.id ?? '').held).toBeUndefined();
+    // A failed email goes again unchanged, waiting for the button.
+    agent.cancel(OWNER, queued?.id ?? '');
+    const again = buildAssistantTools(OWNER, {
+      agent,
+      runner,
+      knowledge,
+      retrieval: { search: () => [] } as unknown as RetrievalService,
+      documents: { listDocuments: () => [] },
+      domains: { listGoals: () => [], listCases: () => [] },
+    }).find((t) => t.name === 'send_again');
+    await again?.run({ id: queued?.id ?? '' });
+    const waiting = agent.list(OWNER).find((t) => t.kind === 'gmail_send' && t.status === 'queued');
+    expect(waiting?.payload).toEqual({ ...queued?.payload });
+    expect(waiting?.held?.kind).toBe('ask');
+    expect(() => send(null).run({ to: 'daniel@example.com', subject: 'Re: Hello' })).toThrow(
+      /has not written the answer/,
+    );
+  });
+
   it('marks every data-changing tool as a write and leaves reads unmarked', () => {
     const { tool } = setup();
     for (const name of [
       'update_profile',
       'add_task',
+      'send_owner_words',
+      'send_again',
       'cancel_task',
       'start_runner',
       'stop_runner',
@@ -450,6 +504,45 @@ describe('AssistantService', () => {
     expect(agent.listEvents(OWNER).find((e) => e.type === 'tool')?.text).toBe('get_profile');
   });
 
+  it('starts a new conversation on the button, and keeps it so after a restart', async () => {
+    const asked: { text: string; sessionId: string | null }[] = [];
+    const turn: TurnRunner = async function* (input) {
+      await Promise.resolve();
+      asked.push({ text: input.text, sessionId: input.sessionId });
+      yield { kind: 'session', id: 'old-session' };
+      yield { kind: 'assistant', text: 'Noted.' };
+    };
+    const { agent, assistant, db } = setup(turn);
+    assistant.send(OWNER, 'My secret plan is Example Plan');
+    await assistant.idle();
+    const mark = assistant.newConversation(OWNER);
+    expect(mark.data).toEqual({ fresh: true });
+    assistant.send(OWNER, 'What is my plan?');
+    await assistant.idle();
+    expect(asked[1]).toEqual({ text: 'What is my plan?', sessionId: null });
+
+    // The app starts again: the new conversation still begins at the mark.
+    const again = new AssistantService(
+      agent,
+      null as never,
+      turn,
+      null as never,
+      null as never,
+      null as never,
+      null as never,
+      null,
+      null,
+      null,
+      new FollowUpRepository(db),
+    );
+    again.send(OWNER, 'And now?');
+    await again.idle();
+    expect(asked[2]?.text).toContain('Owner: What is my plan?');
+    expect(asked[2]?.text).not.toContain('Example Plan');
+    const worker = { ...OWNER, principal: 'worker' } as unknown as AuthorizationContext;
+    expect(() => assistant.newConversation(worker)).toThrow();
+  });
+
   it('keeps one conversation across messages and runs turns one at a time', async () => {
     const seen: (string | null)[] = [];
     let running = 0;
@@ -479,7 +572,7 @@ describe('AssistantService', () => {
     assistant.send(OWNER, 'hello');
     await assistant.idle();
     const err = agent.listEvents(OWNER).find((e) => e.type === 'error');
-    expect(err?.text).toContain('Claude Code was not found');
+    expect(err?.text).toBe('Assistant failed: the model was not found');
   });
 
   it('rejects non-owners', () => {

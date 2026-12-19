@@ -1,6 +1,7 @@
 import type { AgentEvent, AgentTask } from '@alter-ego/shared';
 import type { RunnerStatus } from '../api/agent';
-import { askingTasks } from './taskAttention';
+import { askingTasks, questionTasks } from './taskAttention';
+import { freshStart } from './conversation';
 import { AREAS, areaForScreen, type AreaId } from '../core/navigation';
 
 /** The screens a tool can point at. */
@@ -242,11 +243,16 @@ export function unclearTasks(tasks: readonly AgentTask[] | null): number {
 
 /** Tasks a rule holds until the owner says OK. */
 export function askingCount(tasks: readonly AgentTask[] | null): number {
-  return askingTasks(tasks).length;
+  return askingTasks(tasks).length + questionTasks(tasks).length;
 }
 
 /** The newest finished task, if it failed recently. */
-function recentFailure(tasks: readonly AgentTask[], now: number): AgentTask | null {
+function recentFailure(
+  tasks: readonly AgentTask[],
+  now: number,
+  /** When the owner last started a new conversation: what failed before it is behind them. */
+  startedOver = -Infinity,
+): AgentTask | null {
   let newest: AgentTask | null = null;
   let newestAt = -Infinity;
   for (const task of tasks) {
@@ -258,7 +264,7 @@ function recentFailure(tasks: readonly AgentTask[], now: number): AgentTask | nu
     }
   }
   if (newest === null || newest.status !== 'failed') return null;
-  return now - newestAt <= FAILURE_WINDOW_MS ? newest : null;
+  return now - newestAt <= FAILURE_WINDOW_MS && newestAt > startedOver ? newest : null;
 }
 
 function waitingDetail(approvals: number, unclear: number, asking: number): string {
@@ -312,6 +318,10 @@ export function coreState(input: CoreInput): CoreSnapshot {
   if (input.voice === 'listening') return make('listening', 'The microphone is on.');
   if (input.voice === 'speaking') return make('speaking', 'A reply is read aloud.');
 
+  // A question waits only seconds, so it comes before anything the run is doing.
+  if (questionTasks(input.tasks).length > 0) {
+    return make('needs', 'Someone asks a question only you answer.', 'Asks you');
+  }
   if (input.runner.state === 'stopping') {
     return make('working', 'Waiting for the browser step to finish.', 'Stop requested');
   }
@@ -338,7 +348,8 @@ export function coreState(input: CoreInput): CoreSnapshot {
     if (age >= 0 && age <= REPLY_WAIT_MS) return make('thinking', 'Working on your message.');
   }
   if (input.tasks !== null) {
-    const failed = recentFailure(input.tasks, input.now);
+    const mark = input.events.find((event) => event.id === freshStart(input.events));
+    const failed = recentFailure(input.tasks, input.now, mark ? Date.parse(mark.at) : -Infinity);
     if (failed !== null) return make('problem', failed.error ?? 'A task failed.');
   }
   if (input.stoppedReason !== null) return make('problem', `Stopped: ${input.stoppedReason}`);

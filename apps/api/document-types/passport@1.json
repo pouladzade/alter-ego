@@ -1,0 +1,8 @@
+{
+  "id": "passport@1",
+  "name": "Passport",
+  "group": "identity",
+  "period": "none",
+  "expires": true,
+  "fields": [{ "name": "number", "label": "Number", "kind": "text", "class": "never_model" }]
+}

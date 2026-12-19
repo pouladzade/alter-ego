@@ -5,6 +5,79 @@ canonical design remains in [`../README.md`](../README.md) and its linked docs.
 
 ## Latest state (2026-12-18)
 
+- **Document records (2026-12-18, `tasks/23-document-records-and-sets.md`, Phase 4 slice 4):** table
+  `document_record` (migration 23), `DocumentRecordRepository`, `DocumentRecordsService` and
+  `DocumentRecordsController` in `apps/api/src/document-records/`, wired in `DocumentsModule`. Types and sets are JSON
+  in `apps/api/document-types/` (16) and `apps/api/document-sets/` (2), loaded by `loadDocumentCatalog` at start.
+  Chat tools in `apps/api/src/agent/document-record-tools.ts`; `forModel` turns every `never_model` value into
+  `(hidden)`. Web: `DocumentRecords.tsx` (Ends soon, What is missing, Describe form) with pure helpers in
+  `documentRecordForm.ts`. Begun by a Cline worker; finished by the lead after the ClinePass weekly limit.
+- **Saved logins in the browser (2026-12-18, `tasks/22-fill-secrets-on-their-own-site.md`, Phase 4 slice 2):**
+  built twice. The first build swapped the value in through PreToolUse `updatedInput`; an independent leak review
+  found it exploitable (faked page address, `browser_find` and Backspace oracles, unmasked failure output, a
+  throwing hook). Rebuilt on Playwright MCP 0.0.87's own `--secrets <file>`: `prepareLogins` (agent-session.ts) writes
+  the task's logins under random `LOGIN_<hex>` keys (checked with the tool's own dotenv parser, 0600, in an
+  `alter-ego-browser-keys-*` folder outside the readable session folder; `removeLeftSessions` clears crash leftovers); the gate maps a placeholder to the key, so the value
+  never passes the hooks. The tool redacts it as `<secret>KEY</secret>` in replies, errors and files; `SecretMasker`
+  turns keys into placeholders and hides whole values. Gate rules: own host or
+  subdomain, sign-in page (Sign in button, no final button), matching field label, no dialog, no frame ref; after a
+  fill no find, screenshot, editing keys, slow typing, wait-for-text or Grep; no line breaks in non-typing inputs;
+  `pageAddress` makes two address lines "unclear". A second review (2026-12-18) found four more holes, all fixed: Grep
+  on the secrets file (moved out of the readable folder); the tool's error path is not redacted (`fill("value")` in its
+  call log) and PostToolUseFailure cannot rewrite. A third review showed that closing the query inside the hook
+  drops its `continue: false` and leaves the CLI 2 s, so the fix is `tool-relay.ts`: Playwright MCP runs behind a stdio
+  relay that masks every JSON-RPC line and stderr line (values to `<secret>KEY</secret>`, form and double-JSON writings;
+  values only, never JSON keys or the initialize/tools result; errors lose call log and `<element>` previews). A fourth
+  review found that piece masking (4-character pieces, cut ends) was itself an oracle: the model types text and sees
+  which pieces get hidden. Now only whole values are masked, and after a fill only the placeholder may be typed into
+  the login's field (`filledRefs`). A fifth review found whole-value masking still answers guesses (a thousand per
+  typed text). Now `holdsSecret` in any step input sets `gate.stopReason` and the hooks end the session
+  (`continue: false`, output hidden); the relay kills the tool on a `tools/call` holding a password. A filled field
+  showing anything but its redacted key ends it too (`checkFilledFields`); PIN and passcode boxes no longer take a
+  password; errors keep only headings and their first line; the relay passes through only answers to its own
+  initialize/tools/list request ids; `--no-webmcp`. User names are not guess-checked (forms ask for the same email). A sixth review found guesses the page decodes
+  (%-encoded search URLs, letters typed one by one) and that the chat agent's `add_task` could binary-search with one
+  bit per task. Now the gate's `showsPassword` ends the session when a password key shows anywhere but the filled
+  field's own snapshot line (checked in every output, Read included, and page files), and `gate.alarm` makes the runner
+  call `SecretsService.lockForAlarm`: one bit per owner unlock. A seventh review: page files are redacted exactly only,
+  so `showsPassword` now also alarms on any writing `masker.holdsSecret` finds, and a fill reply is exempt only for its
+  `await ….fill(` code line (one key, nothing else); after an alarm a `vault-alarm` file in the data dir stops
+  `unlockAtSignIn` until the owner opens the vault on its page. An eighth review found the agent's own text was masked
+  but never checked (a guess list in its reply, readable by the chat agent via `recent_events`): `events()` now checks
+  every SDK message with `holdsSecret` before `translate`, and on a hit raises the alarm and drops it. `after()` checks
+  every string of a response (Read returns `file.content`) and the page file before any early return; `endExposed`
+  schedules the close before calling `onAlarm`, which is wrapped. A failed fill or an error with a value still returns
+  `continue: false` and closes the query on the next tick; `^` with `/m` matches after U+2028/U+2029/CR, so answers are normalized
+  and those separators refused in every input; a vault locked mid-task now stops fills (`vaultOpen`). User names are
+  masked case-insensitively; "Sign in with …" no longer counts as a sign-in button. Known limits: company websites still refuse sign-in ("needs an
+  account"); Gmail's Google sign-in page is outside a Gmail task's site.
+- **Identity (2026-12-18):** the clone had no self; every chat turn now opens with its character
+  (`packages/shared/src/character.ts`, owner-editable under About you, stored in `agent_settings.character`,
+  migration 22) and the owner's name from the answers (`name = …`). The browser agent gets `selfLine`, which since
+  2026-12-18 is the same stored character plus how it works in the browser (one identity, owned by the owner). Owner asked
+  that it never reveal it is software; built instead: it never mentions it by itself, and a sincere question waits
+  for the owner (it does not lie).
+- **New conversation (2026-12-18):** `POST /api/agent/chat/new` records a status event with `data.fresh`;
+  `AssistantService` drops its session and replays nothing before the latest mark, also after a restart
+  (`AgentEventRepository.latestFreshStart`). The web conversation starts after the mark (`freshStart`). Error events
+  get neutral words for provider names (`withNeutralNames`).
+- **Questions only the owner answers (2026-12-18, `tasks/21-ask-the-owner.md`):** browser tool `ask_master`; the
+  question lives in memory in `AgentService` (`ask`, `answerQuestion`, `declineQuestion`, `dropQuestion`) and shows
+  on the task as `question`. Home shows a card above the message box (`TaskAttention` -> `QuestionCard`). The owner's
+  text goes to the session verbatim (`answerMessage`); after `QUESTION_WAIT_MS` (5 s, owner's choice) the agent is told
+  to say truthfully it is an AI working for its Master (`noAnswerMessage`). The owner asked for a hard-coded "I am
+  human" answer; that was declined: only the owner's own typed words or the truth go out.
+- **No provider names (2026-12-18, rule in AGENTS.md and CLAUDE.md):** the clone once described itself by the
+  model and SDK it runs on. Now `apps/api/src/agent/provider-filter.ts` drops any sentence naming an AI provider or
+  model from assistant replies, on write (`recordEvent`) and on read (`listEvents`, `talkBefore`, so old replies are
+  hidden and not replayed). `NEVER_NAME_TECHNOLOGY` is in every chat prompt, even with a rewritten character; a changed
+  character starts a new session. Settings -> Model still names the tool it uses (open question to the owner).
+- **Passwords and secrets (branch `feat/secrets`, on top of `feat/roadmap-wave-1`, 2026-12-18):** Settings has a
+  "Passwords and secrets" panel. Setup uses the sign-in passphrase and shows a recovery code once; signing in opens
+  the vault, signing out locks it, a restart starts locked. Values are sealed per entry (AES-256-GCM, bound to the
+  entry id) in `vault_secret` (migration 21); backups carry the keyring. No agent or chat tool can read a value yet;
+  filling a password on its own site is the next step. Home also got more room for the conversation, a lower top
+  bar, and a hideable right column.
 - **Roadmap wave 1 (branch `feat/roadmap-wave-1`, local, on `fix/approved-tasks`; owner 2026-12-18: "start the
   others", shopping postponed, Cline DeepSeek workers under review):** specs `tasks/16` to `tasks/19`. Built and
   reviewed: checks that remember (server, `apps/api/src/news/`, migration 20; the Home panel is next and is built by

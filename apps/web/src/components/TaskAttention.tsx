@@ -1,8 +1,15 @@
-import { useState, type JSX } from 'react';
+import { useEffect, useId, useState, type JSX } from 'react';
 import type { AgentTask } from '@alter-ego/shared';
-import { approveAgentTask, cancelAgentTask, settleAgentTask } from '../api/agent';
+import {
+  answerAgentQuestion,
+  approveAgentTask,
+  cancelAgentTask,
+  declineAgentQuestion,
+  holdAgentQuestion,
+  settleAgentTask,
+} from '../api/agent';
 import { useCore } from '../core/CoreContext';
-import { allowedNote, answerLabels, attentionOf, payloadLines } from './taskAttention';
+import { allowedNote, answerLabels, attentionOf, payloadLines, secondsLeft } from './taskAttention';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -42,12 +49,32 @@ export function TaskAttention(props: {
   const allow = (): Promise<void> =>
     run(
       () => approveAgentTask(task.id),
-      allowedNote(runner?.state === 'running' && !runner.onlyPlanned),
+      // The owner's own words go out on the click.
+      task.payload['askFirst'] === true
+        ? 'Sending now.'
+        : allowedNote(runner?.state === 'running' && !runner.onlyPlanned),
     );
   const cancel = (): Promise<void> => run(() => cancelAgentTask(task.id), 'Task cancelled.');
   const settle = (sent: boolean): Promise<void> =>
     run(() => settleAgentTask(task.id, sent), 'Thank you. It is settled.');
 
+  if (attention?.kind === 'question') {
+    return (
+      <QuestionCard
+        key={task.question?.id}
+        text={attention.text}
+        until={attention.until}
+        typing={attention.typing}
+        onHold={(typing) => holdAgentQuestion(task.id, typing).then(refresh, () => undefined)}
+        busy={busy}
+        problem={problem}
+        onAnswer={(answer) =>
+          run(() => answerAgentQuestion(task.id, answer), 'Sent as you wrote it.')
+        }
+        onDecline={() => run(() => declineAgentQuestion(task.id), 'Nothing is sent.')}
+      />
+    );
+  }
   if (attention === null && note === null) return null;
   const lines = attention?.kind === 'ask' ? payloadLines(task) : [];
   const answers = answerLabels(task);
@@ -125,5 +152,106 @@ export function TaskAttention(props: {
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** Seconds left, read again every quarter second while the card is shown. */
+function useSecondsLeft(until: string): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(tick);
+  }, []);
+  return secondsLeft(until, now);
+}
+
+/**
+ * Someone asks what only the owner answers, such as whether they deal with a person or a program.
+ * The owner's words go out exactly as written. Without an answer in time the clone says truthfully
+ * that it is an AI. The question comes from a website, so it is shown as plain text.
+ */
+function QuestionCard(props: {
+  text: string;
+  until: string;
+  /** The owner is writing: the clone waits for the answer. */
+  typing: boolean;
+  /** Tells the app the card is on screen (false) or the owner started typing (true). */
+  onHold: (typing: boolean) => Promise<void>;
+  busy: boolean;
+  problem: string | null;
+  onAnswer: (answer: string) => Promise<void>;
+  onDecline: () => Promise<void>;
+}): JSX.Element {
+  const [answer, setAnswer] = useState('');
+  const [typed, setTyped] = useState(false);
+  const left = useSecondsLeft(props.until);
+  const fieldId = useId();
+  const over = left === 0;
+  const { onHold } = props;
+  // The short wait counts from when the question is on the screen, not from when it was asked.
+  useEffect(() => {
+    void onHold(false);
+    // Once per question: the card is keyed by the question.
+  }, []);
+  return (
+    <form
+      className="task-attention ta-question"
+      data-attention="question"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (answer.trim() !== '') void props.onAnswer(answer);
+      }}
+    >
+      <p className="ta-sentence">Someone asks:</p>
+      <blockquote className="ta-asked">{props.text}</blockquote>
+      <label className="ta-answer-label" htmlFor={fieldId}>
+        Your answer, sent exactly as you write it
+      </label>
+      <textarea
+        id={fieldId}
+        className="ta-answer"
+        rows={2}
+        maxLength={4000}
+        value={answer}
+        disabled={props.busy || over}
+        onChange={(event) => {
+          setAnswer(event.target.value);
+          if (!typed) {
+            setTyped(true);
+            void onHold(true);
+          }
+        }}
+        autoFocus
+      />
+      <p className="ta-countdown" aria-live="polite">
+        {over
+          ? 'Time is up: your clone says it is an AI.'
+          : props.typing || typed
+            ? `Your clone waits for your answer (${Math.ceil(left / 60)} min left).`
+            : `In ${left} s your clone says it is an AI. Start typing to stop the clock.`}
+      </p>
+      <div className="ta-actions">
+        <button
+          type="submit"
+          className="btn primary"
+          disabled={props.busy || over || answer.trim() === ''}
+        >
+          Send exactly this
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={props.busy || over}
+          onClick={() => void props.onDecline()}
+        >
+          Don't answer
+        </button>
+      </div>
+      {props.problem ? (
+        <p className="error-block" role="alert">
+          {props.problem}
+        </p>
+      ) : null}
+    </form>
   );
 }

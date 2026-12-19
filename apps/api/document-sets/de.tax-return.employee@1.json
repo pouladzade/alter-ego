@@ -1,0 +1,14 @@
+{
+  "id": "de.tax-return.employee@1",
+  "name": "German tax return, employee",
+  "for": "year",
+  "slots": [
+    { "label": "Wage tax certificate", "types": ["de.wage-tax-certificate@1"], "min": 1 },
+    {
+      "label": "Health insurance certificate",
+      "types": ["de.health-insurance-certificate@1"],
+      "min": 1
+    },
+    { "label": "Receipts", "types": ["receipt@1"], "min": 0 }
+  ]
+}

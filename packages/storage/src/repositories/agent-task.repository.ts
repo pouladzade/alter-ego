@@ -29,6 +29,7 @@ interface SettingsRow {
   break_after: number;
   break_minutes: number;
   profile: string;
+  character: string;
   updated_at: string;
 }
 
@@ -56,6 +57,7 @@ function toSettings(row: SettingsRow): AgentSettings {
     breakAfter: row.break_after,
     breakMinutes: row.break_minutes,
     profile: row.profile,
+    character: row.character,
     updatedAt: row.updated_at,
   };
 }
@@ -215,7 +217,7 @@ export class AgentTaskRepository {
     this.db
       .prepare(
         `UPDATE agent_settings SET paused = ?, paused_reason = ?, daily_cap = ?, pacing_seconds = ?,
-           break_after = ?, break_minutes = ?, profile = ?, updated_at = ? WHERE id = 1`,
+           break_after = ?, break_minutes = ?, profile = ?, character = ?, updated_at = ? WHERE id = 1`,
       )
       .run(
         next.paused ? 1 : 0,
@@ -225,6 +227,7 @@ export class AgentTaskRepository {
         next.breakAfter,
         next.breakMinutes,
         next.profile,
+        next.character,
         new Date().toISOString(),
       );
     return this.getSettings();

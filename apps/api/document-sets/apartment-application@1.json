@@ -1,0 +1,15 @@
+{
+  "id": "apartment-application@1",
+  "name": "Apartment application",
+  "for": "none",
+  "slots": [
+    {
+      "label": "Identity",
+      "types": ["passport@1", "id-card@1", "de.residence-permit@1"],
+      "min": 1,
+      "validNow": true
+    },
+    { "label": "Payslips", "types": ["payslip@1"], "min": 3 },
+    { "label": "Credit report", "types": ["credit-report@1"], "min": 1, "validNow": true }
+  ]
+}

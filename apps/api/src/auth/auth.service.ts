@@ -3,6 +3,7 @@ import type { AuthSession, AuthStatus, SetupInput, SignInInput } from '@alter-eg
 import { OwnerCredentialRepository, OwnerSessionRepository } from '@alter-ego/storage';
 import type { Response } from 'express';
 import { AppException } from '../errors';
+import { SecretsService } from '../secrets/secrets.service';
 import { BootstrapSecretService } from './bootstrap-secret';
 import { csrfTokenOf, hashPassphrase, randomToken, sha256Hex, verifyPassphrase } from './password';
 import {
@@ -27,6 +28,7 @@ export class AuthService {
     @Inject(OwnerCredentialRepository) private readonly credentials: OwnerCredentialRepository,
     @Inject(OwnerSessionRepository) private readonly sessions: OwnerSessionRepository,
     private readonly bootstrapSecret: BootstrapSecretService,
+    private readonly secrets: SecretsService,
   ) {}
 
   /** Public status: whether setup is complete and whether this request is authenticated. */
@@ -80,6 +82,10 @@ export class AuthService {
     if (!verifyPassphrase(passphrase, credential.salt, credential.credentialHash)) {
       throw new AppException('AUTH_FAILURE', 'invalid passphrase', 401);
     }
+    // A successful sign-in also opens the vault with the verified passphrase,
+    // but only in the background: a locked or missing vault must never slow or
+    // fail the sign-in itself.
+    this.secrets.unlockAtSignIn(passphrase);
     return this.establishSession(res, stay);
   }
 
@@ -88,6 +94,7 @@ export class AuthService {
     if (sessionId) {
       this.sessions.revoke(sessionId);
     }
+    this.secrets.lockAtSignOut();
     res.setHeader('Set-Cookie', clearSessionCookie());
   }
 

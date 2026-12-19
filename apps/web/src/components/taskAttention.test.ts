@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentTask, TaskAbout } from '@alter-ego/shared';
-import { allowedNote, answerLabels, askingTasks, attentionOf, payloadLines } from './taskAttention';
+import {
+  allowedNote,
+  answerLabels,
+  askingTasks,
+  attentionOf,
+  payloadLines,
+  questionTasks,
+  secondsLeft,
+} from './taskAttention';
 
 function task(overrides: Partial<AgentTask>): AgentTask {
   return {
@@ -124,5 +132,35 @@ describe('answerLabels', () => {
     expect(
       answerLabels(task({ kind: 'expert_task', about: about('email', 'Read new mail') })).yes,
     ).toBe('Go ahead');
+  });
+});
+
+describe('a question only the owner answers', () => {
+  const question = {
+    id: 'q1',
+    text: 'Are you a human?',
+    askedAt: '2026-12-18T10:00:00.000Z',
+    until: '2026-12-18T10:00:05.000Z',
+  };
+
+  it('shows the question of a running task before anything else', () => {
+    const asked = task({ status: 'running', question, effectState: 'unknown' });
+    expect(attentionOf(asked)).toEqual({
+      kind: 'question',
+      text: 'Are you a human?',
+      until: question.until,
+      typing: false,
+    });
+    expect(questionTasks([asked, task({})])).toEqual([asked]);
+    // A finished task has no question left to answer.
+    expect(questionTasks([task({ status: 'succeeded', question })])).toEqual([]);
+  });
+
+  it('counts the seconds left, never below zero', () => {
+    const at = Date.parse(question.askedAt);
+    expect(secondsLeft(question.until, at)).toBe(5);
+    expect(secondsLeft(question.until, at + 4100)).toBe(1);
+    expect(secondsLeft(question.until, at + 9000)).toBe(0);
+    expect(secondsLeft('not a time', at)).toBe(0);
   });
 });

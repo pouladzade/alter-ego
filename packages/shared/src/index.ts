@@ -16,3 +16,6 @@ export * from './models';
 export * from './desktop';
 export * from './log';
 export * from './news';
+export * from './secrets';
+export * from './character';
+export * from './document-records';

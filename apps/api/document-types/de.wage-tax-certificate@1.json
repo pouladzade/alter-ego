@@ -1,0 +1,8 @@
+{
+  "id": "de.wage-tax-certificate@1",
+  "name": "Wage tax certificate",
+  "group": "tax",
+  "period": "year",
+  "expires": false,
+  "fields": []
+}

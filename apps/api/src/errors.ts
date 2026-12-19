@@ -12,7 +12,9 @@ export type ErrorCode =
   | 'UNSUPPORTED_CAPABILITY'
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'TRANSCRIPTION_FAILED'
-  | 'PAYLOAD_TOO_LARGE';
+  | 'PAYLOAD_TOO_LARGE'
+  | 'LOCKED'
+  | 'RATE_LIMITED';
 
 /** A typed, machine-readable application error mapped to an HTTP response. */
 export class AppException extends HttpException {
@@ -67,4 +69,12 @@ export function unsupportedMediaType(message: string): AppException {
 
 export function transcriptionFailed(message: string): AppException {
   return new AppException('TRANSCRIPTION_FAILED', message, 500);
+}
+
+export function locked(): AppException {
+  return new AppException('LOCKED', 'Open the vault first.', 409);
+}
+
+export function rateLimited(message: string): AppException {
+  return new AppException('RATE_LIMITED', message, 429);
 }

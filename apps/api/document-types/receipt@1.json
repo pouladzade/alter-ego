@@ -1,0 +1,8 @@
+{
+  "id": "receipt@1",
+  "name": "Receipt",
+  "group": "tax",
+  "period": "year",
+  "expires": false,
+  "fields": []
+}

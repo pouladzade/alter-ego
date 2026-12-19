@@ -1,3 +1,4 @@
+import { SecretsModule } from '../secrets/secrets.module';
 import { Module } from '@nestjs/common';
 import { ExpertLimitsModule } from '../experts/expert-limits.module';
 import { NewsModule } from '../news/news.module';
@@ -33,7 +34,7 @@ const profileExtractor =
 
 /** Browser-first agent: task queue, limits, event log and the session runner. */
 @Module({
-  imports: [ExpertLimitsModule, NewsModule, ModelsModule],
+  imports: [ExpertLimitsModule, NewsModule, ModelsModule, SecretsModule],
   controllers: [AgentController],
   providers: [
     AgentService,

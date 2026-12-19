@@ -20,6 +20,8 @@ import { migrateWithBackup } from './update-backup';
 
 const MANIFEST_FILE_NAME = 'manifest.json';
 const DATABASE_FILE_NAME = 'database.sqlite';
+const KEYRING_FILE_NAME = 'keyring.json';
+const KEYRING_MANIFEST_PATH = 'keys/keyring.json';
 const FORMAT_VERSION = 1;
 const SCRYPT_N = 16384;
 const SCRYPT_R = 8;
@@ -45,6 +47,8 @@ interface Manifest {
   database: { fileName: string; sha256: string; sizeBytes: number };
   encryption: ManifestEncryption;
   vault: ManifestVaultEntry[];
+  /** The wrapped vault key, included when the data directory has one. */
+  keyring?: ManifestVaultEntry | null;
 }
 
 export interface CreateBackupOptions {
@@ -74,6 +78,10 @@ function sha256Hex(data: Buffer): string {
 
 function databasePath(dataDir: string): string {
   return join(dataDir, 'alter-ego.sqlite');
+}
+
+function keyringPath(dataDir: string): string {
+  return join(dataDir, 'keys', KEYRING_FILE_NAME);
 }
 
 function vaultBlobRoot(dataDir: string): string {
@@ -158,6 +166,24 @@ function assertNonNegativeInteger(value: unknown, field: string): number {
     throw new Error(`manifest field "${field}" must be a non-negative integer`);
   }
   return value;
+}
+
+/** Parses the optional keyring entry; its path is pinned to `keys/keyring.json`. */
+function parseKeyringEntry(value: unknown): ManifestVaultEntry {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('manifest "keyring" must be an object');
+  }
+  const e = value as Record<string, unknown>;
+  const path = assertString(e.path, 'keyring.path');
+  if (path !== KEYRING_MANIFEST_PATH) {
+    throw new Error(`manifest "keyring.path" must be "${KEYRING_MANIFEST_PATH}"`);
+  }
+  const sha256 = assertString(e.sha256, 'keyring.sha256');
+  if (!SHA256_RE.test(sha256)) {
+    throw new Error('manifest "keyring.sha256" is not a valid SHA-256 hash');
+  }
+  const sizeBytes = assertNonNegativeInteger(e.sizeBytes, 'keyring.sizeBytes');
+  return { path, sha256, sizeBytes };
 }
 
 function parseEncryption(value: unknown): ManifestEncryption {
@@ -260,6 +286,9 @@ function parseManifest(raw: string): Manifest {
     return { path, sha256, sizeBytes };
   });
 
+  const keyring =
+    m.keyring === undefined || m.keyring === null ? null : parseKeyringEntry(m.keyring);
+
   return {
     formatVersion: FORMAT_VERSION,
     appVersion,
@@ -267,6 +296,7 @@ function parseManifest(raw: string): Manifest {
     database: { fileName: dbFileName, sha256: dbSha256, sizeBytes: dbSizeBytes },
     encryption,
     vault,
+    keyring,
   };
 }
 
@@ -384,6 +414,17 @@ async function buildBackup(options: CreateBackupOptions): Promise<BackupSummary>
       writeFileOwnerOnly(snapshotPath, encryptBytes(plainDb, key.key));
     }
 
+    // The wrapped vault key only (never a usable key): without it a restored
+    // backup cannot open any secret, so it is part of the backup.
+    let keyring: ManifestVaultEntry | null = null;
+    const keyringFile = keyringPath(options.dataDir);
+    if (existsSync(keyringFile)) {
+      const plain = readFileSync(keyringFile);
+      const data = key ? encryptBytes(plain, key.key) : plain;
+      writeFileOwnerOnly(join(options.outputDir, KEYRING_MANIFEST_PATH), data);
+      keyring = { path: KEYRING_MANIFEST_PATH, sha256: sha256Hex(plain), sizeBytes: plain.length };
+    }
+
     const manifest: Manifest = {
       formatVersion: FORMAT_VERSION,
       appVersion,
@@ -400,6 +441,7 @@ async function buildBackup(options: CreateBackupOptions): Promise<BackupSummary>
           }
         : { algorithm: 'none' },
       vault: vaultEntries,
+      keyring,
     };
     writeFileOwnerOnly(
       join(options.outputDir, MANIFEST_FILE_NAME),
@@ -505,6 +547,17 @@ export function verifyBackup(options: RestoreOptions): { valid: boolean } {
     vaultHashes.add(entry.sha256);
   }
 
+  if (manifest.keyring) {
+    const stored = readFileSync(join(options.backupDir, manifest.keyring.path));
+    const plain = key ? decryptBytes(stored, key) : stored;
+    if (sha256Hex(plain) !== manifest.keyring.sha256) {
+      throw new Error('keyring failed its hash check');
+    }
+    if (plain.length !== manifest.keyring.sizeBytes) {
+      throw new Error('keyring size mismatch');
+    }
+  }
+
   const storedDb = readFileSync(join(options.backupDir, manifest.database.fileName));
   const plainDb = key ? decryptBytes(storedDb, key) : storedDb;
   if (sha256Hex(plainDb) !== manifest.database.sha256) {
@@ -561,6 +614,15 @@ function verifyStagedRestore(stagingDir: string, manifest: Manifest): void {
       throw new Error(`staged vault entry ${entry.path} size mismatch`);
     }
   }
+  if (manifest.keyring) {
+    const staged = readFileSync(join(stagingDir, manifest.keyring.path));
+    if (sha256Hex(staged) !== manifest.keyring.sha256) {
+      throw new Error('staged keyring failed its hash check');
+    }
+    if (staged.length !== manifest.keyring.sizeBytes) {
+      throw new Error('staged keyring size mismatch');
+    }
+  }
 }
 
 /**
@@ -595,6 +657,12 @@ export function restoreBackup(options: RestoreOptions): BackupSummary {
       const plain = key ? decryptBytes(stored, key) : stored;
       writeFileOwnerOnly(vaultBlobPath(stagingDir, entry.sha256), plain);
       vaultTotalBytes += plain.length;
+    }
+
+    if (manifest.keyring) {
+      const stored = readFileSync(join(options.backupDir, manifest.keyring.path));
+      const plain = key ? decryptBytes(stored, key) : stored;
+      writeFileOwnerOnly(join(stagingDir, manifest.keyring.path), plain);
     }
 
     // Verify the staged restore is complete and consistent before swapping.

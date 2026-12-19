@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import type {
   AgentClaimBlock,
@@ -10,7 +11,9 @@ import type {
   ExpertTaskInput,
   UpdateAgentSettingsInput,
 } from '@alter-ego/shared';
-import { SUBMISSION_KINDS } from '@alter-ego/shared';
+import { SUBMISSION_KINDS, characterText } from '@alter-ego/shared';
+import { withNeutralNames, withoutProviderNames } from './provider-filter';
+import { QUESTION_TYPING_MS, QUESTION_WAIT_MS } from './agent-prompt';
 import type { EffectTarget, LedgerRow } from '@alter-ego/storage';
 import {
   AgentEventRepository,
@@ -86,8 +89,25 @@ const HOLD_ORDER: readonly Hold['block'][] = [
  * written to the ledger before it happens. Any site warning reported by the
  * agent pauses everything until the owner resumes.
  */
+/** A question of a running task that waits for the owner. Held in memory: it lives as long as the session. */
+export interface PendingQuestion {
+  id: string;
+  text: string;
+  askedAt: string;
+  until: string;
+  deliver: (answer: string | null) => void;
+  /** Moves the time at which the clone answers by itself. */
+  extend: (until: Date) => void;
+  /** The owner has seen it on the screen; the full wait counts from then, once. */
+  seen: boolean;
+  /** The owner is writing the answer: the clone waits for it, up to a few minutes. */
+  typing: boolean;
+}
+
 @Injectable()
 export class AgentService {
+  private readonly questions = new Map<string, PendingQuestion>();
+
   constructor(
     @Inject(AgentTaskRepository) private readonly tasks: AgentTaskRepository,
     @Inject(AgentEventRepository) private readonly events: AgentEventRepository,
@@ -115,14 +135,16 @@ export class AgentService {
 
   list(ctx: AuthorizationContext): AgentTask[] {
     requireOwner(ctx);
-    return this.tasks.list().map((task) => this.withAbout(this.withHold(this.withEffect(task))));
+    return this.tasks
+      .list()
+      .map((task) => this.withQuestion(this.withAbout(this.withHold(this.withEffect(task)))));
   }
 
   /** One task as the list shows it, or null. */
   find(ctx: AuthorizationContext, id: string): AgentTask | null {
     requireOwner(ctx);
     const task = this.tasks.get(id);
-    return task ? this.withAbout(this.withHold(this.withEffect(task))) : null;
+    return task ? this.withQuestion(this.withAbout(this.withHold(this.withEffect(task)))) : null;
   }
 
   /**
@@ -394,7 +416,8 @@ export class AgentService {
     return this.events.append({
       taskId: options.taskId ?? null,
       type,
-      text,
+      // The clone never names the technology it runs on (AGENTS.md).
+      text: shownText(type, text),
       data: options.data ?? null,
       at: this.clock().toISOString(),
     });
@@ -403,7 +426,7 @@ export class AgentService {
   /** What the owner and the clone said last, before this message. */
   talkBefore(ctx: AuthorizationContext, eventId: number, limit: number): AgentEvent[] {
     requireOwner(ctx);
-    return this.events.talkBefore(eventId, limit);
+    return this.events.talkBefore(eventId, limit).map(cleaned);
   }
 
   listEvents(
@@ -411,7 +434,7 @@ export class AgentService {
     options: { afterId?: number; taskId?: string; limit?: number } = {},
   ): AgentEvent[] {
     requireOwner(ctx);
-    return this.events.list(options);
+    return this.events.list(options).map(cleaned);
   }
 
   chat(ctx: AuthorizationContext, message: string, via: 'typed' | 'voice' = 'typed'): AgentEvent {
@@ -484,6 +507,24 @@ export class AgentService {
   /** Internal: the owner's standing form answers, for the runner. */
   profile(): string {
     return this.tasks.getSettings().profile;
+  }
+  /** Who the clone is, with the owner's name filled in: the start of every prompt. */
+  identity(): string {
+    const settings = this.tasks.getSettings();
+    return characterText(settings.character, settings.profile);
+  }
+
+  /** The owner starts a new conversation: nothing said before it carries over, also after a restart. */
+  markFreshStart(ctx: AuthorizationContext): AgentEvent {
+    requireOwner(ctx);
+    return this.recordEvent('status', 'New conversation. Nothing said before carries over.', {
+      data: { fresh: true },
+    });
+  }
+
+  /** Where the current conversation starts; 0 when the owner never started a new one. */
+  freshStartId(): number {
+    return this.events.latestFreshStart();
   }
 
   /** Internal: highest event id so far. */
@@ -622,6 +663,13 @@ export class AgentService {
     if (verdict.decision === 'refuse') {
       return { block: 'blocked', seconds: null, sentence };
     }
+    if (task.payload['askFirst'] === true && !approved) {
+      return {
+        block: 'needs_owner',
+        seconds: null,
+        sentence: 'Your own words. They go out when you press the button.',
+      };
+    }
     const sends =
       SUBMISSION_KINDS.includes(task.kind) || (this.plan(task)?.outgoing.length ?? 0) > 0;
     const total = sends ? this.submissionGate(settings, approved) : null;
@@ -640,6 +688,114 @@ export class AgentService {
     return verdict.decision === 'ask' && !approved
       ? { block: 'daily_cap', seconds: null, sentence }
       : null;
+  }
+
+  /**
+   * The running task asks the owner a question only the owner answers. The runner gives
+   * `deliver`, which takes the owner's exact text, or null when the owner does not answer.
+   */
+  ask(
+    taskId: string,
+    text: string,
+    until: Date,
+    deliver: (answer: string | null) => void,
+    extend: (until: Date) => void = () => undefined,
+  ): PendingQuestion | null {
+    if (this.questions.has(taskId)) return null;
+    const task = this.tasks.get(taskId);
+    if (!task || task.status !== 'running') return null;
+    const question: PendingQuestion = {
+      id: randomUUID(),
+      text,
+      askedAt: this.clock().toISOString(),
+      until: until.toISOString(),
+      deliver,
+      extend,
+      seen: false,
+      typing: false,
+    };
+    this.questions.set(taskId, question);
+    this.record('agent', 'agent_task.question_asked', task, text);
+    this.recordEvent('status', `It asks you: ${text}`, { taskId, data: { question: question.id } });
+    return question;
+  }
+
+  /**
+   * The owner sees the question, or starts typing the answer. Seeing it gives the full short wait
+   * from now, once; typing makes the clone wait for the answer, up to a few minutes.
+   */
+  holdQuestion(ctx: AuthorizationContext, taskId: string, typing: boolean): AgentTask {
+    requireOwner(ctx);
+    const question = this.questions.get(taskId);
+    if (!this.tasks.get(taskId)) throw notFound('agent task', taskId);
+    if (!question) throw conflict('no question waits for an answer in this task');
+    const now = this.clock().getTime();
+    let until = Date.parse(question.until);
+    if (typing && !question.typing) {
+      question.typing = true;
+      until = Math.max(until, now + QUESTION_TYPING_MS);
+    } else if (!typing && !question.seen) {
+      until = Math.max(until, now + QUESTION_WAIT_MS);
+    }
+    question.seen = true;
+    if (until !== Date.parse(question.until)) {
+      question.until = new Date(until).toISOString();
+      question.extend(new Date(until));
+    }
+    return this.find(ctx, taskId) as AgentTask;
+  }
+
+  /** The owner's exact text goes to the running task. */
+  answerQuestion(ctx: AuthorizationContext, taskId: string, answer: string): AgentTask {
+    requireOwner(ctx);
+    const question = this.takeQuestion(taskId);
+    const task = this.tasks.get(taskId) as AgentTask;
+    this.record('owner', 'agent_task.question_answered', task, answer);
+    this.recordEvent('status', `You answered: ${answer}`, { taskId });
+    question.deliver(answer);
+    return this.find(ctx, taskId) as AgentTask;
+  }
+
+  /** The owner does not answer: the task leaves the question and ends without sending. */
+  declineQuestion(ctx: AuthorizationContext, taskId: string): AgentTask {
+    requireOwner(ctx);
+    const question = this.takeQuestion(taskId);
+    this.record('owner', 'agent_task.question_declined', this.tasks.get(taskId) as AgentTask, null);
+    this.recordEvent('status', 'You did not answer. Nothing is sent.', { taskId });
+    question.deliver(null);
+    return this.find(ctx, taskId) as AgentTask;
+  }
+
+  /** Ends the wait without the owner, such as when time is up or the task stops. */
+  dropQuestion(taskId: string, why: string | null): PendingQuestion | null {
+    const question = this.questions.get(taskId) ?? null;
+    if (question === null) return null;
+    this.questions.delete(taskId);
+    if (why !== null) {
+      this.record(
+        'agent',
+        'agent_task.question_declined',
+        this.tasks.get(taskId) as AgentTask,
+        why,
+      );
+      this.recordEvent('status', why, { taskId });
+    }
+    return question;
+  }
+
+  private takeQuestion(taskId: string): PendingQuestion {
+    const question = this.questions.get(taskId);
+    if (!this.tasks.get(taskId)) throw notFound('agent task', taskId);
+    if (!question) throw conflict('no question waits for an answer in this task');
+    this.questions.delete(taskId);
+    return question;
+  }
+
+  private withQuestion(task: AgentTask): AgentTask {
+    const question = task.status === 'running' ? this.questions.get(task.id) : undefined;
+    if (!question) return task;
+    const { id, text, askedAt, until, typing } = question;
+    return { ...task, question: { id, text, askedAt, until, typing } };
   }
 
   /** Tells the owner why a queued task does not start by itself. Pauses are not worth a word. */
@@ -735,4 +891,17 @@ export class AgentService {
       reason: reason ?? task.kind,
     });
   }
+}
+
+/** A reply saved before the provider filter existed is shown and replayed without the names too. */
+function cleaned(event: AgentEvent): AgentEvent {
+  const text = shownText(event.type, event.text);
+  return text === event.text ? event : { ...event, text };
+}
+
+/** The clone's words lose any sentence naming the technology; error lines get neutral words. */
+function shownText(type: AgentEvent['type'], text: string): string {
+  if (type === 'assistant') return withoutProviderNames(text);
+  if (type === 'error') return withNeutralNames(text);
+  return text;
 }

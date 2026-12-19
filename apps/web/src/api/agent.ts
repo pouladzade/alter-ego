@@ -18,6 +18,21 @@ export function approveAgentTask(id: string): Promise<AgentTask> {
   return postJson<AgentTask>(`/api/agent/tasks/${id}/approve`, {});
 }
 
+/** The owner's answer to a question of a running task; the agent gives exactly these words. */
+export function answerAgentQuestion(id: string, answer: string): Promise<AgentTask> {
+  return postJson<AgentTask>(`/api/agent/tasks/${id}/question/answer`, { answer });
+}
+
+/** The owner sees the question (typing false) or starts writing the answer (typing true). */
+export function holdAgentQuestion(id: string, typing: boolean): Promise<AgentTask> {
+  return postJson<AgentTask>(`/api/agent/tasks/${id}/question/hold`, { typing });
+}
+
+/** The owner does not answer: the task sends nothing and ends. */
+export function declineAgentQuestion(id: string): Promise<AgentTask> {
+  return postJson<AgentTask>(`/api/agent/tasks/${id}/question/decline`, {});
+}
+
 /** The owner checked an unclear result and says whether it was sent. */
 export function settleAgentTask(id: string, sent: boolean): Promise<AgentTask> {
   return postJson<AgentTask>(`/api/agent/tasks/${id}/settle`, { sent });
@@ -51,6 +66,11 @@ export function fetchAgentEvents(
 
 export function sendAgentChat(message: string, via?: 'typed' | 'voice'): Promise<AgentEvent> {
   return postJson<AgentEvent>('/api/agent/chat', via ? { message, via } : { message });
+}
+
+/** Starts a new conversation: the clone forgets the chat so far, its memory stays. */
+export function startNewConversation(): Promise<AgentEvent> {
+  return postJson<AgentEvent>('/api/agent/chat/new', {});
 }
 
 export interface RunnerStatus {

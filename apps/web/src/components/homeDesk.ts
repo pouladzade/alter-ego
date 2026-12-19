@@ -1,5 +1,5 @@
 import type { AgentTask, Approval, CheckState } from '@alter-ego/shared';
-import { askingTasks } from './taskAttention';
+import { askingTasks, questionTasks } from './taskAttention';
 import { clockTime } from './cortexState';
 import { firstErrorLine, taskKindName, taskTitle } from './taskDetail';
 
@@ -34,6 +34,12 @@ export function needItems(
   tasks: readonly AgentTask[] | null,
   approvals: readonly Approval[] | null,
 ): NeedItem[] {
+  const asked = questionTasks(tasks).map((t) => ({
+    key: `question-${t.id}`,
+    title: named(t),
+    detail: `Someone asks: ${t.question?.text ?? ''}`,
+    action: 'Answer',
+  }));
   const unclear = (tasks ?? [])
     .filter((t) => t.effectState === 'unknown')
     .map((t) => ({
@@ -56,7 +62,7 @@ export function needItems(
       detail: `Waits for your OK: ${a.snapshot.target}`,
       action: 'Decide',
     }));
-  return [...unclear, ...asking, ...pending];
+  return [...asked, ...unclear, ...asking, ...pending];
 }
 
 function sameDay(iso: string, now: number): boolean {

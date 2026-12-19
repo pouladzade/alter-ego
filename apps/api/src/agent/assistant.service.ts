@@ -6,6 +6,7 @@ import { requireOwner } from '../authorization/authorization-context';
 import { AgentRunner } from './agent.runner';
 import { AgentService } from './agent.service';
 import { DocumentsService } from '../documents/documents.service';
+import { DocumentRecordsService } from '../document-records/document-records.service';
 import { DomainsService } from '../domains/domains.service';
 import { ExpertsService } from '../experts/experts.service';
 import { KnowledgeService } from '../knowledge/knowledge.service';
@@ -57,8 +58,12 @@ Do it now, as far as it belongs to what the owner asked for. Read the results wi
 @Injectable()
 export class AssistantService {
   private sessionId: string | null = null;
-  /** Messages up to this one belong to an earlier conversation. */
-  private startedAfter = 0;
+  /** The identity the current session was started with. */
+  private sessionIdentity = '';
+  /** Messages up to this one belong to an earlier conversation; read from the log at the first turn. */
+  private startedAfter: number | null = null;
+  /** Goes up with each new conversation, so a turn still running cannot bring the old session back. */
+  private conversation = 0;
   /** The last message the model has heard of. */
   private heardUntil = 0;
   private queue: Promise<void> = Promise.resolve();
@@ -93,6 +98,9 @@ export class AssistantService {
     @Optional()
     @Inject(NewsService)
     private readonly news: NewsService | null = null,
+    @Optional()
+    @Inject(DocumentRecordsService)
+    private readonly records: DocumentRecordsService | null = null,
   ) {}
 
   /** Records the owner's message and answers it in the background. */
@@ -127,9 +135,18 @@ export class AssistantService {
   }
 
   /** Begins a new conversation: nothing said until now carries over. */
-  startFresh(): void {
+  startFresh(from: number = this.agent.latestEventId()): void {
     this.sessionId = null;
-    this.startedAfter = this.agent.latestEventId();
+    this.conversation += 1;
+    this.startedAfter = from;
+    this.heardUntil = from;
+  }
+
+  /** The owner's button: a new conversation, marked in the log so it holds after a restart. */
+  newConversation(ctx: AuthorizationContext): AgentEvent {
+    const mark = this.agent.markFreshStart(ctx);
+    this.startFresh(mark.id);
+    return mark;
   }
 
   /** Resolves when every queued turn has finished (used by tests). */
@@ -149,6 +166,7 @@ export class AssistantService {
         knowledge: this.knowledge,
         retrieval: this.retrieval,
         documents: this.documents,
+        records: this.records,
         domains: this.domains,
         experts: this.experts,
         schedules: this.schedules,
@@ -161,6 +179,8 @@ export class AssistantService {
             ? (taskIds, what) =>
                 this.followUps?.add({ taskIds, what, step: step + 1 }, new Date().toISOString())
             : null,
+        // Only a message the owner wrote can be sent as the owner's own words.
+        ownerWords: step === 0 ? message : null,
       }).map((spec) =>
         spec.writes
           ? {
@@ -173,10 +193,16 @@ export class AssistantService {
           : spec,
       );
       const rules = this.experts?.generalRules(ctx).rules ?? [];
+      // A changed character starts a new session, so the old self-image is not resumed.
+      const identity = this.agent.identity();
+      if (this.sessionId !== null && identity !== this.sessionIdentity) this.sessionId = null;
+      this.startedAfter ??= this.agent.freshStartId();
+      const startedAfter = this.startedAfter;
+      const conversation = this.conversation;
       // After a restart the model starts anew, but the owner still sees the same conversation.
       const earlier = this.agent
         .talkBefore(ctx, id, EARLIER_MESSAGES)
-        .filter((said) => said.id > this.startedAfter);
+        .filter((said) => said.id > startedAfter);
       const text =
         this.sessionId === null
           ? withEarlierTalk(earlier, message, step > 0 ? 'What happens now:' : undefined)
@@ -185,11 +211,20 @@ export class AssistantService {
               message,
             );
       this.heardUntil = id;
-      const input = { text, sessionId: this.sessionId, tools, rules };
+      const input = {
+        text,
+        sessionId: this.sessionId,
+        tools,
+        rules,
+        identity,
+      };
       for await (const event of this.turn(input)) {
         switch (event.kind) {
           case 'session':
+            // A new conversation began while this turn ran: its session stays behind.
+            if (conversation !== this.conversation) break;
             this.sessionId = event.id;
+            this.sessionIdentity = identity;
             break;
           case 'assistant':
             this.agent.recordEvent('assistant', event.text, { data: source });

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 /** Remembered in this browser: whether the rail is hidden on a wide screen, and which groups are folded. */
 const HIDDEN_KEY = 'alter-ego.rail.hidden';
 const FOLDED_KEY = 'alter-ego.rail.folded';
+const SIDE_HIDDEN_KEY = 'alter-ego.home.side-hidden';
 
 function read(key: string): string | null {
   try {
@@ -73,4 +74,14 @@ export function useWideScreen(): boolean {
     return () => query.removeEventListener('change', onChange);
   }, []);
   return wide;
+}
+
+/** Whether Home's right column (Needs you, What's new, Today) is hidden on wide screens. */
+export function useSideHidden(): [boolean, (hidden: boolean) => void] {
+  const [hidden, setHidden] = useState(() => read(SIDE_HIDDEN_KEY) === 'yes');
+  const set = useCallback((next: boolean) => {
+    write(SIDE_HIDDEN_KEY, next ? 'yes' : null);
+    setHidden(next);
+  }, []);
+  return [hidden, set];
 }
